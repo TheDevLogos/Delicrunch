@@ -7,14 +7,19 @@ const crypto = require('crypto');
 const uploadToSupabase = async (fileBuffer, originalFilename, folder = 'profiles') => {
     try {
         // Generar nombre único para el archivo
-        const fileExt = originalFilename.split('.').pop();
-        const fileName = `${folder}/${crypto.randomBytes(16).toString('hex')}-${Date.now()}.${fileExt}`;
-        
+        const jpg=fileBuffer[0]===255&&fileBuffer[1]===216&&fileBuffer[2]===255;
+        const png=fileBuffer.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+        const webp=fileBuffer.subarray(0,4).toString()==='RIFF'&&fileBuffer.subarray(8,12).toString()==='WEBP';
+        if(!jpg&&!png&&!webp)throw Object.assign(new Error('Usa una imagen JPEG, PNG o WebP.'),{statusCode:400});
+        const fileExt=jpg?'jpg':png?'png':'webp';
+        const contentType=jpg?'image/jpeg':`image/${fileExt}`;
+        const fileName=`${folder}/${crypto.randomBytes(16).toString('hex')}-${Date.now()}.${fileExt}`;
+
         // Subir a Supabase Storage en el bucket 'avatars'
         const { data, error } = await supabase.storage
-            .from('avatars')
+            .from(process.env.PROFILE_IMAGES_BUCKET || 'delicrunch-images')
             .upload(fileName, fileBuffer, {
-                contentType: `image/${fileExt}`,
+                contentType,
                 upsert: false
             });
         
@@ -25,7 +30,7 @@ const uploadToSupabase = async (fileBuffer, originalFilename, folder = 'profiles
         
         // Obtener URL pública
         const { data: urlData } = supabase.storage
-            .from('avatars')
+            .from(process.env.PROFILE_IMAGES_BUCKET || 'delicrunch-images')
             .getPublicUrl(fileName);
         
         return urlData.publicUrl;
@@ -87,11 +92,12 @@ exports.updateLoggedInUserProfile = asyncHandler(async (req, res, next) => {
     const { nombre, telefono, direccion, ciudad } = req.body;
     const fotoFile = req.file;
 
-    await pool.query('BEGIN');
+    const client=await pool.connect();
+    await client.query('BEGIN');
     try {
         // 1) Actualizar nombre del usuario si viene (users.nombre)
         if (nombre) {
-            await pool.query(
+            await client.query(
                 `UPDATE users SET 
                     nombre = $1,
                     updated_at = NOW() 
@@ -107,7 +113,7 @@ exports.updateLoggedInUserProfile = asyncHandler(async (req, res, next) => {
         }
 
         // 3) Hacer upsert en profiles (telefono, direccion, ciudad están en profiles, NO en users)
-        const upsertResult = await pool.query(
+        const upsertResult = await client.query(
             `INSERT INTO profiles (user_id, telefono, direccion, ciudad, foto_perfil, updated_at)
              VALUES ($1, $2, $3, $4, $5, NOW())
              ON CONFLICT (user_id)
@@ -121,13 +127,13 @@ exports.updateLoggedInUserProfile = asyncHandler(async (req, res, next) => {
             [userId, telefono || null, direccion || null, ciudad || null, foto_perfil]
         );
 
-        await pool.query('COMMIT');
+        await client.query('COMMIT');
 
         res.json({ msg: 'Perfil actualizado correctamente', profile: upsertResult.rows[0] });
     } catch (err) {
-        await pool.query('ROLLBACK');
+        await client.query('ROLLBACK');
         throw err;
-    }
+    } finally { client.release(); }
 });
 
 // @desc    Actualizar el perfil de la tienda para un usuario de tipo 'comercio'
