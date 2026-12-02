@@ -9,7 +9,7 @@ const ensureJson = (req, res, next) => {
     // Override send para convertir texto a JSON
     res.send = function(data) {
         // Si no es un objeto, convertirlo a JSON
-        if (typeof data === 'string' && !res.get('Content-Type')?.includes('application/json')) {
+        if (typeof data === 'string' && !res.get('Content-Type')) {
             res.type('application/json');
             return originalJson.call(this, {
                 success: true,
