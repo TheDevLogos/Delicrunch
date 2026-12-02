@@ -1,3 +1,4 @@
+import CheckoutActions from '../components/CheckoutActions';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
@@ -297,7 +298,8 @@ const OrderDetailScreen = () => {
             <Text style={[styles.statusLabel, { color: statusInfo.color }]}>
               {statusInfo.label}
             </Text>
-            {order.codigo_recogida && (
+            {!merchant && <CheckoutActions order={order} onRefresh={() => fetchOrderDetails(false)}/>}
+            {order.codigo_recogida && order.estado!=='pendiente' && order.estado!=='cancelado' && (
               <View style={styles.pickupCodeRow}>
                 <Text style={styles.pickupCodeLabel}>Código:</Text>
                 <Text style={styles.pickupCode}>{order.codigo_recogida}</Text>

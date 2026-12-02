@@ -1,4 +1,7 @@
-import React from 'react';
+import React,{useState,useEffect} from 'react';
+import {AppState} from 'react-native';
+import api from '../services/api';
+import CheckoutActions from '../components/CheckoutActions';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -6,7 +9,9 @@ import { formatPrice } from '../src/utils/format';
 import { COLORS } from '../src/constants/theme';
 
 const OrderConfirmationScreen = ({ route, navigation }) => {
-  const { order, product } = route.params || {};
+  const { product }=route.params||{};const [order,setOrder]=useState(route.params?.order);
+  const refresh=()=>api.get(`/orders/${route.params?.order?.id}`).then(({data})=>setOrder(data)).catch(()=>{});
+  useEffect(()=>{const sub=AppState.addEventListener('change',s=>{if(s==='active')refresh();});const timer=setInterval(refresh,10000);return()=>{sub.remove();clearInterval(timer);};},[route.params?.order?.id]);
 
   if (!order?.id || !order?.codigo_recogida) {
     return (
@@ -25,15 +30,16 @@ const OrderConfirmationScreen = ({ route, navigation }) => {
         <View style={styles.icon}>
           <Ionicons name="ticket-outline" size={42} color={COLORS.primary} />
         </View>
-        <Text style={styles.title}>Reserva confirmada</Text>
+        <Text style={styles.title}>{order.estado==='pendiente'?'Pago pendiente':order.estado==='cancelado'?'Reserva cancelada':'Reserva confirmada'}</Text>
         <Text style={styles.subtitle}>DC-{String(order.id).padStart(6, '0')}</Text>
 
         {order.fecha_recogida_programada&&<View style={{backgroundColor:COLORS.primarySoft,padding:18,borderRadius:16,marginBottom:16}}><Text style={{fontWeight:'800',fontSize:17,color:COLORS.primaryDark}}>Tu horario de recogida</Text><Text style={{fontSize:17,color:COLORS.text,marginTop:6}}>{new Date(order.fecha_recogida_programada).toLocaleString('es-MX',{timeZone:'America/Chihuahua',dateStyle:'medium',timeStyle:'short'})}</Text><Text style={{color:COLORS.textSecondary,marginTop:5}}>Hora de Delicias · presenta tu código al llegar</Text></View>}
-        <View style={styles.card}>
+        <CheckoutActions order={order} onRefresh={refresh}/>
+        {order.estado!=='pendiente'&&order.estado!=='cancelado'&&<View style={styles.card}>
           <Text style={styles.label}>Código para recoger</Text>
           <Text style={styles.code} selectable>{order.codigo_recogida}</Text>
           <Text style={styles.help}>Muéstralo al comercio al momento de la entrega.</Text>
-        </View>
+        </View>}
 
         <View style={styles.card}>
           <Text style={styles.product}>{order.nombre_producto || product?.nombre}</Text>
@@ -44,7 +50,7 @@ const OrderConfirmationScreen = ({ route, navigation }) => {
             {product?.hora_recogida_fin ? ` – ${product.hora_recogida_fin}` : ''}
           </Text>
           <Text style={styles.price}>${formatPrice(order.total)} MXN</Text>
-          <Text style={styles.help}>Paga en efectivo directamente en el comercio. Delicrunch no procesó ningún pago.</Text>
+          <Text style={styles.help}>{order.metodo_pago==='efectivo'?'Paga en efectivo directamente en el comercio.':'El estado del pago se verifica con Mercado Pago.'}</Text>
         </View>
 
         <TouchableOpacity style={styles.button} onPress={() => navigation.navigate('MyOrders')}>

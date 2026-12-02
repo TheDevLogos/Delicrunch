@@ -7,6 +7,8 @@ const bool=value=>value===true||value==='true';
 
 
 exports.createProduct = asyncHandler(async (req, res, next) => {
+    const setup=await pool.query('SELECT onboarding_completed_at FROM profiles WHERE user_id=$1',[req.user.id]);
+    if(process.env.REQUIRE_COMPLETE_PROFILE==='true'&&!setup.rows[0]?.onboarding_completed_at)return res.status(422).json({msg:'Completa el perfil de tu comercio antes de publicar packs.',code:'PROFILE_REQUIRED'});
     // Extraer los datos del producto - aceptar nombres en español del frontend
     const {
         // Nombres en español del frontend

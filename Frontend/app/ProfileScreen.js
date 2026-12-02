@@ -253,6 +253,8 @@ const ProfileScreen = () => {
       });
     }
     
+    options.push({icon:'person-circle-outline',label:'Completar mi perfil',subtitle:'Datos y fotografía',onPress:()=>navigation.navigate('AccountSetup'),color:COLORS.primary});
+    options.push({icon:'card-outline',label:'Avisos y tarjetas',subtitle:'Bandeja, push y Mercado Pago',onPress:()=>navigation.navigate('AccountServices'),color:COLORS.primary});
     // Opciones comunes
     options.push({
       icon: 'settings-outline',
@@ -505,7 +507,7 @@ const ProfileScreen = () => {
                 </View>
                 <Switch
                   value={notificationsEnabled}
-                  onValueChange={setNotificationsEnabled}
+                  onValueChange={() => {setShowSettings(false);navigation.navigate('AccountServices');}}
                   trackColor={{ false: '#E5E5EA', true: COLORS.primary }}
                   thumbColor={notificationsEnabled ? '#FFFFFF' : '#FFFFFF'}
                 />
@@ -680,7 +682,7 @@ const ProfileScreen = () => {
                 },
                 {
                   question: '¿Cómo puedo pagar mi pedido?',
-                  answer: 'Paga en efectivo directamente en el comercio cuando recojas tu pedido. Delicrunch no cobra dentro de la app.'
+                  answer: 'Puedes pagar en efectivo al recoger o usar las opciones de Mercado Pago cuando estén habilitadas.'
                 },
                 {
                   question: '¿Puedo cancelar mi pedido?',

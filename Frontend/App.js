@@ -2,6 +2,7 @@ import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import ProfileSetupGate from './components/ProfileSetupGate';
 import AppNavigator from './navigation/AppNavigator';
 import { AuthProvider } from './contexts/AuthProvider';
 import { LocationProvider } from './contexts/LocationContext';
@@ -29,6 +30,7 @@ export default function App() {
             <NavigationContainer linking={linking} ref={navigationRef}>
               <AppNavigator />
               <PushBridge />
+              <ProfileSetupGate />
             </NavigationContainer>
             </InboxProvider>
           </GamificationProvider>

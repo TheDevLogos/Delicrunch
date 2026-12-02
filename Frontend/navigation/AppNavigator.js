@@ -6,6 +6,9 @@ import { COLORS } from '../src/constants/theme';
 import { useAuth } from '../contexts/AuthContext';
 
 // Importación de todas las pantallas necesarias
+import SecureCardScreen from '../app/SecureCardScreen';
+import AccountSetupScreen from '../app/AccountSetupScreen';
+import AccountServicesScreen from '../app/AccountServicesScreen';
 import NotificationsScreen from '../app/NotificationsScreen';
 import WelcomeScreen from '../app/WelcomeScreen';
 import AdminVisitsScreen from '../app/admin/AdminVisitsScreen';
@@ -101,6 +104,9 @@ const AppStack = ({ userRole }) => (
     <Stack.Screen name="AdminMerchantRewards" component={AdminMerchantRewardsScreen} options={{title:'Recompensas de comercios',headerShown:true}} />
     <Stack.Screen name="AdminStores" component={AdminStoresScreen} />
     <Stack.Screen name="AdminReviews" component={AdminReviewsScreen} />
+    <Stack.Screen name="AccountSetup" component={AccountSetupScreen} options={{presentation:"modal",headerShown:false}} />
+    <Stack.Screen name="SecureCard" component={SecureCardScreen} options={{title:"Tarjetas · Mercado Pago",headerShown:true}} />
+    <Stack.Screen name="AccountServices" component={AccountServicesScreen} options={{title:"Avisos y tarjetas",headerShown:true}} />
     <Stack.Screen name="Notifications" component={NotificationsScreen} options={{title: 'Notificaciones',headerShown:true}} />
     <Stack.Screen name="AdminVisits" component={AdminVisitsScreen} />
     <Stack.Screen name="AdminMetrics" component={AdminMetricsScreen} options={{ title: 'Métricas', headerShown: true }} />

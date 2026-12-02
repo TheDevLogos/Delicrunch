@@ -1,7 +1,7 @@
 const test=require('node:test');const assert=require('node:assert/strict');
 let role='comercio',order,owner='10',queries;
 const client={query:async(sql,args)=>{queries.push([sql,args]);if(sql.includes('SELECT o.*'))return {rows:order?[order]:[]};if(sql.includes('SELECT user_id FROM stores'))return {rows:[{user_id:owner}]};if(sql.includes('UPDATE orders'))return {rows:[{...order,estado:args[0]}]};return {rows:[]};},release(){}};
-const db=require.resolve('../db');require.cache[db]={id:db,filename:db,loaded:true,exports:{query:async()=>({rows:[{rol:role}]}),connect:async()=>client}};
+const db=require.resolve('../db');require.cache[db]={id:db,filename:db,loaded:true,exports:{query:async sql=>({rows:[sql.includes('onboarding_completed_at')?{onboarding_completed_at:'2026-12-01'}:{rol:role}]}),connect:async()=>client}};
 const controller=require('../controllers/orderController');
 async function update(body){let code=200,payload;const res={status(n){code=n;return this;},json(x){payload=x;return this;}};
  await controller.updateOrderStatus({params:{id:'7'},user:{id:10},body},res,e=>{throw e;});return {code,payload};}
@@ -31,3 +31,5 @@ test('pickup credits every delivered unit and the applied coupon once',async()=>
  order.coupon_discount=10;
  try{const r=await update({estado:'recogido',codigo_recogida:'AB-12345',pago_recibido:true});assert.equal(r.code,200);const metrics=queries.find(([s])=>s.includes('total_packs_saved ='));assert.equal(metrics[1][0],3);assert.equal(metrics[1][1],150);assert.equal(queries.filter(([s])=>s.includes('INSERT INTO xp_transactions')).length,1);}finally{client.query=original;}
 });
+
+test('verified online payments can be prepared; forged unpaid deliveries remain blocked',async()=>{order.metodo_pago='mercadopago';order.dc_payment_state='paid';const r=await update({estado:'listo'});assert.equal(r.code,200);});

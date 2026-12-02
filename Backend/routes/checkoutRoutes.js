@@ -1,0 +1,101 @@
+const router=require('express').Router();
+const crypto=require('crypto');const pool=require('../db');const protect=require('../middleware/authMiddleware');const handle=require('../middleware/asyncHandler');
+const {mp,validSignature,matchingPayment}=require('../domain/mercadoPago');
+function configured(){return process.env.MP_ENABLED==='true'&&process.env.MP_ACCESS_TOKEN&&process.env.MP_COLLECTOR_ID&&process.env.MP_WEBHOOK_SECRET&&/^https:\/\//.test(process.env.PUBLIC_API_ORIGIN||'');}
+const origin=()=>process.env.PUBLIC_API_ORIGIN.replace(/\/$/,'');
+router.get('/capabilities',protect,(req,res)=>res.json({checkoutPro:Boolean(configured()),savedCards:Boolean(configured()&&process.env.MP_PUBLIC_KEY),currency:'MXN'}));
+async function reconcile(payment){
+ const c=await pool.connect();try{await c.query('BEGIN');
+ const r=await c.query(`SELECT o.*,cs.external_reference,cs.state AS session_state,cs.payment_id AS session_payment_id FROM orders o JOIN checkout_sessions cs ON cs.order_id=o.id WHERE cs.external_reference=$1 FOR UPDATE OF o,cs`,[payment.external_reference]);
+ const o=r.rows[0];if(!o||!matchingPayment(o,o,payment))throw Error('El pago no coincide con la reserva.');
+ await c.query(`INSERT INTO checkout_payment_events(payment_id,order_id,amount,state) VALUES($1,$2,$3,$4) ON CONFLICT(payment_id) DO UPDATE SET state=EXCLUDED.state`,[String(payment.id),o.id,payment.transaction_amount,payment.status]);
+ if(payment.status==='approved'&&o.session_payment_id&&o.session_payment_id!==String(payment.id)){
+ await c.query("UPDATE checkout_payment_events SET state='duplicate_refund_required' WHERE payment_id=$1",[String(payment.id)]);
+ await c.query(`INSERT INTO notifications(user_id,tipo,titulo,mensaje,data,event_key) SELECT id,'pago','Revisar pago duplicado','Un pago adicional requiere revisión y reembolso. No vuelvas a cobrar al cliente.',jsonb_build_object('type','admin_order','orderId',$1::bigint),'duplicate-payment:'||$2::text FROM users WHERE rol='admin' ON CONFLICT(user_id,event_key) DO NOTHING`,[o.id,String(payment.id)]);
+ await c.query('COMMIT');return o.id;
+ }
+ if(payment.status==='approved'&&!['refunded','charged_back'].includes(o.dc_payment_state)){
+  // Late payments require reconciliation/refund; never recreate stock or a cancelled order.
+  const state=o.estado==='cancelado'?'refund_required':'paid';
+  if(state==='refund_required')await c.query(`INSERT INTO notifications(user_id,tipo,titulo,mensaje,data,event_key) SELECT id,'pago','Pago recibido después del vencimiento','No recojas el pack; el pago requiere revisión y reembolso.',jsonb_build_object('type',CASE WHEN rol='admin' THEN 'admin_order' ELSE 'buyer_order' END,'orderId',$1::bigint),'late-payment:'||$2::text FROM users WHERE rol='admin' OR id=$3 ON CONFLICT(user_id,event_key) DO NOTHING`,[o.id,String(payment.id),o.user_id]);
+  await c.query(`UPDATE checkout_sessions SET state=$2,payment_id=$3,updated_at=NOW() WHERE order_id=$1`,[o.id,state,String(payment.id)]);
+  await c.query(`UPDATE orders SET dc_payment_state=$2,estado=CASE WHEN estado='pendiente' THEN 'confirmado' ELSE estado END,updated_at=NOW() WHERE id=$1`,[o.id,state]);
+ }else if(['refunded','charged_back'].includes(payment.status)){
+  await c.query('UPDATE orders SET dc_payment_state=$2 WHERE id=$1',[o.id,payment.status]);
+  await c.query('UPDATE checkout_sessions SET state=$2,updated_at=NOW() WHERE order_id=$1',[o.id,payment.status]);
+ }
+ await c.query('COMMIT');return o.id;
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+}
+router.post('/webhook',handle(async(req,res)=>{
+ if(!validSignature(req,process.env.MP_WEBHOOK_SECRET))return res.status(401).json({msg:'Firma inválida.'});
+ if(req.query.type!=='payment'&&req.body?.type!=='payment')return res.sendStatus(200);
+ const id=String(req.query['data.id']||'');if(!/^\d+$/.test(id))return res.sendStatus(400);
+ await reconcile(await mp(`/v1/payments/${id}`));res.sendStatus(200);
+}));
+router.get('/return',(req,res)=>res.type('html').send('<!doctype html><html lang="es"><meta name="viewport" content="width=device-width"><title>DeliCrunch</title><body><h1>Vuelve a DeliCrunch</h1><p>Estamos verificando el pago. El estado confirmado aparecerá en Mis pedidos.</p><a href="delicrunch://payment-return">Volver a la app</a></body></html>'));
+router.post('/orders/:id/sync',protect,handle(async(req,res)=>{
+ if(!configured())return res.status(503).json({msg:'Pagos no disponibles.'});
+ const r=await pool.query('SELECT * FROM checkout_sessions WHERE order_id=$1 AND user_id=$2',[req.params.id,req.user.id]);const s=r.rows[0];if(!s)return res.sendStatus(404);
+ if(s.payment_id)await reconcile(await mp(`/v1/payments/${encodeURIComponent(s.payment_id)}`));
+ else{const found=await mp(`/v1/payments/search?external_reference=${encodeURIComponent(s.external_reference)}`);for(const payment of found.results||[])if(payment.status==='approved')await reconcile(payment);}
+ res.json({ok:true});
+}));
+router.post('/orders/:id/preference',protect,handle(async(req,res)=>{
+ if(!configured())return res.status(503).json({msg:'Los pagos en línea aún no están habilitados.'});
+ const c=await pool.connect();try{await c.query('BEGIN');
+ const {rows}=await c.query(`SELECT o.*,u.email FROM orders o JOIN users u ON u.id=o.user_id WHERE o.id=$1 AND o.user_id=$2 FOR UPDATE OF o`,[req.params.id,req.user.id]);const o=rows[0];
+ if(!o||o.metodo_pago!=='mercadopago'||o.dc_payment_state!=='pending'||o.estado!=='pendiente')return await rollback(409,'Esta reserva no admite un nuevo pago.');
+ const sessions=await c.query('SELECT * FROM checkout_sessions WHERE order_id=$1',[o.id]);let s=sessions.rows[0];
+ if(!s||new Date(s.expires_at)<=new Date())return await rollback(409,'La reserva de pago expiró.');
+ if(s.payment_channel&&s.payment_channel!=='pro')return await rollback(409,'Esta reserva ya inició el pago con tarjeta.');
+ if(s.checkout_url){await c.query('COMMIT');return res.json({url:s.checkout_url});}
+ const p=await mp('/checkout/preferences',{method:'POST',body:{items:[{id:String(o.id),title:`Reserva DeliCrunch DC-${o.id}`,quantity:1,currency_id:'MXN',unit_price:Number(o.total)}],payer:{email:o.email},external_reference:s.external_reference,notification_url:`${origin()}/api/checkout/webhook`,back_urls:{success:`${origin()}/api/checkout/return`,failure:`${origin()}/api/checkout/return`,pending:`${origin()}/api/checkout/return`},auto_return:'approved',expires:true,expiration_date_to:new Date(s.expires_at).toISOString()},key:`preference-${o.id}`});
+ const url=process.env.MP_SANDBOX==='true'?p.sandbox_init_point:p.init_point;
+ if(!/^https:\/\/([a-z0-9-]+\.)?mercadopago\.(com\.mx|com|com\.ar)\//i.test(url||''))throw Error('Respuesta de checkout inválida.');
+ await c.query("UPDATE checkout_sessions SET preference_id=$2,checkout_url=$3,payment_channel='pro' WHERE order_id=$1",[o.id,p.id,url]);await c.query('COMMIT');res.json({url});
+ async function rollback(code,msg){await c.query('ROLLBACK');return res.status(code).json({msg});}
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+}));
+router.post('/card-form',protect,handle(async(req,res)=>{
+ if(!configured()||!process.env.MP_PUBLIC_KEY)return res.status(503).json({msg:'Las tarjetas aún no están habilitadas.'});
+ const orderId=req.body?.orderId||null;
+ if(orderId){const c=await pool.connect();try{await c.query('BEGIN');const r=await c.query(`SELECT o.id,s.payment_channel FROM orders o JOIN checkout_sessions s ON s.order_id=o.id WHERE o.id=$1 AND o.user_id=$2 AND o.estado='pendiente' AND o.dc_payment_state='pending' AND s.expires_at>NOW() FOR UPDATE OF o`,[orderId,req.user.id]);if(!r.rows.length||r.rows[0].payment_channel==='pro'){await c.query('ROLLBACK');return res.status(409).json({msg:'Reserva no disponible para pago con tarjeta; retoma el medio de pago elegido.'});}await c.query("UPDATE checkout_sessions SET payment_channel='card' WHERE order_id=$1",[orderId]);await c.query('COMMIT');}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}
+ const token=crypto.randomBytes(32).toString('hex');await pool.query('INSERT INTO card_form_sessions(token_hash,user_id,order_id) VALUES($1,$2,$3)',[digest(token),req.user.id,orderId]);
+ res.json({url:`${origin()}/api/checkout/card-form#${token}`});
+}));
+function digest(t){return crypto.createHash('sha256').update(t).digest('hex');}
+async function vault(req,res,next){try{if(!configured())return res.status(503).json({msg:'Pago no disponible.'});const t=req.headers['x-card-session'];if(!/^[a-f0-9]{64}$/.test(t||''))return res.sendStatus(401);
+ const r=await pool.query('SELECT * FROM card_form_sessions WHERE token_hash=$1 AND expires_at>NOW() AND used_at IS NULL',[digest(t)]);if(!r.rows.length)return res.sendStatus(401);req.cardSession=r.rows[0];next();}catch(e){next(e);}}
+async function customer(userId){const c=await pool.connect();try{await c.query('BEGIN');await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[userId]);const r=await c.query('SELECT p.mercadopago_customer_id,u.email FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=$1',[userId]);let id=r.rows[0].mercadopago_customer_id;if(!id){const data=await mp('/v1/customers',{method:'POST',body:{email:r.rows[0].email},key:`customer-${userId}`});id=data.id;await c.query('INSERT INTO profiles(user_id,mercadopago_customer_id) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET mercadopago_customer_id=$2',[userId,id]);}await c.query('COMMIT');return id;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}
+const masked=cards=>cards.map(c=>({id:c.id,last_four_digits:c.last_four_digits,expiration_month:c.expiration_month,expiration_year:c.expiration_year,payment_method:c.payment_method}));
+router.get('/cards',protect,handle(async(req,res)=>{if(!configured()||!process.env.MP_PUBLIC_KEY)return res.json({cards:[],enabled:false});const r=await pool.query('SELECT mercadopago_customer_id FROM profiles WHERE user_id=$1',[req.user.id]);const id=r.rows[0]?.mercadopago_customer_id;res.json({enabled:true,cards:id?masked(await mp(`/v1/customers/${encodeURIComponent(id)}/cards`)):[]});}));
+router.delete('/cards/:id',protect,handle(async(req,res)=>{const r=await pool.query('SELECT mercadopago_customer_id FROM profiles WHERE user_id=$1',[req.user.id]);const id=r.rows[0]?.mercadopago_customer_id;if(!id)return res.sendStatus(404);await mp(`/v1/customers/${encodeURIComponent(id)}/cards/${encodeURIComponent(req.params.id)}`,{method:'DELETE'});res.json({ok:true});}));
+router.get('/vault',vault,handle(async(req,res)=>{const id=await customer(req.cardSession.user_id);const o=req.cardSession.order_id?await pool.query('SELECT total FROM orders WHERE id=$1',[req.cardSession.order_id]):null;res.json({publicKey:process.env.MP_PUBLIC_KEY,cards:masked(await mp(`/v1/customers/${encodeURIComponent(id)}/cards`)),amount:o?.rows[0]?.total||'1.00',pay:Boolean(o)});}));
+router.post('/vault',vault,handle(async(req,res)=>{
+ const {token,cardId,consent}=req.body||{};
+ if(typeof token!=='string'||! /^[a-zA-Z0-9_-]{8,200}$/.test(token))return res.status(400).json({msg:'Token inválido.'});
+ const id=await customer(req.cardSession.user_id);
+ if(!req.cardSession.order_id){if(consent!==true)return res.status(400).json({msg:'Autoriza guardar la tarjeta.'});await mp(`/v1/customers/${encodeURIComponent(id)}/cards`,{method:'POST',body:{token},key:`card-${digest(token)}`});}
+ else{
+ let payment;const c=await pool.connect();try{await c.query('BEGIN');const r=await c.query(`SELECT o.*,s.external_reference,s.expires_at,s.payment_channel FROM orders o JOIN checkout_sessions s ON s.order_id=o.id WHERE o.id=$1 AND o.user_id=$2 FOR UPDATE OF o`,[req.cardSession.order_id,req.cardSession.user_id]);const o=r.rows[0];
+ if(!o||o.payment_channel!=='card'||o.estado!=='pendiente'||o.dc_payment_state!=='pending'||new Date(o.expires_at)<=new Date())throw Error('La reserva no admite pago.');
+ const cards=await mp(`/v1/customers/${encodeURIComponent(id)}/cards`);const card=cards.find(x=>String(x.id)===String(cardId));if(!card)throw Error('Tarjeta no disponible.');
+ payment=await mp('/v1/payments',{method:'POST',key:`order-${o.id}-card`,body:{transaction_amount:Number(o.total),token,description:`Reserva DeliCrunch DC-${o.id}`,installments:1,three_d_secure_mode:'optional',capture:true,binary_mode:false,payment_method_id:card.payment_method.id,issuer_id:card.issuer?.id,payer:{type:'customer',id},external_reference:o.external_reference,notification_url:`${origin()}/api/checkout/webhook`}});
+ if(!matchingPayment(o,o,payment))throw Error('La respuesta de pago no coincide.');
+ await c.query('UPDATE checkout_sessions SET payment_id=$2 WHERE order_id=$1',[o.id,String(payment.id)]);await c.query('COMMIT');
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ await reconcile(payment);
+ if(payment.status==='pending'&&payment.status_detail==='pending_challenge'){
+ const info=payment.three_ds_info;let url;try{url=new URL(info.external_resource_url);}catch(e){throw Error('Desafío bancario inválido.');}
+ if(url.protocol!=='https:'||url.username||url.password||typeof info.creq!=='string')throw Error('Desafío bancario inválido.');
+ await pool.query('UPDATE card_form_sessions SET used_at=NOW() WHERE token_hash=$1',[req.cardSession.token_hash]);
+ return res.json({challenge:{url:url.href,creq:info.creq}});
+ }
+ if(payment.status==='rejected')return res.status(402).json({msg:'Mercado Pago rechazó el pago. No se confirmó la reserva; espera su vencimiento antes de crear otra.'});
+ }
+ await pool.query('UPDATE card_form_sessions SET used_at=NOW() WHERE token_hash=$1',[req.cardSession.token_hash]);res.json({ok:true});
+}));
+router.get('/card-form',(req,res)=>{res.set({'Content-Type':'text/html','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; script-src 'self' https://sdk.mercadopago.com; frame-src https:; form-action https:; connect-src 'self' https://*.mercadopago.com https://*.mercadolibre.com; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:"});res.sendFile(require('path').join(__dirname,'../public/card-form.html'));});
+router.get('/card-form.js',(req,res)=>res.sendFile(require('path').join(__dirname,'../public/card-form.js')));
+module.exports=router;module.exports.reconcile=reconcile;

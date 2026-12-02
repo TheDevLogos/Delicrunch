@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   Alert,
   Image,
   ScrollView,
@@ -20,6 +21,8 @@ import { COLORS } from '../src/constants/theme';
 // This screen reserves a pack. Payment happens directly at the store.
 const PaymentScreen = ({ route, navigation }) => {
   const { product, quantity = 1 } = route.params || {};
+  const [method,setMethod]=useState('efectivo');const [capabilities,setCapabilities]=useState({});
+  useEffect(()=>{api.get('/checkout/capabilities').then(({data})=>setCapabilities(data)).catch(()=>{});},[]);
   const [selectedQuantity, setSelectedQuantity] = useState(quantity);
   const [submitting, setSubmitting] = useState(false);
   const [coupons, setCoupons] = useState([]);
@@ -50,6 +53,7 @@ const PaymentScreen = ({ route, navigation }) => {
     setSubmitting(true);
     try {
       const { data: order } = await api.post('/orders', {
+        paymentMethod:method==='efectivo'?'efectivo':'mercadopago',
         requestId: requestId.current,
         pickupAt,
         productId: product.id,
@@ -63,6 +67,7 @@ const PaymentScreen = ({ route, navigation }) => {
       emitNewOrder();
       navigation.replace('OrderConfirmation', { order, product });
     } catch (error) {
+      if(error.response?.data?.code==='PROFILE_REQUIRED'){navigation.navigate('AccountSetup');return;}
       Alert.alert(
         'No se pudo reservar',
         error.response?.data?.msg || error.message || 'Intenta de nuevo más tarde.'
@@ -112,6 +117,7 @@ const PaymentScreen = ({ route, navigation }) => {
           </Text>
         </View>
 
+        <View style={styles.card}><Text style={styles.totalLabel}>¿Cómo quieres pagar?</Text>{[['efectivo','Efectivo al recoger'],...(capabilities.checkoutPro?[['pro','Checkout Pro de Mercado Pago']]:[]),...(capabilities.savedCards?[['card','Mi tarjeta guardada']]:[])].map(([key,label])=><TouchableOpacity key={key} disabled={submitting} style={{paddingVertical:14}} accessibilityRole="radio" accessibilityState={{selected:method===key}} onPress={()=>setMethod(key)}><Text style={styles.detail}>{method===key?'●':'○'} {label}</Text></TouchableOpacity>)}<Text style={styles.notice}>El pago en línea se confirma desde Mercado Pago. Puedes retomarlo en el detalle del pedido.</Text></View>
         <View style={styles.card}><Text style={styles.totalLabel}>Elige cuándo recoger</Text><Text style={styles.notice}>Hora local de Delicias. Llega al comercio en el horario elegido.</Text>{slotError&&<Text style={{color:COLORS.error}}>{slotError}</Text>}<ScrollView horizontal>{slots.map(slot=><TouchableOpacity key={slot} accessibilityRole="radio" accessibilityState={{selected:slot===pickupAt}} onPress={()=>setPickupAt(slot)} style={{padding:12,marginTop:12,marginRight:8,borderRadius:12,backgroundColor:pickupAt===slot?COLORS.primary:COLORS.background}}><Text style={{color:pickupAt===slot?'#fff':COLORS.text}}>{new Date(slot).toLocaleString('es-MX',{timeZone:'America/Chihuahua',weekday:'short',hour:'2-digit',minute:'2-digit'})}</Text></TouchableOpacity>)}</ScrollView><Text style={styles.notice}>Recordatorios a 30, 15 y 5 minutos, si reservas con suficiente anticipación y permites notificaciones.</Text></View>
         <View style={styles.card}>
           <Text style={styles.totalLabel}>¿Alguna petición para el comercio?</Text>
@@ -132,9 +138,9 @@ const PaymentScreen = ({ route, navigation }) => {
           <View style={styles.summaryRow}><Text style={styles.label}>Subtotal</Text><Text style={styles.summaryValue}>${formatPrice(total)} MXN</Text></View>
           <View style={styles.summaryRow}><Text style={styles.label}>Pago en la app</Text><Text style={styles.summaryValue}>$0 MXN</Text></View>
           <View style={styles.summaryDivider} />
-          <View style={styles.summaryRow}><Text style={styles.totalLabel}>A pagar al recoger</Text><Text style={styles.price}>${formatPrice(total)} MXN*</Text></View>
+          <View style={styles.summaryRow}><Text style={styles.totalLabel}>Total estimado</Text><Text style={styles.price}>${formatPrice(total)} MXN*</Text></View>
           <Text style={styles.notice}>
-            *Antes de aplicar un cupón. Paga en efectivo al recoger; el total definitivo aparece en el ticket.
+            *Antes de aplicar un cupón. El total definitivo se calcula en el servidor y aparece en tu pedido.
           </Text>
         </View>
         {coupons.length > 0 && (
@@ -162,7 +168,7 @@ const PaymentScreen = ({ route, navigation }) => {
           {submitting ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <Text style={styles.buttonText}>Reservar y obtener código</Text>
+            <Text style={styles.buttonText}>{method==='efectivo'?'Reservar y obtener código':'Reservar y continuar al pago'}</Text>
           )}
         </TouchableOpacity>
       </View>
