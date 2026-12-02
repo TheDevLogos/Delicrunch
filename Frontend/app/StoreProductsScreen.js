@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, StatusBar } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import SafeAreaView from '../components/ScreenSafeArea';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import api from '../services/api'; // El interceptor se encarga del token
 import StyledButton from '../components/StyledButton';

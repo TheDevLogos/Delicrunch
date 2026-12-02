@@ -14,11 +14,12 @@ import {
   Modal,
   Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import SafeAreaView from '../components/ScreenSafeArea';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import BrandLogo from '../components/BrandLogo';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import ReadOnlyStarRating from '../components/ReadOnlyStarRating';
@@ -291,6 +292,8 @@ const ProfileScreen = () => {
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
         {/* Header con avatar - estilo TGTG */}
         <View style={styles.header}>
+          <Image pointerEvents="none" accessible={false} source={require('../assets/brand/mascot.png')} resizeMode="contain" style={{position:'absolute',right:-18,bottom:0,width:210,height:210,opacity:0.09}}/>
+          <BrandLogo width={176} height={44} style={{marginBottom:12}}/>
           <TouchableOpacity 
             style={styles.avatarContainer}
             onPress={() => navigation.navigate('EditProfileScreen', { profile })}
@@ -466,7 +469,7 @@ const ProfileScreen = () => {
         presentationStyle="formSheet"
         transparent={false}
       >
-        <SafeAreaView style={styles.modalContainer}>
+        <SafeAreaView forceTop style={styles.modalContainer}>
           {/* Indicador de modal */}
           <View style={styles.modalIndicator} />
           <View style={styles.modalHeader}>
@@ -655,7 +658,7 @@ const ProfileScreen = () => {
         presentationStyle="formSheet"
         transparent={false}
       >
-        <SafeAreaView style={styles.modalContainer}>
+        <SafeAreaView forceTop style={styles.modalContainer}>
           {/* Indicador de modal */}
           <View style={styles.modalIndicator} />
           <View style={styles.modalHeader}>
@@ -968,7 +971,7 @@ const styles = StyleSheet.create({
   // Header estilo TGTG
   header: { 
     alignItems: 'center',
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight + 12 : 12, // Reducido padding top
+    paddingTop: 12, // Reducido padding top
     paddingBottom: 20, // Reducido padding bottom
     paddingHorizontal: SPACING.md,
     backgroundColor: COLORS.white,

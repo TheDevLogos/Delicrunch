@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import SafeAreaView from '../components/ScreenSafeArea';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../contexts/AuthContext';
@@ -39,7 +39,7 @@ export default function RoleChoiceScreen() {
       <StatusBar barStyle="light-content" backgroundColor="#25150D" />
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.content}>
-          <Image source={require('../assets/Crunchy.png')} resizeMode="contain" style={styles.mascot} />
+          <Image source={require('../assets/brand/mascot.png')} resizeMode="contain" style={styles.mascot} />
           <Text style={styles.brand}>Delicrunch</Text>
           <View style={styles.card}>
             <Text style={styles.eyebrow}>CONFIRMA TU PERFIL{selectedRole === 'comprador' ? ' · CLIENTE' : selectedRole === 'comercio' ? ' · COMERCIO' : ''}</Text>

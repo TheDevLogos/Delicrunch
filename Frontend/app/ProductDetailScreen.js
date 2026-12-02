@@ -16,7 +16,7 @@ import {
   StatusBar,
   Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import SafeAreaView from '../components/ScreenSafeArea';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import api, { publicApi } from '../services/api';
 import logger from '../services/logger';

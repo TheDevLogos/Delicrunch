@@ -20,7 +20,7 @@ import {
   Linking,
   Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import SafeAreaView from '../components/ScreenSafeArea';
 import { useNavigation, useFocusEffect, useRoute } from '@react-navigation/native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { publicApi } from '../services/api';
@@ -762,7 +762,7 @@ const styles = StyleSheet.create({
   loadingText: { marginTop: 12, fontSize: 16, color: COLORS.text },
 
   // Header
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: SPACING.md, paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0, paddingBottom: SPACING.xs },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: SPACING.md, paddingTop: 0, paddingBottom: SPACING.xs },
   locationContainer: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   locationTextContainer: { marginLeft: 6, marginRight: 4 },
   locationTitle: { fontSize: 16, fontWeight: '600', color: COLORS.primary },

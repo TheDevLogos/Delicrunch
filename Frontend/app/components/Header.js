@@ -1,17 +1,13 @@
 import React from 'react';
 import { View, Text, Image, StyleSheet } from 'react-native';
+import BrandLogo from '../../components/BrandLogo';
 import { COLORS, SPACING } from '../../src/constants/theme';
 
 const Header = ({ title = 'DELICRUNCH', subtitle = 'RESCATA • COME • AHORRA', large = false, inverted = false }) => {
   return (
     <View style={styles.headerTop}>
-      <Image
-        source={require('../../assets/Crunchy.png')}
-        style={[styles.topLogo, large ? styles.topLogoLarge : null]}
-        resizeMode="contain"
-      />
-      <Text style={[styles.title, inverted && styles.inverted]}>{title}</Text>
-      <Text style={[styles.subtitle, inverted && styles.inverted]}>{subtitle}</Text>
+      <BrandLogo width={large?270:180} height={large?90:48} dark={inverted}/>
+      {!!subtitle&&large&&<Text style={[styles.subtitle,inverted&&styles.inverted]}>{subtitle}</Text>
     </View>
   );
 };

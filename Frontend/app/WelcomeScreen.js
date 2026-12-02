@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { View,Text,Image,ScrollView,TouchableOpacity,StyleSheet,StatusBar } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import SafeAreaView from '../components/ScreenSafeArea';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import BrandLogo from '../components/BrandLogo';
 import AuthVideoBackground from '../components/AuthVideoBackground';
 import BusinessVisitModal from '../components/BusinessVisitModal';
 import { COLORS } from '../src/constants/theme';
@@ -10,7 +11,7 @@ export default function WelcomeScreen({navigation}) {
  const [visit,setVisit]=useState(false); const [error,setError]=useState('');
  const choose=async(role)=>{try{await AsyncStorage.setItem('delicrunch.preferredRole',role);navigation.navigate('Login');}catch{setError('No se pudo guardar tu elección. Inténtalo de nuevo.');}};
  return <View style={styles.root}><AuthVideoBackground/><StatusBar barStyle="light-content"/><SafeAreaView style={{flex:1}}><ScrollView contentContainerStyle={styles.content}>
- <View style={styles.brandRow}><Image source={require('../assets/Crunchy.png')} style={styles.logo} resizeMode="contain"/><View><Text style={styles.brand}>Delicrunch</Text><Text style={styles.tag}>RESCATA Y AHORRA</Text></View></View>
+ <BrandLogo dark width={270} height={90} style={{alignSelf:'center',marginBottom:24}}/>
  <Text style={styles.eyebrow}>DELICIAS Y ALREDEDORES</Text><Text style={styles.title}>Dale otra oportunidad a lo delicioso.</Text><Text style={styles.subtitle}>Elige cómo quieres participar con Deli.</Text>
  {[['comprador','bag-handle-outline','Quiero rescatar','Descubre packs, ahorra y recoge cerca de ti.'],['comercio','storefront-outline','Tengo un comercio','Ofrece tus excedentes y evita desperdicios.']].map(([role,icon,title,copy])=><TouchableOpacity key={role} style={styles.card} onPress={()=>choose(role)} accessibilityRole="button"><View style={styles.icon}><Ionicons name={icon} size={28} color={COLORS.primary}/></View><View style={{flex:1}}><Text style={styles.cardTitle}>{title}</Text><Text style={styles.cardCopy}>{copy}</Text></View><Ionicons name="arrow-forward" size={23} color={COLORS.primary}/></TouchableOpacity>)}
  <TouchableOpacity style={styles.visit} onPress={()=>setVisit(true)} accessibilityRole="button"><Text style={styles.question}>¿Te gustaría participar con Deli y evitar desperdicio, ayudar al entorno y a la economía?</Text><Text style={styles.visitLink}>Agendamos una visita a tu local →</Text></TouchableOpacity>

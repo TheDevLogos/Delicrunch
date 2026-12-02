@@ -125,7 +125,7 @@ const AppNavigator = () => {
   if (isLoading) {
     return (
       <View style={loadingStyles.container}>
-        <Image source={require('../assets/Crunchy.png')} style={loadingStyles.mascot} resizeMode="contain" />
+        <Image source={require('../assets/brand/mascot.png')} style={loadingStyles.mascot} resizeMode="contain" />
         <Text style={loadingStyles.brand}>Delicrunch</Text>
         <Text style={loadingStyles.message}>Packs deliciosos cerca de ti</Text>
         <ActivityIndicator size="small" color={COLORS.white} style={loadingStyles.spinner} />

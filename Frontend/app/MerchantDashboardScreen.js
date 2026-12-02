@@ -18,7 +18,7 @@ import {
   Image,
   ImageBackground,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import SafeAreaView from '../components/ScreenSafeArea';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -561,7 +561,7 @@ const styles = StyleSheet.create({
   },
   heroGradient: {
     flex: 1,
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight + 10 : 50,
+    paddingTop: 10,
     paddingHorizontal: SPACING.md,
     paddingBottom: SPACING.md,
     justifyContent: 'space-between',
@@ -668,7 +668,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: SPACING.md,
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight + 10 : 10,
+    paddingTop: 10,
     paddingBottom: SPACING.md,
   },
   greeting: { fontSize: 16, color: COLORS.textSecondary },

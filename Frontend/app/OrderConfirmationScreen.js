@@ -3,7 +3,7 @@ import {AppState} from 'react-native';
 import api from '../services/api';
 import CheckoutActions from '../components/CheckoutActions';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import SafeAreaView from '../components/ScreenSafeArea';
 import { Ionicons } from '@expo/vector-icons';
 import { formatPrice } from '../src/utils/format';
 import { COLORS } from '../src/constants/theme';

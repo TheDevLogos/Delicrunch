@@ -12,7 +12,7 @@ import {
   StatusBar,
   ActivityIndicator 
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import SafeAreaView from '../components/ScreenSafeArea';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import AvatarIconPicker from '../components/AvatarIconPicker';
 import api from '../services/api';
@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.background,
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
+    paddingTop: 0,
   },
   header: {
     flexDirection: 'row',

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import SafeAreaView from '../components/ScreenSafeArea';
 import StyledTextInput from '../components/StyledTextInput';
 import NeoButton from '../components/NeoButton';
 import api from '../services/api';

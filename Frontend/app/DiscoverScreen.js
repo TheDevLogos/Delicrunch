@@ -16,7 +16,7 @@ import {
   Alert,
   Modal,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import SafeAreaView from '../components/ScreenSafeArea';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { publicApi } from '../services/api';
@@ -623,7 +623,7 @@ const styles = StyleSheet.create({
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background },
   loadingText: { marginTop: 12, fontSize: 16, color: COLORS.text },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: SPACING.md, paddingBottom: SPACING.sm },
-  headerNoGreeting: { paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0 },
+  headerNoGreeting: { paddingTop: 0 },
   locationContainer: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   locationTextContainer: { marginLeft: 6, marginRight: 4 },
   locationTitle: { fontSize: 16, fontWeight: '600', color: COLORS.primary },
@@ -686,7 +686,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', 
     alignItems: 'center', 
     paddingHorizontal: SPACING.md, 
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight + 6 : 4,
+    paddingTop: 6,
     paddingBottom: Platform.OS === 'android' ? 8 : 8,
     backgroundColor: COLORS.background,
   },

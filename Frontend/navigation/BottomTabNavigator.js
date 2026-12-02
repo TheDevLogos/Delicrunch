@@ -5,6 +5,7 @@ import { Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
+import BrandLogo from '../components/BrandLogo';
 import NotificationBell from '../components/NotificationBell';
 
 // Pantallas para compradores
@@ -260,7 +261,7 @@ const screenOptionsConfig = () => ({
   tabBarStyle: styles.tabBar,
   tabBarLabelStyle: styles.tabBarLabel,
   headerShown: true,
-  headerTitle: 'DeliCrunch',
+  headerTitle: () => <BrandLogo width={178} height={44}/>,
   headerShadowVisible: false,
   headerStyle: {backgroundColor: COLORS.background},
   headerTitleStyle: {color: COLORS.text, fontSize: 18, fontWeight: '800'},
