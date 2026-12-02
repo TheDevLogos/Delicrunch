@@ -10,7 +10,8 @@
     "seed": "node db/seed.js",
     "seed:delicias": "node db/seed-delicias.js",
     "setup": "npm run migrate && npm run seed",
-    "setup:delicias": "npm run migrate && npm run seed:delicias"
+    "setup:delicias": "npm run migrate && npm run seed:delicias",
+    "test": "node --test tests/*.test.js"
   },
   "keywords": [],
   "author": "",
@@ -30,6 +31,7 @@
     "pg": "^8.16.3"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.1",
     "nodemon": "^3.1.0"
   }
 }

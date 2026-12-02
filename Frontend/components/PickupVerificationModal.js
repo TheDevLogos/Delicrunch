@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ActivityIndicator, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import api from '../services/api';
 import { COLORS } from '../src/constants/theme';
@@ -7,9 +7,12 @@ const PickupVerificationModal = ({ orderId, onClose, onVerified, onError }) => {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [paymentReceived,setPaymentReceived] = useState(false);
+  const [paidOnline,setPaidOnline]=useState(false);
+  const [ready,setReady]=useState(false);
+  useEffect(()=>{let active=true;setReady(false);setPaidOnline(false);setPaymentReceived(false);if(orderId)api.get(`/orders/${orderId}/merchant`).then(({data})=>{if(active){setPaidOnline(data.metodo_pago==='mercadopago'&&data.dc_payment_state==='paid');setReady(true);}}).catch(()=>{});return()=>{active=false;};},[orderId]);
 
   const verify = async () => {
-    if (!code.trim() || busy || !paymentReceived) return;
+    if (!code.trim() || busy || !ready || (!paymentReceived&&!paidOnline)) return;
     setBusy(true);
     try {
       await api.patch(`/orders/${orderId}`, {
@@ -33,7 +36,7 @@ const PickupVerificationModal = ({ orderId, onClose, onVerified, onError }) => {
         <View style={styles.card}>
           <Text style={styles.title}>Verificar entrega</Text>
           <Text style={styles.help}>
-            Pide al cliente el código de su ticket. El pago en efectivo se realiza directamente en el comercio.
+            {paidOnline?'Pago en línea confirmado. No cobres de nuevo; pide el código del ticket.':'Pide al cliente el código de su ticket y confirma el pago en efectivo.'}
           </Text>
           <TextInput
             style={styles.input}
@@ -44,12 +47,12 @@ const PickupVerificationModal = ({ orderId, onClose, onVerified, onError }) => {
             placeholder="Código del cliente"
             accessibilityLabel="Código del ticket"
           />
-          <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{checked:paymentReceived}} onPress={()=>setPaymentReceived(v=>!v)} style={{paddingVertical:16}}><Text style={{color:COLORS.text}}>{paymentReceived?'☑':'☐'} Confirmo que recibí el pago en efectivo</Text></TouchableOpacity>
+          {!paidOnline&&<TouchableOpacity accessibilityRole="checkbox" accessibilityState={{checked:paymentReceived}} onPress={()=>setPaymentReceived(v=>!v)} style={{paddingVertical:16}}><Text style={{color:COLORS.text}}>{paymentReceived?'☑':'☐'} Confirmo que recibí el pago en efectivo</Text></TouchableOpacity>}
           <View style={styles.actions}>
             <TouchableOpacity onPress={onClose} disabled={busy}>
               <Text style={styles.cancel}>Cancelar</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.button} onPress={verify} disabled={busy || !code.trim() || !paymentReceived}>
+            <TouchableOpacity style={styles.button} onPress={verify} disabled={busy || !ready || !code.trim() || (!paymentReceived&&!paidOnline)}>
               {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Verificar</Text>}
             </TouchableOpacity>
           </View>

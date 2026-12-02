@@ -31,6 +31,12 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
 
     const { productId, cantidad = 1, couponId = null, notas = '', requestId = null, pickupAt = null } = req.body;
     const userId = req.user.id;
+    const method=req.body.paymentMethod||'efectivo';
+    if(!['efectivo','mercadopago'].includes(method))return res.status(400).json({msg:'Medio de pago inválido.'});
+    if(method==='mercadopago'&&!(process.env.MP_ENABLED==='true'&&process.env.MP_ACCESS_TOKEN&&process.env.MP_COLLECTOR_ID&&process.env.MP_WEBHOOK_SECRET&&process.env.PUBLIC_API_ORIGIN))return res.status(503).json({msg:'Pago en línea no disponible.'});
+    const ready=await pool.query('SELECT onboarding_completed_at FROM profiles WHERE user_id=$1',[userId]);
+    if(!ready.rows[0]?.onboarding_completed_at)return res.status(422).json({msg:'Completa tu perfil antes de reservar.',code:'PROFILE_REQUIRED'});
+
 
     if (!Number.isSafeInteger(Number(productId)) || Number(productId) <= 0 ||
         !Number.isSafeInteger(Number(cantidad)) || Number(cantidad) <= 0 || Number(cantidad) > 100 ||
@@ -152,8 +158,8 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
                 subtotal, 
                 total,
                 comisionPlataforma,
-                'confirmado',
-                'efectivo',
+                method==='mercadopago'?'pendiente':'confirmado',
+                method,
                 couponId,
                 discount,
                 notas.trim() || null,
@@ -162,6 +168,13 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
         );
 
         const newOrder = orderResult.rows[0];
+        if(method==='mercadopago'){
+          if(total<=0)throw new Error('Usa efectivo para una reserva sin importe pendiente.');
+          await client.query("UPDATE orders SET dc_payment_state='pending' WHERE id=$1",[newOrder.id]);
+          const session=await client.query(`INSERT INTO checkout_sessions(order_id,user_id,external_reference,expires_at) VALUES($1,$2,$3,LEAST(NOW()+INTERVAL '15 minutes',$4::timestamptz)) RETURNING expires_at`,[newOrder.id,userId,require('crypto').randomUUID(),selectedPickup.toISOString()]);
+          newOrder.dc_payment_state='pending';newOrder.payment_expires_at=session.rows[0].expires_at;
+        }
+
         if (couponId !== null) {
             await client.query(
                 `UPDATE user_coupons SET status = 'used', used_at = NOW(), used_in_order_id = $1
@@ -195,7 +208,7 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
             co2_ahorrado: co2Ahorrado,
             precio_total: total,
             ahorro,
-            pago_pendiente_en_comercio: true
+            pago_pendiente_en_comercio: method==='efectivo'
         });
 
     } catch (error) {
@@ -220,7 +233,7 @@ exports.getMerchantOrderById = asyncHandler(async (req, res) => {
         return res.status(400).json({ msg: 'Pedido inválido.' });
     }
     const result = await pool.query(
-        `SELECT o.id, o.estado, o.created_at, o.total, o.subtotal, o.fecha_recogida_real, o.fecha_recogida_programada, o.notas, o.metodo_pago,
+        `SELECT o.id, o.estado, o.created_at, o.total, o.subtotal, o.fecha_recogida_real, o.fecha_recogida_programada, o.notas, o.metodo_pago, o.dc_payment_state,
                 u.nombre AS nombre_comprador, p.nombre AS nombre_producto, p.nombre AS product_name, p.imagen_url,
                 s.direccion AS street, s.telefono AS phone, s.nombre_comercio AS seller_name,
                 s.direccion, s.telefono, s.latitud, s.longitud, p.hora_recogida_inicio, p.hora_recogida_fin,
@@ -396,9 +409,12 @@ exports.updateOrderStatus = asyncHandler(async (req, res, next) => {
             }
         }
 
-        if (order.metodo_pago !== 'efectivo') {
+        if (order.metodo_pago !== 'efectivo' && order.dc_payment_state !== 'paid') {
             await client.query('ROLLBACK');
             return res.status(409).json({ msg: 'Los pedidos de pago anteriores son de solo lectura.' });
+        }
+        if(order.dc_payment_state==='paid'&&estado==='cancelado'){
+            await client.query('ROLLBACK');return res.status(409).json({msg:'El pedido pagado requiere un reembolso antes de cancelar. Contacta a soporte.'});
         }
         const transitions = {
             confirmado: ['en_preparacion', 'listo', 'recogido', 'cancelado'],
@@ -409,7 +425,7 @@ exports.updateOrderStatus = asyncHandler(async (req, res, next) => {
             await client.query('ROLLBACK');
             return res.status(409).json({ msg: 'Este cambio de estado no está permitido para el ticket.' });
         }
-        if (estado === 'recogido' && req.body.pago_recibido === false) {
+        if (estado === 'recogido' && order.metodo_pago==='efectivo' && req.body.pago_recibido !== true) {
             await client.query('ROLLBACK');
             return res.status(400).json({ msg: 'Confirma el cobro en efectivo antes de entregar.' });
         }

@@ -79,7 +79,7 @@ const OrderItem = ({ item }) => {
           {item.nombre_producto || 'Surprise Bag'}
         </Text>
         
-        {item.codigo_recogida && (
+        {item.codigo_recogida && item.estado!=='pendiente' && item.estado!=='cancelado' && (
           <View style={styles.pickupCodeContainer}>
             <Ionicons name="key-outline" size={14} color={COLORS.primary} />
             <Text style={styles.pickupCodeLabel}>Código de recogida:</Text>

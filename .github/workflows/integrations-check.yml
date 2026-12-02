@@ -1,0 +1,24 @@
+name: Verify profiles notifications and checkout
+on:
+  pull_request:
+    paths: ['Backend/**', 'Frontend/**', '.github/workflows/integrations-check.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+        working-directory: Backend
+      - run: npm ci --no-audit --no-fund
+        working-directory: Frontend
+      - run: node --test Backend/tests/*.test.js
+      - run: npx expo export --platform android --platform web --output-dir /tmp/delicrunch-export
+        working-directory: Frontend
+        env:
+          NODE_ENV: production

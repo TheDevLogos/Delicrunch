@@ -9,17 +9,18 @@ const router = express.Router();
 router.use(protect);
 
 router.put('/devices', asyncHandler(async (req, res) => {
-  const { token, platform } = req.body || {};
-  if (typeof token !== 'string' || !/^(ExponentPushToken|ExpoPushToken)\[[^\]]{10,200}\]$/.test(token) ||
+  const { token, platform, provider = 'expo' } = req.body || {};
+  if (typeof token !== 'string' || !(provider==='fcm' ? /^[A-Za-z0-9_:.-]{40,4096}$/.test(token) : /^(ExponentPushToken|ExpoPushToken)\[[^\]]{10,200}\]$/.test(token)) || !['expo','fcm'].includes(provider) ||
       !['android', 'ios'].includes(platform)) {
     return res.status(400).json({ msg: 'Token de dispositivo inválido.' });
   }
+  if(provider==='fcm'&&!process.env.FIREBASE_SERVICE_ACCOUNT_JSON)return res.status(503).json({msg:'El envío push de Firebase todavía no está configurado.'});
   await pool.query(
-    `INSERT INTO push_devices (user_id, expo_push_token, platform)
-     VALUES ($1, $2, $3)
+    `INSERT INTO push_devices (user_id, expo_push_token, platform, provider)
+     VALUES ($1, $2, $3, $4)
      ON CONFLICT (expo_push_token) DO UPDATE SET user_id = EXCLUDED.user_id,
-       platform = EXCLUDED.platform, disabled_at = NULL, last_seen_at = NOW()`,
-    [req.user.id, token, platform]
+       platform = EXCLUDED.platform, provider = EXCLUDED.provider, disabled_at = NULL, last_seen_at = NOW()`,
+    [req.user.id, token, platform, provider]
   );
   return res.json({ registered: true });
 }));

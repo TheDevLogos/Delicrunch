@@ -61,6 +61,8 @@ app.get('/api/health', (req, res) => {
 app.use('/api/business-visits', require('./routes/businessVisitRoutes'));
 app.use('/api/auth', require('./routes/authRoutes'));
 // Usamos las rutas de perfiles
+app.use('/api/account-setup', require('./routes/accountSetupRoutes'));
+app.use('/api/checkout', require('./routes/checkoutRoutes'));
 app.use('/api/profiles', require('./routes/profileRoutes'));
 // Usamos las rutas de productos
 app.use('/api/products', require('./routes/productRoutes'));
@@ -95,4 +97,5 @@ app.listen(PORT, '0.0.0.0', () => {
     console.log(`Servidor escuchando en el puerto ${PORT} en todas las interfaces`);
     checkDbConnection();
     require('./services/operationalPush').startOperationalPush();
+    require('./services/checkoutExpiry').start();
 });

@@ -1,8 +1,7 @@
+import {registerDevice} from '../services/devicePush';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View, Platform, AppState } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import Constants from 'expo-constants';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../contexts/AuthContext';
 import { navigationRef } from '../navigation/navigationRef';
 import {syncPickupReminders} from '../services/pickupReminders';
@@ -16,7 +15,6 @@ Notifications.setNotificationHandler({
   }),
 });
 
-const PUSH_TOKEN_KEY = '@delicrunch_push_token';
 
 export default function PushBridge() {
   const { user } = useAuth();
@@ -39,22 +37,17 @@ export default function PushBridge() {
             sound: 'default',
           });
         }
-        let permission = await Notifications.getPermissionsAsync();
-        if (!permission.granted) permission = await Notifications.requestPermissionsAsync();
-        if (!permission.granted || cancelled) return;
-        const projectId = Constants.expoConfig?.extra?.eas?.projectId || Constants.easConfig?.projectId;
-        if (!projectId) throw new Error('Falta el identificador de Expo.');
-        const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
-        if (cancelled) return;
-        await api.put('/push/devices', { token, platform: Platform.OS });
-        await AsyncStorage.setItem(PUSH_TOKEN_KEY, token);
+        const {data:prefs}=await api.get('/notifications/preferences');
+        if(!prefs.push_enabled||cancelled)return;
+        await registerDevice(false);
         emitNewOrder();
       } catch (error) {
         console.warn('No se pudo registrar este dispositivo para avisos:', error.message);
       }
     };
     register();
-    return () => { cancelled = true; };
+    const tokenRefresh=Notifications.addPushTokenListener(()=>register());
+    return () => { cancelled = true; tokenRefresh.remove(); };
   }, [enabled, user?.id]);
 
   useEffect(() => {
@@ -88,7 +81,7 @@ export default function PushBridge() {
 
   useEffect(()=>{
     let active=true;
-    const sync=async()=>{try{const {data}=user&&!user.onboarding_required&&['comprador','admin'].includes(user.rol)?await api.get('/orders/myorders'):{data:[]};if(active)await syncPickupReminders(data,user?.id);}catch(e){console.warn('No se pudieron sincronizar los recordatorios:',e.message);}};
+    const sync=async()=>{try{const prefs=user?await api.get('/notifications/preferences'):null;const {data}=prefs?.data?.push_enabled&&user&&!user.onboarding_required&&['comprador','admin'].includes(user.rol)?await api.get('/orders/myorders'):{data:[]};if(active)await syncPickupReminders(data,user?.id);}catch(e){console.warn('No se pudieron sincronizar los recordatorios:',e.message);}};
     sync();const off=subscribeNewOrders(sync);const sub=AppState.addEventListener('change',state=>{if(state==='active')sync();});
     return()=>{active=false;off();sub.remove();};
   },[user?.id,user?.rol,user?.onboarding_required]);
