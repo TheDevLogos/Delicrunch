@@ -35,7 +35,7 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
     if(!['efectivo','mercadopago'].includes(method))return res.status(400).json({msg:'Medio de pago inválido.'});
     if(method==='mercadopago'&&!(process.env.MP_ENABLED==='true'&&process.env.MP_ACCESS_TOKEN&&process.env.MP_COLLECTOR_ID&&process.env.MP_WEBHOOK_SECRET&&process.env.PUBLIC_API_ORIGIN))return res.status(503).json({msg:'Pago en línea no disponible.'});
     const ready=await pool.query('SELECT onboarding_completed_at FROM profiles WHERE user_id=$1',[userId]);
-    if(!ready.rows[0]?.onboarding_completed_at)return res.status(422).json({msg:'Completa tu perfil antes de reservar.',code:'PROFILE_REQUIRED'});
+    if((method==='mercadopago'||process.env.REQUIRE_COMPLETE_PROFILE==='true')&&!ready.rows[0]?.onboarding_completed_at)return res.status(422).json({msg:'Completa tu perfil antes de reservar.',code:'PROFILE_REQUIRED'});
 
 
     if (!Number.isSafeInteger(Number(productId)) || Number(productId) <= 0 ||
