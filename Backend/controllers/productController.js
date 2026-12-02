@@ -387,7 +387,7 @@ exports.getRecommendedProducts = asyncHandler(async (req, res, next) => {
          FROM products p
          LEFT JOIN order_items oi ON p.id = oi.product_id
          LEFT JOIN orders o ON oi.order_id = o.id
-         LEFT JOIN favorites f ON p.id = f.product_id
+         LEFT JOIN favorites f ON p.store_id = f.store_id
          WHERE (o.user_id = $1 OR f.user_id = $1) AND p.categoria IS NOT NULL
          LIMIT 10`,
         [userId]
