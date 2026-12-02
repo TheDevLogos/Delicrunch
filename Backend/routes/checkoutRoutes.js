@@ -3,7 +3,7 @@ const crypto=require('crypto');const pool=require('../db');const protect=require
 const {mp,validSignature,matchingPayment}=require('../domain/mercadoPago');
 function configured(){return process.env.MP_ENABLED==='true'&&process.env.MP_ACCESS_TOKEN&&process.env.MP_COLLECTOR_ID&&process.env.MP_WEBHOOK_SECRET&&/^https:\/\//.test(process.env.PUBLIC_API_ORIGIN||'');}
 const origin=()=>process.env.PUBLIC_API_ORIGIN.replace(/\/$/,'');
-router.get('/capabilities',protect,(req,res)=>res.json({checkoutPro:Boolean(configured()),savedCards:Boolean(configured()&&process.env.MP_PUBLIC_KEY),currency:'MXN'}));
+router.get('/capabilities',protect,(req,res)=>res.json({checkoutPro:Boolean(configured()),savedCards:Boolean(configured()&&process.env.MP_PUBLIC_KEY),currency:'MXN',sandbox:process.env.MP_SANDBOX==='true'}));
 async function reconcile(payment){
  const c=await pool.connect();try{await c.query('BEGIN');
  const r=await c.query(`SELECT o.*,cs.external_reference,cs.state AS session_state,cs.payment_id AS session_payment_id FROM orders o JOIN checkout_sessions cs ON cs.order_id=o.id WHERE cs.external_reference=$1 FOR UPDATE OF o,cs`,[payment.external_reference]);
