@@ -2,6 +2,7 @@ const router=require('express').Router();
 const crypto=require('crypto');const pool=require('../db');const protect=require('../middleware/authMiddleware');const handle=require('../middleware/asyncHandler');
 const {mp,validSignature,matchingPayment}=require('../domain/mercadoPago');
 function configured(){return process.env.MP_ENABLED==='true'&&process.env.MP_ACCESS_TOKEN&&process.env.MP_COLLECTOR_ID&&process.env.MP_WEBHOOK_SECRET&&/^https:\/\//.test(process.env.PUBLIC_API_ORIGIN||'');}
+const {ensureCustomer,customerColumn,payerEmail}=require('../domain/mpCustomer');
 const origin=()=>process.env.PUBLIC_API_ORIGIN.replace(/\/$/,'');
 router.get('/capabilities',protect,(req,res)=>res.json({checkoutPro:Boolean(configured()),savedCards:Boolean(configured()&&process.env.MP_PUBLIC_KEY),currency:'MXN',sandbox:process.env.MP_SANDBOX==='true'}));
 async function reconcile(payment){
@@ -27,6 +28,11 @@ async function reconcile(payment){
  await c.query('COMMIT');return o.id;
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
+router.get('/account',protect,handle(async(req,res)=>{
+ const sandbox=process.env.MP_SANDBOX==='true';if(!configured())return res.json({enabled:false,sandbox,verified:false});
+ const account=await mp('/users/me');const verified=String(account.id)===String(process.env.MP_COLLECTOR_ID);
+ res.json({enabled:true,sandbox,verified,accountCheckout:true,message:verified?'Puedes pagar con tu cuenta de Mercado Pago desde el checkout.':'La cuenta receptora no coincide con la configuración.'});
+}));
 router.post('/webhook',handle(async(req,res)=>{
  if(!validSignature(req,process.env.MP_WEBHOOK_SECRET))return res.status(401).json({msg:'Firma inválida.'});
  if(req.query.type!=='payment'&&req.body?.type!=='payment')return res.sendStatus(200);
@@ -50,7 +56,7 @@ router.post('/orders/:id/preference',protect,handle(async(req,res)=>{
  if(!s||new Date(s.expires_at)<=new Date())return await rollback(409,'La reserva de pago expiró.');
  if(s.payment_channel&&s.payment_channel!=='pro')return await rollback(409,'Esta reserva ya inició el pago con tarjeta.');
  if(s.checkout_url){await c.query('COMMIT');return res.json({url:s.checkout_url});}
- const p=await mp('/checkout/preferences',{method:'POST',body:{items:[{id:String(o.id),title:`Reserva DeliCrunch DC-${o.id}`,quantity:1,currency_id:'MXN',unit_price:Number(o.total)}],payer:{email:o.email},external_reference:s.external_reference,notification_url:`${origin()}/api/checkout/webhook`,back_urls:{success:`${origin()}/api/checkout/return`,failure:`${origin()}/api/checkout/return`,pending:`${origin()}/api/checkout/return`},auto_return:'approved',expires:true,expiration_date_to:new Date(s.expires_at).toISOString()},key:`preference-${o.id}`});
+ const p=await mp('/checkout/preferences',{method:'POST',body:{items:[{id:String(o.id),title:`Reserva DeliCrunch DC-${o.id}`,quantity:1,currency_id:'MXN',unit_price:Number(o.total)}],payer:{email:payerEmail(o.user_id,o.email)},external_reference:s.external_reference,notification_url:`${origin()}/api/checkout/webhook`,back_urls:{success:`${origin()}/api/checkout/return`,failure:`${origin()}/api/checkout/return`,pending:`${origin()}/api/checkout/return`},auto_return:'approved',expires:true,expiration_date_to:new Date(s.expires_at).toISOString()},key:`preference-${o.id}`});
  const url=process.env.MP_SANDBOX==='true'?p.sandbox_init_point:p.init_point;
  if(!/^https:\/\/([a-z0-9-]+\.)?mercadopago\.(com\.mx|com|com\.ar)\//i.test(url||''))throw Error('Respuesta de checkout inválida.');
  await c.query("UPDATE checkout_sessions SET preference_id=$2,checkout_url=$3,payment_channel='pro' WHERE order_id=$1",[o.id,p.id,url]);await c.query('COMMIT');res.json({url});
@@ -67,16 +73,16 @@ router.post('/card-form',protect,handle(async(req,res)=>{
 function digest(t){return crypto.createHash('sha256').update(t).digest('hex');}
 async function vault(req,res,next){try{if(!configured())return res.status(503).json({msg:'Pago no disponible.'});const t=req.headers['x-card-session'];if(!/^[a-f0-9]{64}$/.test(t||''))return res.sendStatus(401);
  const r=await pool.query('SELECT * FROM card_form_sessions WHERE token_hash=$1 AND expires_at>NOW() AND used_at IS NULL',[digest(t)]);if(!r.rows.length)return res.sendStatus(401);req.cardSession=r.rows[0];next();}catch(e){next(e);}}
-async function customer(userId){const c=await pool.connect();try{await c.query('BEGIN');await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[userId]);const r=await c.query('SELECT p.mercadopago_customer_id,u.email FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=$1',[userId]);let id=r.rows[0].mercadopago_customer_id;if(!id){const data=await mp('/v1/customers',{method:'POST',body:{email:r.rows[0].email},key:`customer-${userId}`});id=data.id;await c.query('INSERT INTO profiles(user_id,mercadopago_customer_id) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET mercadopago_customer_id=$2',[userId,id]);}await c.query('COMMIT');return id;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}
+const customer=userId=>ensureCustomer(pool,mp,userId);
 const masked=cards=>cards.map(c=>({id:c.id,last_four_digits:c.last_four_digits,expiration_month:c.expiration_month,expiration_year:c.expiration_year,payment_method:c.payment_method}));
-router.get('/cards',protect,handle(async(req,res)=>{if(!configured()||!process.env.MP_PUBLIC_KEY)return res.json({cards:[],enabled:false});const r=await pool.query('SELECT mercadopago_customer_id FROM profiles WHERE user_id=$1',[req.user.id]);const id=r.rows[0]?.mercadopago_customer_id;res.json({enabled:true,cards:id?masked(await mp(`/v1/customers/${encodeURIComponent(id)}/cards`)):[]});}));
-router.delete('/cards/:id',protect,handle(async(req,res)=>{const r=await pool.query('SELECT mercadopago_customer_id FROM profiles WHERE user_id=$1',[req.user.id]);const id=r.rows[0]?.mercadopago_customer_id;if(!id)return res.sendStatus(404);await mp(`/v1/customers/${encodeURIComponent(id)}/cards/${encodeURIComponent(req.params.id)}`,{method:'DELETE'});res.json({ok:true});}));
-router.get('/vault',vault,handle(async(req,res)=>{const id=await customer(req.cardSession.user_id);const o=req.cardSession.order_id?await pool.query('SELECT total FROM orders WHERE id=$1',[req.cardSession.order_id]):null;res.json({publicKey:process.env.MP_PUBLIC_KEY,cards:masked(await mp(`/v1/customers/${encodeURIComponent(id)}/cards`)),amount:o?.rows[0]?.total||'1.00',pay:Boolean(o)});}));
+router.get('/cards',protect,handle(async(req,res)=>{if(!configured()||!process.env.MP_PUBLIC_KEY)return res.json({cards:[],enabled:false});const r=await pool.query(`SELECT ${customerColumn()} AS mercadopago_customer_id FROM profiles WHERE user_id=$1`,[req.user.id]);const id=r.rows[0]?.mercadopago_customer_id;res.json({enabled:true,cards:id?masked(await mp(`/v1/customers/${encodeURIComponent(id)}/cards`)):[]});}));
+router.delete('/cards/:id',protect,handle(async(req,res)=>{const r=await pool.query(`SELECT ${customerColumn()} AS mercadopago_customer_id FROM profiles WHERE user_id=$1`,[req.user.id]);const id=r.rows[0]?.mercadopago_customer_id;if(!id)return res.sendStatus(404);await mp(`/v1/customers/${encodeURIComponent(id)}/cards/${encodeURIComponent(req.params.id)}`,{method:'DELETE'});res.json({ok:true});}));
+router.get('/vault',vault,handle(async(req,res)=>{const id=await customer(req.cardSession.user_id);const o=req.cardSession.order_id?await pool.query('SELECT total FROM orders WHERE id=$1',[req.cardSession.order_id]):null;res.json({publicKey:process.env.MP_PUBLIC_KEY,cards:masked(await mp(`/v1/customers/${encodeURIComponent(id)}/cards`)),amount:o?.rows[0]?.total||'1.00',pay:Boolean(o),email:payerEmail(req.cardSession.user_id,''),sandbox:process.env.MP_SANDBOX==='true'});}));
 router.post('/vault',vault,handle(async(req,res)=>{
- const {token,cardId,consent}=req.body||{};
+ const {token,cardId,consent,action}=req.body||{};
  if(typeof token!=='string'||! /^[a-zA-Z0-9_-]{8,200}$/.test(token))return res.status(400).json({msg:'Token inválido.'});
  const id=await customer(req.cardSession.user_id);
- if(!req.cardSession.order_id){if(consent!==true)return res.status(400).json({msg:'Autoriza guardar la tarjeta.'});await mp(`/v1/customers/${encodeURIComponent(id)}/cards`,{method:'POST',body:{token},key:`card-${digest(token)}`});}
+ if(!req.cardSession.order_id||action==='save'){if(consent!==true)return res.status(400).json({msg:'Autoriza guardar la tarjeta.'});await mp(`/v1/customers/${encodeURIComponent(id)}/cards`,{method:'POST',body:{token},key:`card-${digest(token)}`});if(req.cardSession.order_id)return res.json({saved:true});}
  else{
  let payment;const c=await pool.connect();try{await c.query('BEGIN');const r=await c.query(`SELECT o.*,s.external_reference,s.expires_at,s.payment_channel FROM orders o JOIN checkout_sessions s ON s.order_id=o.id WHERE o.id=$1 AND o.user_id=$2 FOR UPDATE OF o`,[req.cardSession.order_id,req.cardSession.user_id]);const o=r.rows[0];
  if(!o||o.payment_channel!=='card'||o.estado!=='pendiente'||o.dc_payment_state!=='pending'||new Date(o.expires_at)<=new Date())throw Error('La reserva no admite pago.');

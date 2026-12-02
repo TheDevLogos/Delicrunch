@@ -7,7 +7,7 @@ const Header = ({ title = 'DELICRUNCH', subtitle = 'RESCATA • COME • AHORRA'
   return (
     <View style={styles.headerTop}>
       <BrandLogo width={large?270:180} height={large?90:48} dark={inverted}/>
-      {!!subtitle&&large&&<Text style={[styles.subtitle,inverted&&styles.inverted]}>{subtitle}</Text>
+      {!!subtitle&&large&&<Text style={[styles.subtitle,inverted&&styles.inverted]}>{subtitle}</Text>}
     </View>
   );
 };

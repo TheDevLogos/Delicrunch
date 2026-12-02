@@ -2,7 +2,10 @@ const crypto=require('crypto');
 async function mp(path,{method='GET',body,key}={}){
  if(!process.env.MP_ACCESS_TOKEN)throw Object.assign(Error('Mercado Pago no está configurado.'),{statusCode:503});
  const r=await fetch(`https://api.mercadopago.com${path}`,{method,headers:{Authorization:`Bearer ${process.env.MP_ACCESS_TOKEN}`,'Content-Type':'application/json',...(key?{'X-Idempotency-Key':key}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(15000)});
- const data=await r.json();if(!r.ok)throw Object.assign(Error('Mercado Pago no pudo completar la operación.'),{statusCode:502});return data;
+ const data=r.status===204?{}:await r.json().catch(()=>({}));
+ if(!r.ok){const code=String(data.cause?.[0]?.code||data.error||data.status||r.status);console.error('Mercado Pago API rechazó solicitud',{path:path.split('?')[0],status:r.status,code});
+ const message=[401,403].includes(r.status)?'Mercado Pago rechazó la credencial del servidor. Contacta a soporte.':code==='128'?'Mercado Pago requiere un cliente de prueba válido.':code==='101'?'El cliente de pagos ya existe; vuelve a abrir el formulario.':'Mercado Pago no pudo completar la operación. Intenta nuevamente.';
+ throw Object.assign(Error(message),{statusCode:502,providerCode:code,providerStatus:r.status,publicMessage:message});}return data;
 }
 function validSignature(req,secret){
  if(!secret)return false;

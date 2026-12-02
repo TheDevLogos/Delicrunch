@@ -12,9 +12,9 @@ const errorHandler = (err, req, res, next) => {
 
     // Asegurar que siempre respondemos con JSON válido
     const statusCode = error.statusCode || 500;
-    const errorMessage = process.env.NODE_ENV === 'production' 
+    const errorMessage = err.publicMessage || (process.env.NODE_ENV === 'production' 
         ? 'Error en el servidor' 
-        : error.message || 'Error en el servidor';
+        : error.message || 'Error en el servidor');
 
     // Prevenir headers ya enviados
     if (res.headersSent) {
@@ -24,6 +24,7 @@ const errorHandler = (err, req, res, next) => {
 
     res.status(statusCode).json({
         success: false,
+        msg: errorMessage,
         error: errorMessage,
         message: errorMessage,
         ...(process.env.NODE_ENV !== 'production' && { stack: err.stack })
