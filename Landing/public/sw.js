@@ -1,5 +1,5 @@
-const CACHE='delicrunch-public-v5';
-const CORE=['/','/index.html','/styles.css?v=contact-v5','/app.js?v=contact-v5','/privacy-policy.html','/terms.html','/offline.html','/manifest.webmanifest','/assets/logo.webp','/assets/mascot.webp','/assets/icon-192.png','/assets/icon-512.png'];
+const CACHE='delicrunch-public-v6';
+const CORE=['/','/index.html','/styles.css?v=play-v6','/app.js?v=play-v6','/privacy-policy.html','/terms.html','/offline.html','/manifest.webmanifest','/assets/logo.webp','/assets/mascot.webp','/assets/icon-192.png','/assets/icon-512.png'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('delicrunch-public-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',event=>{const req=event.request,url=new URL(req.url);if(req.method!=='GET'||url.origin!==self.location.origin||req.headers.has('range')||url.pathname.endsWith('.mp4'))return;
