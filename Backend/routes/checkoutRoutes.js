@@ -4,11 +4,14 @@ const {mp,validSignature,matchingPayment}=require('../domain/mercadoPago');
 function configured(){return process.env.MP_ENABLED==='true'&&process.env.MP_ACCESS_TOKEN&&process.env.MP_COLLECTOR_ID&&process.env.MP_WEBHOOK_SECRET&&/^https:\/\//.test(process.env.PUBLIC_API_ORIGIN||'');}
 const {ensureCustomer,customerColumn,payerEmail}=require('../domain/mpCustomer');
 const split=require('../services/mpSplit');
+const {cardPermission}=require('../domain/mpPermissions');
 const origin=()=>process.env.PUBLIC_API_ORIGIN.replace(/\/$/,'');
 router.get('/capabilities',protect,handle(async(req,res)=>{
- let available=Boolean(configured()),reason;
- if(split.enabled()){try{if(!req.query.storeId)throw Error('Selecciona un pack para consultar los pagos del comercio.');const conn=await split.forStore(req.query.storeId);split.quote(Number(req.query.total)||100,conn.collector_id);}catch(e){available=false;reason=e.message;}}
- res.json({checkoutPro:available,savedCards:Boolean(available&&process.env.MP_PUBLIC_KEY),currency:'MXN',sandbox:process.env.MP_SANDBOX==='true',split:split.enabled(),reason});
+ let available=Boolean(configured()),reason,connectionId;
+ if(split.enabled()){try{if(!req.query.storeId)throw Error('Selecciona un pack para consultar los pagos del comercio.');const conn=await split.forStore(req.query.storeId);connectionId=conn.id;split.quote(Number(req.query.total)||100,conn.collector_id);}catch(e){available=false;reason=e.message;}}
+ const cardPayments=Boolean(available&&process.env.MP_PUBLIC_KEY);
+ const permission=cardPayments?await cardPermission(await split.clientFor(connectionId),connectionId||'platform'):{available:false};
+ res.json({checkoutPro:available,cardPayments,savedCards:permission.available,cardReason:permission.reason,currency:'MXN',sandbox:process.env.MP_SANDBOX==='true',split:split.enabled(),reason});
 }));
 router.get('/sellers',protect,handle(async(req,res)=>{const r=split.enabled()?await pool.query('SELECT s.id,s.nombre_comercio FROM stores s JOIN mp_seller_connections c ON c.store_id=s.id WHERE c.active=true AND c.sandbox=$1 ORDER BY s.nombre_comercio',[split.sandbox()]):{rows:[]};res.json({split:split.enabled(),stores:r.rows});}));
 
@@ -97,8 +100,11 @@ async function cardContext(req){if(!split.enabled())return {provider:mp};if(!req
 
 const masked=cards=>cards.map(c=>({id:c.id,last_four_digits:c.last_four_digits,expiration_month:c.expiration_month,expiration_year:c.expiration_year,payment_method:c.payment_method}));
 router.get('/cards',protect,handle(async(req,res)=>{if(!configured()||!process.env.MP_PUBLIC_KEY)return res.json({cards:[],enabled:false});
- if(split.enabled()){if(!req.query.storeId)return res.json({cards:[],enabled:false,selectStore:true});const context=await cardContext(req);const r=await pool.query('SELECT customer_id FROM mp_customer_links WHERE user_id=$1 AND connection_id=$2',[req.user.id,context.connectionId]);const id=r.rows[0]?.customer_id;return res.json({enabled:true,cards:id?masked(await context.provider(`/v1/customers/${encodeURIComponent(id)}/cards`)):[]});}
- const r=await pool.query(`SELECT ${customerColumn()} AS mercadopago_customer_id FROM profiles WHERE user_id=$1`,[req.user.id]);const id=r.rows[0]?.mercadopago_customer_id;res.json({enabled:true,cards:id?masked(await mp(`/v1/customers/${encodeURIComponent(id)}/cards`)):[]});}));
+ if(split.enabled()&&!req.query.storeId)return res.json({cards:[],enabled:false,selectStore:true});
+ const context=await cardContext(req);const permission=await cardPermission(context.provider,context.connectionId||'platform');
+ if(!permission.available)return res.json({cards:[],enabled:false,reason:permission.reason});
+ if(context.connectionId){const r=await pool.query('SELECT customer_id FROM mp_customer_links WHERE user_id=$1 AND connection_id=$2',[req.user.id,context.connectionId]);const id=r.rows[0]?.customer_id;return res.json({enabled:true,cards:id?masked(await context.provider(`/v1/customers/${encodeURIComponent(id)}/cards`)):[]});}
+ const r=await pool.query(`SELECT ${customerColumn()} AS mercadopago_customer_id FROM profiles WHERE user_id=$1`,[req.user.id]);const id=r.rows[0]?.mercadopago_customer_id;res.json({enabled:true,cards:id?masked(await context.provider(`/v1/customers/${encodeURIComponent(id)}/cards`)):[]});}));
 router.delete('/cards/:id',protect,handle(async(req,res)=>{const context=await cardContext(req);let id;if(context.connectionId){const r=await pool.query('SELECT customer_id FROM mp_customer_links WHERE user_id=$1 AND connection_id=$2',[req.user.id,context.connectionId]);id=r.rows[0]?.customer_id;}else{const r=await pool.query(`SELECT ${customerColumn()} AS id FROM profiles WHERE user_id=$1`,[req.user.id]);id=r.rows[0]?.id;}if(!id)return res.sendStatus(404);await context.provider(`/v1/customers/${encodeURIComponent(id)}/cards/${encodeURIComponent(req.params.id)}`,{method:'DELETE'});res.json({ok:true});}));
 router.get('/vault',vault,handle(async(req,res)=>{
  const provider=await split.clientFor(req.cardSession.seller_connection_id);let cards=[],saveAvailable=true,saveMessage;
@@ -112,7 +118,7 @@ router.post('/vault',vault,handle(async(req,res)=>{
  const {token,cardId,consent,action,paymentMethodId,issuerId}=req.body||{};
  if(typeof token!=='string'||! /^[a-zA-Z0-9_-]{8,200}$/.test(token))return res.status(400).json({msg:'Token inválido.'});
  const provider=await split.clientFor(req.cardSession.seller_connection_id);
- if(!req.cardSession.order_id||action==='save'){if(consent!==true)return res.status(400).json({msg:'Autoriza guardar la tarjeta.'});const id=await customer(req.cardSession.user_id,req.cardSession.seller_connection_id);await provider(`/v1/customers/${encodeURIComponent(id)}/cards`,{method:'POST',body:{token},key:`card-${digest(token)}`});if(req.cardSession.order_id)return res.json({saved:true});}
+ if(!req.cardSession.order_id||action==='save'){if(process.env.MP_CARD_VAULT_ENABLED!=='true')return res.status(503).json({msg:'Guardar tarjetas está pendiente de autorización y validación con Mercado Pago.'});if(consent!==true)return res.status(400).json({msg:'Autoriza guardar la tarjeta.'});const id=await customer(req.cardSession.user_id,req.cardSession.seller_connection_id);await provider(`/v1/customers/${encodeURIComponent(id)}/cards`,{method:'POST',body:{token},key:`card-${digest(token)}`});if(req.cardSession.order_id)return res.json({saved:true});}
  else{
  if(action==='pay-new'&&(!/^[a-z0-9_-]{1,40}$/i.test(paymentMethodId||'')||(issuerId!==undefined&&!/^\d{1,20}$/.test(String(issuerId)))))return res.status(400).json({msg:'Revisa el medio de pago y el emisor.'});
  let payment;const c=await pool.connect();try{await c.query('BEGIN');const r=await c.query(`SELECT o.*,u.email,s.external_reference,s.expires_at,s.payment_channel,s.seller_connection_id,s.collector_id,s.platform_fee FROM orders o JOIN users u ON u.id=o.user_id JOIN checkout_sessions s ON s.order_id=o.id WHERE o.id=$1 AND o.user_id=$2 FOR UPDATE OF o`,[req.cardSession.order_id,req.cardSession.user_id]);const o=r.rows[0];
