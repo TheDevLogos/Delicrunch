@@ -5,6 +5,7 @@ import { Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import BrandLogo from '../components/BrandLogo';
 import NotificationBell from '../components/NotificationBell';
 
@@ -25,7 +26,7 @@ import MerchantRewardsScreen from '../app/MerchantRewardsScreen';
 import AdminDashboardScreen from '../app/admin/AdminDashboardScreen';
 import AdminStoresScreen from '../app/admin/AdminStoresScreen';
 import AdminReviewsScreen from '../app/admin/AdminReviewsScreen';
-import AdminTransactionsScreen from '../app/admin/AdminTransactionsScreen';
+import AdminTransactionsScreen from '../app/admin/AdminFlowScreen';
 import AdminMetricsScreen from '../app/admin/AdminMetricsScreen';
 import AdminProfileScreen from '../app/admin/AdminProfileScreen';
 
@@ -34,10 +35,12 @@ import { COLORS } from '../src/constants/theme';
 
 const Tab = createBottomTabNavigator();
 
+function SafeTabsNavigator({children}){const insets=useSafeAreaInsets();const bottom=Math.max(insets.bottom,12)+8;return <Tab.Navigator screenOptions={()=>({...screenOptionsConfig(),tabBarStyle:[styles.tabBar,{height:60+bottom,paddingBottom:bottom,paddingTop:8}]})}>{children}</Tab.Navigator>;}
+
 // Tab Navigator para COMPRADORES (con opción de SuperAdmin si es admin simulando)
 const CompradorTabs = ({ isAdmin = false }) => {
   return (
-    <Tab.Navigator screenOptions={screenOptionsConfig}>
+    <SafeTabsNavigator>
       <Tab.Screen 
         name="Descubre" 
         component={DiscoverScreen}
@@ -140,14 +143,14 @@ const CompradorTabs = ({ isAdmin = false }) => {
           }}
         />
       )}
-    </Tab.Navigator>
+    </SafeTabsNavigator>
   );
 };
 
 // Tab Navigator para COMERCIOS (con opción de SuperAdmin si es admin simulando)
 const ComercioTabs = ({ isAdmin = false }) => {
   return (
-    <Tab.Navigator screenOptions={screenOptionsConfig}>
+    <SafeTabsNavigator>
       <Tab.Screen 
         name="Dashboard" 
         component={MerchantDashboardScreen}
@@ -250,7 +253,7 @@ const ComercioTabs = ({ isAdmin = false }) => {
           }}
         />
       )}
-    </Tab.Navigator>
+    </SafeTabsNavigator>
   );
 };
 
@@ -273,7 +276,7 @@ const screenOptionsConfig = () => ({
 // Tabs: Dashboard, Comercios, Reviews, Transacciones, Perfil SuperAdmin
 const AdminTabs = () => {
   return (
-    <Tab.Navigator screenOptions={screenOptionsConfig}>
+    <SafeTabsNavigator>
       <Tab.Screen 
         name="AdminDashboard" 
         component={AdminDashboardScreen}
@@ -306,7 +309,7 @@ const AdminTabs = () => {
         name="AdminReviews" 
         component={AdminReviewsScreen}
         options={{
-          tabBarLabel: 'Reviews',
+          tabBarLabel: 'Reseñas',
           tabBarIcon: ({ focused, color }) => (
             <Ionicons 
               name={focused ? 'chatbubbles' : 'chatbubbles-outline'} 
@@ -320,7 +323,7 @@ const AdminTabs = () => {
         name="AdminTransactions" 
         component={AdminTransactionsScreen}
         options={{
-          tabBarLabel: 'Tickets',
+          tabBarLabel: 'Pedidos',
           tabBarIcon: ({ focused, color }) => (
             <Ionicons 
               name={focused ? 'card' : 'card-outline'} 
@@ -360,7 +363,7 @@ const AdminTabs = () => {
           ),
         }}
       />
-    </Tab.Navigator>
+    </SafeTabsNavigator>
   );
 };
 

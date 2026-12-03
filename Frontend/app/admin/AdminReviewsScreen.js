@@ -36,6 +36,7 @@ const AdminReviewsScreen = () => {
   const [selectedReview, setSelectedReview] = useState(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [responseText, setResponseText] = useState('');
+  const [merchantMessage,setMerchantMessage]=useState('');
   const [actionLoading, setActionLoading] = useState(false);
   const [page,setPage]=useState(1);const [totalReviews,setTotalReviews]=useState(0);
 
@@ -112,11 +113,12 @@ const AdminReviewsScreen = () => {
   };
 
   const openReviewModal = (review) => {
-    setSelectedReview(review);
+    setSelectedReview(review);setMerchantMessage('');
     setResponseText(review.respuesta_admin || '');
     setModalVisible(true);
   };
 
+  const messageMerchant=()=>{if(!merchantMessage.trim())return Alert.alert('Escribe un aviso','Este mensaje es privado para el comercio.');Alert.alert('Enviar al comercio','Se guardará en su bandeja y se enviará push si lo tiene activado.',[{text:'Cancelar',style:'cancel'},{text:'Enviar',onPress:async()=>{setActionLoading(true);try{await api.post(`/admin-operations/reviews/${selectedReview.id}/message`,{message:merchantMessage.trim()});setMerchantMessage('');Alert.alert('Aviso en cola','El comercio podrá consultarlo en su bandeja.');}catch(e){Alert.alert('Error',e.response?.data?.msg||'No se pudo enviar.');}finally{setActionLoading(false);}}}]);};
   const handleSendResponse = async () => {
     if (!responseText.trim()) {
       Alert.alert('Error', 'Por favor escribe una respuesta');
@@ -432,6 +434,7 @@ const AdminReviewsScreen = () => {
                     <Text style={styles.modalComment}>{selectedReview.comentario}</Text>
                   </View>
 
+                  <View style={styles.modalResponseSection}><Text style={styles.modalSectionTitle}>Aviso privado al comercio</Text><TextInput style={styles.responseInput} placeholder="Solicita seguimiento por esta reseña" value={merchantMessage} onChangeText={setMerchantMessage} maxLength={1000} multiline/><TouchableOpacity disabled={actionLoading} onPress={messageMerchant} style={{padding:14,backgroundColor:COLORS.primary,borderRadius:12}}><Text style={{color:'#fff',fontWeight:'700'}}>Enviar aviso al comercio</Text></TouchableOpacity></View>
                   {/* Response Section */}
                   <View style={styles.modalResponseSection}>
                     <Text style={styles.modalSectionTitle}>

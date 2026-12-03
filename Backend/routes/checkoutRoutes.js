@@ -26,7 +26,7 @@ async function reconcile(payment){
   // Late payments require reconciliation/refund; never recreate stock or a cancelled order.
   const state=o.estado==='cancelado'?'refund_required':'paid';
   if(state==='refund_required')await c.query(`INSERT INTO notifications(user_id,tipo,titulo,mensaje,data,event_key) SELECT id,'pago','Pago recibido después del vencimiento','No recojas el pack; el pago requiere revisión y reembolso.',jsonb_build_object('type',CASE WHEN rol='admin' THEN 'admin_order' ELSE 'buyer_order' END,'orderId',$1::bigint),'late-payment:'||$2::text FROM users WHERE rol='admin' OR id=$3 ON CONFLICT(user_id,event_key) DO NOTHING`,[o.id,String(payment.id),o.user_id]);
-  await c.query(`UPDATE checkout_sessions SET state=$2,payment_id=$3,updated_at=NOW() WHERE order_id=$1`,[o.id,state,String(payment.id)]);
+  await c.query(`UPDATE checkout_sessions SET state=$2,payment_id=$3,paid_at=CASE WHEN $2='paid' THEN COALESCE(paid_at,$4::timestamptz) ELSE paid_at END,updated_at=NOW() WHERE order_id=$1`,[o.id,state,String(payment.id),Number.isFinite(Date.parse(payment.date_approved))?payment.date_approved:new Date().toISOString()]);
   await c.query(`UPDATE orders SET dc_payment_state=$2,estado=CASE WHEN estado='pendiente' THEN 'confirmado' ELSE estado END,updated_at=NOW() WHERE id=$1`,[o.id,state]);
  }else if(['refunded','charged_back'].includes(payment.status)){
   await c.query('UPDATE orders SET dc_payment_state=$2 WHERE id=$1',[o.id,payment.status]);

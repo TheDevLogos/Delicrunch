@@ -6,6 +6,7 @@ import { COLORS } from '../src/constants/theme';
 import { useAuth } from '../contexts/AuthContext';
 
 // Importación de todas las pantallas necesarias
+import BrandLogo from '../components/BrandLogo';
 import SecureCardScreen from '../app/SecureCardScreen';
 import AccountSetupScreen from '../app/AccountSetupScreen';
 import AccountServicesScreen from '../app/AccountServicesScreen';
@@ -73,7 +74,7 @@ const AuthStack = () => (
 // 3. Stack principal de la app (cuando SÍ estás logueado)
 //    Usa el nuevo BottomTabNavigator
 const AppStack = ({ userRole }) => (
-  <Stack.Navigator screenOptions={{ headerBackTitle: 'Volver', headerShown: false }}>
+  <Stack.Navigator screenOptions={{ headerBackTitle: 'Volver', headerShown: false,headerTitle:()=> <BrandLogo width={160} height={42}/> }}>
     <Stack.Screen
       name="MainTabs"
       component={BottomTabNavigator}

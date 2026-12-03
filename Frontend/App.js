@@ -2,6 +2,7 @@ import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import LaunchIntroGate from './components/LaunchIntroGate';
 import ProfileSetupGate from './components/ProfileSetupGate';
 import AppNavigator from './navigation/AppNavigator';
 import { AuthProvider } from './contexts/AuthProvider';
@@ -23,7 +24,7 @@ const linking = {
 export default function App() {
   return (
     <SafeAreaProvider>
-      <AuthProvider>
+      <LaunchIntroGate><AuthProvider>
         <LocationProvider>
           <GamificationProvider>
             <InboxProvider>
@@ -35,7 +36,7 @@ export default function App() {
             </InboxProvider>
           </GamificationProvider>
         </LocationProvider>
-      </AuthProvider>
+      </AuthProvider></LaunchIntroGate>
     </SafeAreaProvider>
   );
 }

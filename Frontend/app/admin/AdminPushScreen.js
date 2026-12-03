@@ -7,6 +7,7 @@ import { COLORS } from '../../src/constants/theme';
 const audienceLabel = { comprador: 'Clientes', comercio: 'Comercios' };
 
 export default function AdminPushScreen() {
+  const [purpose,setPurpose]=useState('promotion');
   const [audience, setAudience] = useState('comprador');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -36,9 +37,9 @@ export default function AdminPushScreen() {
       { text: 'Enviar', onPress: async () => {
         setSending(true);
         try {
-          await api.post('/push/campaigns', { audience, title: title.trim(), body: body.trim() });
+          await api.post('/push/campaigns', { audience, title: title.trim(), body: body.trim(),purpose });
           setTitle(''); setBody(''); await load();
-          Alert.alert('Enviado', 'Consulta el estado de entrega en el historial.');
+          Alert.alert('Aviso en cola', 'Consulta su estado en el historial. La entrega depende de los permisos y del dispositivo.');
         } catch (error) { Alert.alert('No se pudo enviar', error.response?.data?.msg || 'Intenta de nuevo.'); }
         finally { setSending(false); }
       } },
@@ -59,6 +60,7 @@ export default function AdminPushScreen() {
         <Text style={[styles.segmentText, audience === role && styles.segmentTextSelected]}>{audienceLabel[role]} · {devices.find(item => item.audience === role)?.devices || 0}</Text>
       </TouchableOpacity>)}
     </View>
+    <View style={styles.segment}>{[['promotion','Promoción'],['notice','Aviso de servicio']].map(([key,label])=><TouchableOpacity key={key} style={[styles.segmentButton,purpose===key&&styles.segmentSelected]} onPress={()=>setPurpose(key)}><Text style={[styles.segmentText,purpose===key&&styles.segmentTextSelected]}>{label}</Text></TouchableOpacity>)}</View><Text style={styles.description}>{purpose==='promotion'?'Solo para quienes aceptaron promociones.':'Aviso de servicio a la audiencia seleccionada; no se utiliza para publicidad.'}</Text>
     <Text style={styles.label}>Título</Text>
     <TextInput style={styles.input} value={title} onChangeText={setTitle} maxLength={120} placeholder="Una novedad para ti" accessibilityLabel="Título del aviso" />
     <Text style={styles.label}>Mensaje</Text>
@@ -72,7 +74,7 @@ export default function AdminPushScreen() {
       <Text style={styles.cardTitle}>{item.title}</Text>
       <Text style={styles.meta}>{item.kind === 'order' ? 'Pedido automático' : 'Envío manual'} · {audienceLabel[item.audience]} · {new Date(item.created_at).toLocaleString('es-MX')}</Text>
       <Text style={styles.body}>{item.body}</Text>
-      <Text style={styles.stats}>Dispositivos: {item.recipient_count}  ·  Aceptadas: {item.accepted}  ·  En espera: {item.awaiting_receipt}  ·  Fallidas: {item.failed}</Text>
+      <Text style={styles.stats}>Destinatarios: {item.recipient_count}  ·  Aceptadas: {item.accepted}  ·  En espera: {item.awaiting_receipt}  ·  Sin entrega: {item.failed} · Desactivadas: {item.skipped||0}</Text>
     </View>)}
   </ScrollView>;
 }

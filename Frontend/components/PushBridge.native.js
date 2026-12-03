@@ -1,3 +1,4 @@
+import {useLaunchIntro} from './LaunchIntroContext';
 import {registerDevice} from '../services/devicePush';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View, Platform, AppState } from 'react-native';
@@ -18,6 +19,7 @@ Notifications.setNotificationHandler({
 
 export default function PushBridge() {
   const { user } = useAuth();
+  const introVisible=useLaunchIntro();
   const [order, setOrder] = useState(null);
   const [busy, setBusy] = useState(false);
   const enabled = Platform.OS === 'android' && user && !user.onboarding_required && ['comprador', 'comercio', 'admin'].includes(user.rol);
@@ -103,7 +105,7 @@ export default function PushBridge() {
   };
 
   return (
-    <Modal visible={Boolean(order)} transparent animationType="fade" onRequestClose={() => setOrder(null)}>
+    <Modal visible={Boolean(order)&&!introVisible} transparent animationType="fade" onRequestClose={() => setOrder(null)}>
       <View style={styles.backdrop}>
         <ScrollView contentContainerStyle={styles.center}>
           <View style={styles.card}>

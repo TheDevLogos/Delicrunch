@@ -33,7 +33,7 @@ async function drainNotifications() {
   } finally { running=false; }
 }
 function startOperationalPush() {
-  const drain=async()=>{try{await require('./arrivalNotices').syncArrivalNotices();await drainNotifications();}catch(e){console.error('Error procesando avisos:',e.message);}};
+  const drain=async()=>{try{try{await require('./unclaimedPromotions').promoteUnclaimed();}catch(e){console.error('Error en promociones de packs:',e.message);}await require('./arrivalNotices').syncArrivalNotices();await drainNotifications();}catch(e){console.error('Error procesando avisos:',e.message);}};
   const timer=setInterval(drain,15000);timer.unref();drain();return timer;
 }
 module.exports={drainNotifications,startOperationalPush};

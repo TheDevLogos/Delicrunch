@@ -36,14 +36,13 @@ router.delete('/devices', asyncHandler(async (req, res) => {
 router.get('/campaigns', restrictTo('admin'), asyncHandler(async (req, res) => {
   const [messages, devices] = await Promise.all([
     pool.query(
-      `SELECT m.id, m.kind, m.audience, m.title, m.body, m.order_id,
-              m.recipient_count, m.created_at,
-              COUNT(d.id)::int AS attempts,
-              COUNT(d.id) FILTER (WHERE d.status = 'accepted_by_provider')::int AS accepted,
-              COUNT(d.id) FILTER (WHERE d.status = 'failed')::int AS failed,
-              COUNT(d.id) FILTER (WHERE d.status = 'ticket_sent')::int AS awaiting_receipt
-       FROM push_messages m LEFT JOIN push_deliveries d ON d.message_id = m.id
-       GROUP BY m.id ORDER BY m.created_at DESC LIMIT 100`
+      `SELECT m.id,m.kind,m.audience,m.title,m.body,m.order_id,m.created_at,
+      (SELECT COUNT(*)::int FROM notifications n WHERE n.event_key='campaign:'||m.id::text) AS recipient_count,
+      (SELECT COUNT(*)::int FROM notifications n WHERE n.event_key='campaign:'||m.id::text AND n.push_status='sent') AS accepted,
+      (SELECT COUNT(*)::int FROM notifications n WHERE n.event_key='campaign:'||m.id::text AND n.push_status IN('failed','no_device')) AS failed,
+      (SELECT COUNT(*)::int FROM notifications n WHERE n.event_key='campaign:'||m.id::text AND n.push_status IN('pending','sending')) AS awaiting_receipt,
+      (SELECT COUNT(*)::int FROM notifications n WHERE n.event_key='campaign:'||m.id::text AND n.push_status='skipped') AS skipped
+      FROM push_messages m ORDER BY m.created_at DESC LIMIT 100`
     ),
     pool.query(
       `SELECT u.rol AS audience, COUNT(DISTINCT d.id)::int AS devices,
@@ -57,16 +56,16 @@ router.get('/campaigns', restrictTo('admin'), asyncHandler(async (req, res) => {
 }));
 
 router.post('/campaigns', restrictTo('admin'), asyncHandler(async (req, res) => {
-  const { audience, title, body } = req.body || {};
-  if (!['comprador', 'comercio'].includes(audience) ||
+  const { audience, title, body, purpose='promotion' } = req.body || {};
+  if (!['promotion','notice'].includes(purpose)||!['comprador', 'comercio'].includes(audience) ||
       typeof title !== 'string' || !title.trim() || title.trim().length > 120 ||
       typeof body !== 'string' || !body.trim() || body.trim().length > 500) {
     return res.status(400).json({ msg: 'Selecciona destinatarios y escribe un título y mensaje válidos.' });
   }
   const id = await sendPush({
-    kind: 'campaign', audience, title: title.trim(), body: body.trim(), createdBy: req.user.id,
+    kind: 'campaign', audience, title: title.trim(), body: body.trim(), createdBy: req.user.id,purpose,
   });
-  return res.status(201).json({ id });
+  return res.status(201).json({ id,queued:true });
 }));
 
 router.post('/receipts/refresh', restrictTo('admin'), asyncHandler(async (req, res) => {

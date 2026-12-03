@@ -113,7 +113,7 @@ const AdminProfileScreen = () => {
             { icon: 'shield-checkmark-outline', label: 'Dashboard Admin', subtitle: 'Panel principal', onPress: () => navigation.navigate('MainTabs', { screen: 'AdminDashboard' }), color: COLORS.primary },
             { icon: 'storefront-outline', label: 'Gestionar Comercios', subtitle: 'Ver y moderar tiendas', onPress: () => navigation.navigate('MainTabs', { screen: 'AdminStores' }), color: COLORS.primary },
             { icon: 'chatbubbles-outline', label: 'Moderar Reseñas', subtitle: 'Aprobar/eliminar reviews', onPress: () => navigation.navigate('MainTabs', { screen: 'AdminReviews' }), color: COLORS.primary },
-            { icon: 'receipt-outline', label: 'Tickets', subtitle: 'Historial de reservas', onPress: () => navigation.navigate('MainTabs', { screen: 'AdminTransactions' }), color: '#14b8a6' },
+            { icon: 'receipt-outline', label: 'Pedidos y comisiones', subtitle: 'Flujo e ingresos por comercio', onPress: () => navigation.navigate('MainTabs', { screen: 'AdminTransactions' }), color: '#14b8a6' },
             { icon: 'bar-chart-outline', label: 'Métricas', subtitle: 'Estadísticas globales', onPress: () => navigation.navigate('AdminMetrics'), color: '#f59e0b' },
             { icon: 'gift-outline', label: 'Recompensas de comercios', subtitle: 'Revisar solicitudes y entregas', onPress: () => navigation.navigate('AdminMerchantRewards'), color: '#F46A16' },
             { icon: 'notifications-outline', label: 'Notificaciones push', subtitle: 'Enviar y seguir avisos por dispositivo', onPress: () => navigation.navigate('AdminPush'), color: '#F46A16' },

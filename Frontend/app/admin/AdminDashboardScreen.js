@@ -226,7 +226,8 @@ const AdminDashboardScreen = () => {
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
 
-      {/* Header */}
+      <TouchableOpacity style={{padding:16,margin:16,backgroundColor:'#FFF0E5',borderRadius:16}} onPress={()=>navigation.navigate('MainTabs',{screen:'AdminTransactions'})}><Text style={{color:COLORS.primary,fontWeight:'800'}}>Flujo de pedidos, comercios y comisiones →</Text></TouchableOpacity>
+        {/* Header */}
       <View style={styles.header}>
         <View>
           <Text style={styles.greeting}>Panel de Administración</Text>

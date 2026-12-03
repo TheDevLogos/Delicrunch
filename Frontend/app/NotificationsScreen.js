@@ -10,7 +10,8 @@ export default function NotificationsScreen({navigation}){
  const {user}=useAuth();const [busy,setBusy]=useState(false);
  const open=async item=>{if(busy)return;setBusy(true);try{
   await markRead(item.id);const data=item.data||{};
-  if(data.type==='profile_required')navigation.navigate('AccountSetup');
+  if(data.type==='campaign'&&data.productId)navigation.navigate('ProductDetail',{productId:data.productId});
+  else if(data.type==='profile_required')navigation.navigate('AccountSetup');
   else if(['merchant_order','buyer_order','admin_order','pickup_reminder'].includes(data.type)&&data.orderId) navigation.navigate('OrderDetail',{orderId:data.orderId,merchant:data.type==='merchant_order'});
   else if(data.type==='buyer_review') {if(data.orderId)navigation.navigate('OrderDetail',{orderId:data.orderId});else navigation.navigate('MyReviews');}
   else if(data.type==='merchant_review')navigation.navigate('StoreReviews');
