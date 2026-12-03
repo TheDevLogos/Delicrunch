@@ -22,7 +22,6 @@ import { COLORS } from '../src/constants/theme';
 const PaymentScreen = ({ route, navigation }) => {
   const { product, quantity = 1 } = route.params || {};
   const [method,setMethod]=useState('efectivo');const [capabilities,setCapabilities]=useState({});
-  useEffect(()=>{api.get('/checkout/capabilities').then(({data})=>setCapabilities(data)).catch(()=>{});},[]);
   const [selectedQuantity, setSelectedQuantity] = useState(quantity);
   const [submitting, setSubmitting] = useState(false);
   const [coupons, setCoupons] = useState([]);
@@ -32,6 +31,8 @@ const PaymentScreen = ({ route, navigation }) => {
   const [notes, setNotes] = useState('');
   const requestId=useRef(`reserve_${Date.now()}_${Math.random().toString(36).slice(2,14)}`);
   const total = Number(product?.precio_descuento || 0) * Number(selectedQuantity);
+
+  useEffect(()=>{let active=true;api.get('/checkout/capabilities',{params:{storeId:product?.store_id,total}}).then(({data})=>{if(active){setCapabilities(data);if(!data.checkoutPro)setMethod('efectivo');}}).catch(()=>{if(active){setCapabilities({});setMethod('efectivo');}});return()=>{active=false;};},[product?.store_id,total]);
 
   useEffect(() => {
     if (!product?.id || !Number.isFinite(total) || total <= 0) return;
@@ -117,7 +118,7 @@ const PaymentScreen = ({ route, navigation }) => {
           </Text>
         </View>
 
-        <View style={styles.card}><Text style={styles.totalLabel}>¿Cómo quieres pagar?</Text>{[['efectivo','Efectivo al recoger'],['pro','Mi cuenta de Mercado Pago / saldo'],['card','Tarjeta de débito o crédito']].map(([key,label])=><TouchableOpacity key={key} disabled={submitting||(key==='pro'&&!capabilities.checkoutPro)||(key==='card'&&!capabilities.savedCards)} style={{paddingVertical:14}} accessibilityRole="radio" accessibilityState={{selected:method===key}} onPress={()=>setMethod(key)}><Text style={styles.detail}>{method===key?'●':'○'} {label}</Text></TouchableOpacity>)}<Text style={styles.notice}>{capabilities.sandbox?'Modo de prueba: usa exclusivamente tarjetas de prueba. ':''}{!capabilities.checkoutPro?'Estamos preparando los pagos electrónicos. ':''}El pago en línea se confirma desde Mercado Pago. Puedes retomarlo en el detalle del pedido.</Text></View>
+        <View style={styles.card}><Text style={styles.totalLabel}>¿Cómo quieres pagar?</Text>{[['efectivo','Efectivo al recoger'],['pro','Mi cuenta de Mercado Pago / saldo'],['card','Tarjeta de débito o crédito']].map(([key,label])=><TouchableOpacity key={key} disabled={submitting||(key==='pro'&&!capabilities.checkoutPro)||(key==='card'&&!capabilities.savedCards)} style={{paddingVertical:14}} accessibilityRole="radio" accessibilityState={{selected:method===key}} onPress={()=>setMethod(key)}><Text style={styles.detail}>{method===key?'●':'○'} {label}</Text></TouchableOpacity>)}<Text style={styles.notice}>{capabilities.sandbox?'Modo de prueba: usa exclusivamente tarjetas de prueba. ':''}{!capabilities.checkoutPro?(capabilities.reason||'Estamos preparando los pagos electrónicos. '):''}El pago en línea se confirma desde Mercado Pago. Puedes retomarlo en el detalle del pedido.</Text></View>
         <View style={styles.card}><Text style={styles.totalLabel}>Elige cuándo recoger</Text><Text style={styles.notice}>Hora local de Delicias. Llega al comercio en el horario elegido.</Text>{slotError&&<Text style={{color:COLORS.error}}>{slotError}</Text>}<ScrollView horizontal>{slots.map(slot=><TouchableOpacity key={slot} accessibilityRole="radio" accessibilityState={{selected:slot===pickupAt}} onPress={()=>setPickupAt(slot)} style={{padding:12,marginTop:12,marginRight:8,borderRadius:12,backgroundColor:pickupAt===slot?COLORS.primary:COLORS.background}}><Text style={{color:pickupAt===slot?'#fff':COLORS.text}}>{new Date(slot).toLocaleString('es-MX',{timeZone:'America/Chihuahua',weekday:'short',hour:'2-digit',minute:'2-digit'})}</Text></TouchableOpacity>)}</ScrollView><Text style={styles.notice}>Recordatorios a 30, 15 y 5 minutos, si reservas con suficiente anticipación y permites notificaciones.</Text></View>
         <View style={styles.card}>
           <Text style={styles.totalLabel}>¿Alguna petición para el comercio?</Text>

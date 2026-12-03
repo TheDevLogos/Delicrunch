@@ -63,6 +63,7 @@ app.use('/api/auth', require('./routes/authRoutes'));
 // Usamos las rutas de perfiles
 app.use('/api/account-setup', require('./routes/accountSetupRoutes'));
 app.use('/api/checkout', require('./routes/checkoutRoutes'));
+app.use('/api/seller-payments', require('./routes/sellerPaymentRoutes'));
 app.use('/api/profiles', require('./routes/profileRoutes'));
 // Usamos las rutas de productos
 app.use('/api/products', require('./routes/productRoutes'));

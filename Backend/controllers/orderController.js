@@ -96,7 +96,7 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
             throw new Error('Precio del producto inválido.');
         }
         // Delicrunch no cobra ni transfiere dinero en reservas en efectivo.
-        const comisionPlataforma = 0;
+        let comisionPlataforma = 0;
         let discount = 0;
         if (couponId !== null) {
             const couponResult = await client.query(
@@ -124,6 +124,9 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
             discount = Math.round(Math.min(discount, cap, subtotal) * 100) / 100;
         }
         const total = Math.round((subtotal - discount) * 100) / 100;
+        let splitConnection=null,splitQuote=null;
+        const split=require('../services/mpSplit');
+        if(method==='mercadopago'&&split.enabled()){splitConnection=await split.forStore(product.store_id,client);splitQuote=split.quote(total,splitConnection.collector_id);comisionPlataforma=splitQuote.grossFee;}
 
         // 4. Generar código de recogida único
         let codigoRecogida;
@@ -172,6 +175,7 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
           if(total<=0)throw new Error('Usa efectivo para una reserva sin importe pendiente.');
           await client.query("UPDATE orders SET dc_payment_state='pending' WHERE id=$1",[newOrder.id]);
           const session=await client.query(`INSERT INTO checkout_sessions(order_id,user_id,external_reference,expires_at) VALUES($1,$2,$3,LEAST(NOW()+INTERVAL '15 minutes',$4::timestamptz)) RETURNING expires_at`,[newOrder.id,userId,require('crypto').randomUUID(),selectedPickup.toISOString()]);
+          if(splitConnection)await client.query('UPDATE checkout_sessions SET seller_connection_id=$2,collector_id=$3,platform_fee=$4,processing_fee_quote=$5,seller_net_target=$6 WHERE order_id=$1',[newOrder.id,splitConnection.id,splitConnection.collector_id,splitQuote.applicationFee,splitQuote.processingFee,splitQuote.sellerNet]);
           newOrder.dc_payment_state='pending';newOrder.payment_expires_at=session.rows[0].expires_at;
         }
 
