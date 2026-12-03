@@ -18,3 +18,19 @@ test('unsubmitted card form can switch to Pro and old card sessions are revoked'
  remote=async()=>({id:'pref7',init_point:'https://www.mercadopago.com.mx/checkout/test'});const r=await post('/orders/7/preference');assert.equal(r.status,200);assert.equal(revoked,true);assert.equal(remoteCalls,1);
 });
 test('account check reports recipient mismatch without disclosing credentials',async()=>{remote=async()=>({id:88});const r=await fetch(base+'/account',{headers:{'x-test-user':'42'}});assert.equal(r.status,200);const data=await r.json();assert.equal(data.verified,false);assert.equal(data.access_token,undefined);});
+const vaultRequest=(method='GET',body)=>fetch(base+'/vault',{method,headers:{'x-card-session':'a'.repeat(64),'content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
+test('customer permission rejection does not block the one-time payment form',async()=>{
+ query=async sql=>({rows:sql.includes('FROM card_form_sessions')?[{user_id:42,order_id:7}]:sql.includes('SELECT p.')?[{customer_id:null,email:'buyer@example.test'}]:sql.includes('SELECT total')?[{total:50}]:sql.includes('SELECT email')?[{email:'buyer@example.test'}]:[]});
+ remote=async path=>{if(path.includes('/search'))return {results:[]};throw Object.assign(Error('Forbidden'),{providerStatus:403});};
+ const r=await vaultRequest();assert.equal(r.status,200);const d=await r.json();assert.equal(d.pay,true);assert.equal(d.saveAvailable,false);assert.deepEqual(d.cards,[]);assert.equal(d.amount,50);
+});
+test('new-card payment does not create customer and uses server reservation total and owner',async()=>{
+ const order={id:7,user_id:42,email:'buyer@example.test',total:50,external_reference:'order7',payment_channel:'card',estado:'pendiente',dc_payment_state:'pending',expires_at:new Date(Date.now()+60000)};
+ query=async(sql,args)=>{if(sql.includes('FROM card_form_sessions'))return {rows:[{user_id:42,order_id:7}]};if(sql.includes('FOR UPDATE OF o')&&!sql.includes('cs.')){assert.deepEqual(args,[7,42]);return {rows:[order]};}return {rows:sql.includes('cs.external_reference')?[order]:[]};};
+ remote=async(path,opts)=>{assert.equal(path,'/v1/payments');assert.equal(opts.body.transaction_amount,50);assert.equal(opts.body.payer.email,'buyer@example.test');assert.equal(opts.body.payer.type,undefined);assert.equal(opts.body.installments,1);return {id:'123',status:'approved',external_reference:'order7',transaction_amount:50};};
+ const r=await vaultRequest('POST',{action:'pay-new',token:'valid-token',paymentMethodId:'visa',issuerId:'123',amount:1});assert.equal(r.status,200);assert.equal(remoteCalls,1);
+});
+test('invalid new-card method is rejected before charging or creating customer',async()=>{
+ query=async sql=>({rows:sql.includes('FROM card_form_sessions')?[{user_id:42,order_id:7}]:[]});
+ assert.equal((await vaultRequest('POST',{action:'pay-new',token:'valid-token',paymentMethodId:'invalid/method'})).status,400);assert.equal(remoteCalls,0);
+});
