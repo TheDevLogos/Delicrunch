@@ -54,7 +54,8 @@ router.post('/orders/:id/preference',protect,handle(async(req,res)=>{
  if(!o||o.metodo_pago!=='mercadopago'||o.dc_payment_state!=='pending'||o.estado!=='pendiente')return await rollback(409,'Esta reserva no admite un nuevo pago.');
  const sessions=await c.query('SELECT * FROM checkout_sessions WHERE order_id=$1',[o.id]);let s=sessions.rows[0];
  if(!s||new Date(s.expires_at)<=new Date())return await rollback(409,'La reserva de pago expiró.');
- if(s.payment_channel&&s.payment_channel!=='pro')return await rollback(409,'Esta reserva ya inició el pago con tarjeta.');
+ if(s.payment_channel&&s.payment_channel!=='pro'&&s.payment_id)return await rollback(409,'Esta reserva ya inició el pago con tarjeta.');
+ if(s.payment_channel==='card'&&!s.payment_id)await c.query('UPDATE card_form_sessions SET used_at=NOW() WHERE order_id=$1 AND used_at IS NULL',[o.id]);
  if(s.checkout_url){await c.query('COMMIT');return res.json({url:s.checkout_url});}
  const p=await mp('/checkout/preferences',{method:'POST',body:{items:[{id:String(o.id),title:`Reserva DeliCrunch DC-${o.id}`,quantity:1,currency_id:'MXN',unit_price:Number(o.total)}],payer:{email:payerEmail(o.user_id,o.email)},external_reference:s.external_reference,notification_url:`${origin()}/api/checkout/webhook`,back_urls:{success:`${origin()}/api/checkout/return`,failure:`${origin()}/api/checkout/return`,pending:`${origin()}/api/checkout/return`},auto_return:'approved',expires:true,expiration_date_to:new Date(s.expires_at).toISOString()},key:`preference-${o.id}`});
  const url=process.env.MP_SANDBOX==='true'?p.sandbox_init_point:p.init_point;
