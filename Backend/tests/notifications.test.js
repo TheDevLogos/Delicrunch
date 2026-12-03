@@ -27,3 +27,4 @@ test('invalid cursors and IDs are rejected before querying',async()=>{
  assert.equal((await fetch(base+'?before=bad',{headers:{'x-test-user':'buyer'}})).status,400);
  assert.equal((await fetch(base+'/bad/read',{method:'PATCH',headers:{'x-test-user':'buyer'}})).status,400);
 });
+test('push self-test never accepts another recipient and requires an enabled device',async()=>{let args;query=async(sql,values)=>{if(sql.includes('SELECT push_enabled'))return {rows:[{push_enabled:true,device:true}]};args=values;return {rows:[]};};const r=await fetch(base+'/test-push',{method:'POST',headers:{'x-test-user':'42','content-type':'application/json'},body:JSON.stringify({userId:99})});assert.equal(r.status,202);assert.deepEqual(args,['42']);query=async()=>({rows:[{push_enabled:false,device:true}]});assert.equal((await fetch(base+'/test-push',{method:'POST',headers:{'x-test-user':'42'}})).status,409);});

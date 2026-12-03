@@ -26,6 +26,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import api from '../services/api';
 import { COLORS, SPACING, SHADOWS, TYPOGRAPHY } from '../src/constants/theme';
 import { formatPrice, formatNumber } from '../src/utils/format';
+import MerchantSalesSummary from '../components/MerchantSalesSummary';
 import MerchantTipsModal from '../components/MerchantTipsModal';
 import UploadCoverModal from '../components/UploadCoverModal';
 import { getCategoryBackground } from '../src/constants/categories';
@@ -327,6 +328,7 @@ const MerchantDashboardScreen = () => {
           </ImageBackground>
         </View>
 
+        <View style={{paddingHorizontal:16}}><TouchableOpacity onPress={()=>navigation.navigate('AccountServices')} style={{padding:16,backgroundColor:'#FFF0E5',borderRadius:16}}><Text style={{fontWeight:'800',color:COLORS.primary}}>Mi cuenta de cobro y tarjetas →</Text><Text style={{color:COLORS.textSecondary,marginTop:4}}>Mercado Pago, notificaciones y preferencias</Text></TouchableOpacity><MerchantSalesSummary/></View>
         {/* Métricas Principales */}
         <View style={styles.metricsContainer}>
           <Text style={styles.metricsTitle}>Métricas de Rendimiento</Text>

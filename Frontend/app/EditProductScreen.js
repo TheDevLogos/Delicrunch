@@ -18,6 +18,7 @@ import SafeAreaView from '../components/ScreenSafeArea';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import api from '../services/api';
+import {appendProductImage} from '../services/productImageForm';
 import logger from '../services/logger';
 import { formatPrice } from '../src/utils/format';
 import { BUSINESS_CATEGORIES, getCategoryLabels } from '../src/constants/categories';
@@ -171,10 +172,7 @@ const EditProductScreen = ({ route, navigation }) => {
 
       // Si se seleccionó una nueva imagen, la añadimos
       if (image) {
-        const filename = image.split('/').pop();
-        const match = /\.(\w+)$/.exec(filename);
-        const type = match ? `image/${match[1]}` : `image`;
-        formData.append('imagen', { uri: image, name: filename, type });
+        await appendProductImage(formData,image);
       } else {
         // Si no se selecciona una nueva imagen, enviamos la URL existente para que el backend no la borre.
         formData.append('imagen_url', existingImageUrl);

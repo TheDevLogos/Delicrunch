@@ -17,6 +17,7 @@ import SafeAreaView from '../components/ScreenSafeArea';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import api from '../services/api';
+import {appendProductImage} from '../services/productImageForm';
 import logger from '../services/logger';
 import { COLORS, SPACING, SHADOWS } from '../src/constants/theme';
 import { BUSINESS_CATEGORIES, getCategoryLabels } from '../src/constants/categories';
@@ -120,10 +121,7 @@ const AddProductScreen = ({ navigation }) => {
       formData.append('producto_listo', productoListo);
 
       if (image) {
-        const filename = image.split('/').pop();
-        const match = /\.(\w+)$/.exec(filename);
-        const type = match ? `image/${match[1]}` : `image`;
-        formData.append('imagen', { uri: image, name: filename, type });
+        await appendProductImage(formData,image);
       }
 
       await api.post('/products', formData, {
@@ -137,7 +135,7 @@ const AddProductScreen = ({ navigation }) => {
       ]);
     } catch (error) {
       logger.error(error, 'handleAddProduct');
-      Alert.alert('Error', 'No se pudo añadir el producto. Revisa los datos introducidos.');
+      Alert.alert('No se pudo publicar', error.response?.data?.msg||'Revisa los datos y la imagen del pack.');
     } finally {
       setIsSubmitting(false);
     }

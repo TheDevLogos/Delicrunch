@@ -19,6 +19,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import api from '../services/api';
+import MerchantSalesSummary from '../components/MerchantSalesSummary';
 import PickupVerificationModal from '../components/PickupVerificationModal';
 
 // Delicrunch palette
@@ -158,6 +159,7 @@ const OrderItem = ({ item, onUpdateStatus, onPress }) => {
       </View>
 
       {/* Fecha */}
+      {item.fecha_recogida_programada&&<Text style={{color:COLORS.primary,fontWeight:'700',marginTop:8}}>Llegada estimada: {new Date(item.fecha_recogida_programada).toLocaleTimeString('es-MX',{timeZone:'America/Chihuahua',hour:'2-digit',minute:'2-digit'})}</Text>}
       {item.created_at && (
         <View style={styles.dateRow}>
           <Ionicons name="calendar-outline" size={14} color={COLORS.textLight} />
@@ -216,7 +218,8 @@ const MerchantOrdersScreen = ({ navigation }) => {
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [pickupOrderId, setPickupOrderId] = useState(null);
-  const [statsPeriod, setStatsPeriod] = useState('today'); // today, week, month, year
+  const [statsPeriod, setStatsPeriod] = useState('today');
+  const [salesMethod,setSalesMethod]=useState('all'); // today, week, month, year
 
   // Mapeo de estados frontend -> backend
   const mapStatusToBackend = (frontendStatus) => {
@@ -253,31 +256,12 @@ const MerchantOrdersScreen = ({ navigation }) => {
   };
 
   const getFilteredOrdersByPeriod = () => {
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    
-    return orders.filter(order => {
-      const orderDate = new Date(order.created_at || order.fecha_pedido);
-      
-      switch(statsPeriod) {
-        case 'today':
-          return orderDate >= today;
-        case 'week':
-          const weekAgo = new Date(today);
-          weekAgo.setDate(weekAgo.getDate() - 7);
-          return orderDate >= weekAgo;
-        case 'month':
-          const monthAgo = new Date(today);
-          monthAgo.setMonth(monthAgo.getMonth() - 1);
-          return orderDate >= monthAgo;
-        case 'year':
-          const yearAgo = new Date(today);
-          yearAgo.setFullYear(yearAgo.getFullYear() - 1);
-          return orderDate >= yearAgo;
-        default:
-          return true;
-      }
-    });
+    const key=date=>{const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chihuahua',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(date));return ['year','month','day'].map(k=>parts.find(p=>p.type===k).value).join('-');};
+    const today=key(new Date());const start=new Date(today+'T00:00:00Z');
+    if(statsPeriod==='week')start.setUTCDate(start.getUTCDate()-((start.getUTCDay()+6)%7));
+    if(statsPeriod==='month')start.setUTCDate(1);
+    const since=start.toISOString().slice(0,10);
+    return orders.filter(order=>(salesMethod==='all'||order.metodo_pago===salesMethod)&&key(order.fecha_recogida_real||order.created_at||order.fecha_pedido)>=since);
   };
 
   const handleUpdateOrderStatus = async (orderId, newStatus) => {
@@ -313,7 +297,7 @@ const MerchantOrdersScreen = ({ navigation }) => {
     fetchStoreOrders();
   };
 
-  const filteredOrders = orders.filter(order => {
+  const filteredOrders = getFilteredOrdersByPeriod().filter(order => {
     const status = normalizeStatus(order.estado);
     if (filter === 'all') return true;
     if (filter === 'pending') return status === 'Pendiente' || status === 'Confirmado';
@@ -338,6 +322,7 @@ const MerchantOrdersScreen = ({ navigation }) => {
 
   const renderHeader = () => (
     <View style={styles.listHeader}>
+      <MerchantSalesSummary period={statsPeriod==='today'?'day':statsPeriod} onPeriodChange={p=>setStatsPeriod(p==='day'?'today':p)} onMethodChange={setSalesMethod}/>
       {/* Filtros */}
       <View style={styles.filterRow}>
         {[
@@ -615,37 +600,6 @@ const MerchantOrdersScreen = ({ navigation }) => {
           <TouchableOpacity style={styles.heroRefreshButton} onPress={onRefresh}>
             <Ionicons name="refresh" size={22} color="#fff" />
           </TouchableOpacity>
-        </View>
-
-        {/* Selector de período */}
-        <View style={styles.periodSelector}>
-          {[
-            { key: 'today', label: 'Hoy', icon: 'today' },
-            { key: 'week', label: 'Semana', icon: 'calendar' },
-            { key: 'month', label: 'Mes', icon: 'calendar-outline' },
-            { key: 'year', label: 'Año', icon: 'calendar-clear' },
-          ].map(p => (
-            <TouchableOpacity
-              key={p.key}
-              style={[
-                styles.periodChip,
-                statsPeriod === p.key && styles.periodChipActive
-              ]}
-              onPress={() => setStatsPeriod(p.key)}
-            >
-              <Ionicons 
-                name={p.icon} 
-                size={14} 
-                color={statsPeriod === p.key ? COLORS.primary : '#fff'} 
-              />
-              <Text style={[
-                styles.periodChipText,
-                statsPeriod === p.key && styles.periodChipTextActive
-              ]}>
-                {p.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
         </View>
 
         {/* Stats en el hero */}

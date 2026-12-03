@@ -255,7 +255,7 @@ const ProfileScreen = () => {
     }
     
     options.push({icon:'person-circle-outline',label:'Completar mi perfil',subtitle:'Datos y fotografía',onPress:()=>navigation.navigate('AccountSetup'),color:COLORS.primary});
-    options.push({icon:'card-outline',label:'Avisos y tarjetas',subtitle:'Bandeja, push y Mercado Pago',onPress:()=>navigation.navigate('AccountServices'),color:COLORS.primary});
+    options.push({icon:'card-outline',label:isComercio?'Cobros, tarjetas y avisos':'Avisos y tarjetas',subtitle:isComercio?'Vincula tu cuenta de ventas y administra tarjetas':'Bandeja, push y Mercado Pago',onPress:()=>navigation.navigate('AccountServices'),color:COLORS.primary});
     // Opciones comunes
     options.push({
       icon: 'settings-outline',

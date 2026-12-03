@@ -1,6 +1,6 @@
 const pool = require('../db');
 const asyncHandler = require('../middleware/asyncHandler');
-const fs = require('fs');
+const {uploadProductImage}=require('../services/productImages');
 const path = require('path');
 const validTime=value=>typeof value==='string'&&/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(value);
 const bool=value=>value===true||value==='true';
@@ -48,12 +48,6 @@ exports.createProduct = asyncHandler(async (req, res, next) => {
         return res.status(400).json({ msg: 'Por favor, complete todos los campos obligatorios (nombre, precio, cantidad).' });
     }
     
-    // La URL de la imagen viene de multer (si se subió un archivo) o del body
-    let finalImageUrl = req.file ? `/uploads/${req.file.filename}` : null;
-    if (!finalImageUrl) {
-        finalImageUrl = imagenUrlBody || imageUrlBody || null;
-    }
-    
     // El vendedor es el usuario actual - obtener store_id del usuario
     const userId = req.user.id;
     
@@ -69,6 +63,7 @@ exports.createProduct = asyncHandler(async (req, res, next) => {
     
     const storeId = storeResult.rows[0].id;
 
+    const finalImageUrl=req.file?await uploadProductImage(req.file,storeId):(imagenUrlBody||imageUrlBody||null);
     // Insertar el nuevo producto en la base de datos con columnas en español
     const newProduct = await pool.query(
         `INSERT INTO products (store_id, nombre, descripcion, precio_descuento, precio_original, 
@@ -198,22 +193,6 @@ exports.updateProduct = asyncHandler(async (req, res, next) => {
     }
     const current = currentProduct.rows[0];
 
-    // --- INICIO LÓGICA PARA BORRAR IMAGEN ANTIGUA ---
-    if (req.file) {
-        const oldImageUrl = current.imagen_url;
-        if (oldImageUrl && oldImageUrl.startsWith('/uploads/')) {
-            const oldImagePath = path.join(__dirname, '..', oldImageUrl);
-            fs.unlink(oldImagePath, (err) => {
-                if (err) console.error(`Error al eliminar imagen antigua: ${oldImagePath}`, err);
-                else console.log(`Imagen antigua eliminada: ${oldImagePath}`);
-            });
-        }
-    }
-    // --- FIN LÓGICA ---
-
-    // Si se sube una nueva imagen, req.file contendrá la información.
-    const newImageUrl = req.file ? `/uploads/${req.file.filename}` : imagen_url;
-    
     // Mapear campos (usar valores proporcionados o mantener actuales)
     const finalNombre = nombre || current.nombre;
     const finalDescripcion = descripcion !== undefined ? descripcion : current.descripcion;
@@ -234,6 +213,7 @@ exports.updateProduct = asyncHandler(async (req, res, next) => {
         return res.status(400).json({ msg: 'Precio, cantidad o disponibilidad inválidos.' });
     }
 
+    const newImageUrl=req.file?await uploadProductImage(req.file,storeId):imagen_url;
     // Actualizar producto con columnas en español
     const updatedProduct = await pool.query(
         `UPDATE products SET 
