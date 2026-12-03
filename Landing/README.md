@@ -28,3 +28,7 @@ Los ejemplos están identificados como ilustrativos. Las funciones de pago y Spl
 Logotipo, mascota y video suministrados por el titular. Ilustración adicional creada para esta landing (mascota recogiendo una bolsa en una panadería local). Se conserva el original de marca. Las animaciones de la mascota, trazos y entradas se implementan con CSS/IntersectionObserver y respetan `prefers-reduced-motion`. El audio del clip requiere pulsar reproducir.
 
 Responsable y domicilio publicados según autorización: Alonso Villalobos Lara / TheDevLogos, Calle Circuito Valle de Acatlán, Colinas del Valle, Delicias, Chihuahua, México. Contacto vigente: alonsovl.logos@gmail.com.
+
+## Comunicación y contacto comercial
+
+Productos del día, DeliPacks con contenido identificado (platillo concreto o conjunto) y ahorro de hasta 65% en packs seleccionados. Los ejemplos de tacos y pan son ilustrativos. La landing no muestra porcentajes de condiciones comerciales: las solicitudes se preparan para WhatsApp +52 639 177 3234 y el visitante decide enviarlas. El formulario no tiene backend ni guarda sus datos. El aviso de privacidad explica ese contacto voluntario.

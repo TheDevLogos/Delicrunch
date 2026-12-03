@@ -1,4 +1,4 @@
-const CACHE='delicrunch-public-v1';
+const CACHE='delicrunch-public-v2';
 const CORE=['/','/index.html','/styles.css','/app.js','/privacy-policy.html','/terms.html','/offline.html','/manifest.webmanifest','/assets/logo.webp','/assets/mascot.webp','/assets/icon-192.png','/assets/icon-512.png'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)));});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('delicrunch-public-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));});
