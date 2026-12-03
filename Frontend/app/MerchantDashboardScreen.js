@@ -86,7 +86,8 @@ const MerchantDashboardScreen = () => {
   const checkShowTips = async () => {
     try {
       const lastShown = await AsyncStorage.getItem('@merchant_tips_shown');
-      const today = new Date().toDateString();
+      const localDay=value=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chihuahua',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
+        const today = localDay(new Date());
       
       // Mostrar tips si no se han mostrado hoy
       if (lastShown !== today) {
@@ -100,7 +101,6 @@ const MerchantDashboardScreen = () => {
 
   const loadDashboardData = async () => {
     try {
-      setIsLoading(true);
       
       // Cargar info de tienda
       const profileRes = await api.get('/profiles/me');
@@ -133,19 +133,20 @@ const MerchantDashboardScreen = () => {
         const ordersRes = await api.get('/orders/mystoreorders');
         const orders = ordersRes.data || [];
         
-        const today = new Date().toDateString();
+        const localDay=value=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chihuahua',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
+        const today = localDay(new Date());
         const todayOrders = orders.filter(o =>
-          new Date(o.created_at).toDateString() === today
+          localDay(o.created_at) === today
         );
         const pending = orders.filter(o =>
           ['confirmado', 'en_preparacion', 'listo'].includes(o.estado)
         );
-        const completed = orders.filter(o => o.estado === 'recogido');
+        const completed = orders.filter(o => o.estado === 'recogido'&&(o.metodo_pago==='efectivo'||o.dc_payment_state==='paid'));
         
         // Calcular ventas
         const totalVentas = completed.reduce((sum, o) => sum + parseFloat(o.total || 0), 0);
-        const ventasHoy = todayOrders
-          .filter(o => o.estado === 'recogido')
+        const ventasHoy = completed
+          .filter(o => localDay(o.fecha_recogida_real||o.created_at)===today)
           .reduce((sum, o) => sum + parseFloat(o.total || 0), 0);
         
         setMetrics(prev => ({

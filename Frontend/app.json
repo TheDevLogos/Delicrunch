@@ -28,7 +28,7 @@
         "backgroundColor": "#FFF7E6"
       },
       "package": "com.delicrunch.app",
-      "versionCode": 20,
+      "versionCode": 21,
       "permissions": [
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION"

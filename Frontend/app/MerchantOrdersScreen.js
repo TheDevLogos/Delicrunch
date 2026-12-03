@@ -314,10 +314,10 @@ const MerchantOrdersScreen = ({ navigation }) => {
   }).length;
   
   const readyCount = periodOrders.filter(o => normalizeStatus(o.estado) === 'Listo').length;
-  const deliveredCount = periodOrders.filter(o => normalizeStatus(o.estado) === 'Entregado').length;
+  const deliveredCount = periodOrders.filter(o => normalizeStatus(o.estado) === 'Entregado'&&(o.metodo_pago==='efectivo'||o.dc_payment_state==='paid')).length;
   
   const totalRevenue = periodOrders
-    .filter(o => normalizeStatus(o.estado) === 'Entregado')
+    .filter(o => normalizeStatus(o.estado) === 'Entregado'&&(o.metodo_pago==='efectivo'||o.dc_payment_state==='paid'))
     .reduce((sum, o) => sum + parseFloat(o.total || 0), 0);
 
   const renderHeader = () => (
@@ -640,7 +640,7 @@ const MerchantOrdersScreen = ({ navigation }) => {
             onPress={openOrderModal}
           />
         )}
-        ListHeaderComponent={renderHeader}
+        ListHeaderComponent={renderHeader()}
         ListEmptyComponent={renderEmpty}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
