@@ -4,7 +4,7 @@ async function mp(path,{method='GET',body,key}={}){
  const r=await fetch(`https://api.mercadopago.com${path}`,{method,headers:{Authorization:`Bearer ${process.env.MP_ACCESS_TOKEN}`,'Content-Type':'application/json',...(key?{'X-Idempotency-Key':key}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(15000)});
  const data=r.status===204?{}:await r.json().catch(()=>({}));
  if(!r.ok){const code=String(data.cause?.[0]?.code||data.error||data.status||r.status);console.error('Mercado Pago API rechazó solicitud',{path:path.split('?')[0],status:r.status,code});
- const message=[401,403].includes(r.status)?'Mercado Pago rechazó la credencial del servidor. Contacta a soporte.':code==='128'?'Mercado Pago requiere un cliente de prueba válido.':code==='101'?'El cliente de pagos ya existe; vuelve a abrir el formulario.':'Mercado Pago no pudo completar la operación. Intenta nuevamente.';
+ const message=r.status===403&&path.startsWith('/v1/customers')?'La cuenta configurada no tiene permiso para guardar tarjetas. Puedes pagar con tu cuenta de Mercado Pago desde el detalle de la reserva.':[401,403].includes(r.status)?'Mercado Pago rechazó la credencial del servidor. Contacta a soporte.':code==='128'?'Mercado Pago requiere un cliente de prueba válido.':code==='101'?'El cliente de pagos ya existe; vuelve a abrir el formulario.':'Mercado Pago no pudo completar la operación. Intenta nuevamente.';
  throw Object.assign(Error(message),{statusCode:502,providerCode:code,providerStatus:r.status,publicMessage:message});}return data;
 }
 function validSignature(req,secret){
