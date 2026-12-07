@@ -6,7 +6,7 @@ import { COLORS } from '../../src/constants/theme';
 
 const audienceLabel = { comprador: 'Clientes', comercio: 'Comercios' };
 
-export default function AdminPushScreen() {
+export default function AdminPushScreen({navigation}) {
   const [purpose,setPurpose]=useState('promotion');
   const [audience, setAudience] = useState('comprador');
   const [title, setTitle] = useState('');
@@ -53,6 +53,7 @@ export default function AdminPushScreen() {
   };
 
   return <ScrollView style={styles.page} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
+<TouchableOpacity onPress={()=>navigation.navigate('AdminCampaigns')} style={{padding:18,backgroundColor:'#fff0da',borderRadius:16,marginBottom:16}}><Text style={{fontWeight:'800',color:COLORS.primary}}>Campañas por ubicación y calendario de 30 días</Text></TouchableOpacity>
     <Text style={styles.heading}>Enviar notificación</Text>
     <Text style={styles.description}>Aparecerá en los dispositivos Android que instalaron una versión compatible y aceptaron recibir avisos.</Text>
     <View style={styles.segment}>

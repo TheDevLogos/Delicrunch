@@ -48,6 +48,7 @@ import AdminMerchantRewardsScreen from '../app/admin/AdminMerchantRewardsScreen'
 import AdminStoresScreen from '../app/admin/AdminStoresScreen';
 import AdminReviewsScreen from '../app/admin/AdminReviewsScreen';
 import AdminMetricsScreen from '../app/admin/AdminMetricsScreen';
+import AdminCampaignsScreen from '../app/admin/AdminCampaignsScreen';
 import AdminPushScreen from '../app/admin/AdminPushScreen';
 
 // Pantalla de notificaciones
@@ -111,6 +112,7 @@ const AppStack = ({ userRole }) => (
     <Stack.Screen name="Notifications" component={NotificationsScreen} options={{title: 'Notificaciones',headerShown:true}} />
     <Stack.Screen name="AdminVisits" component={AdminVisitsScreen} />
     <Stack.Screen name="AdminMetrics" component={AdminMetricsScreen} options={{ title: 'Métricas', headerShown: true }} />
+    <Stack.Screen name="AdminCampaigns" component={AdminCampaignsScreen} options={{ title: 'Campañas de Deli', headerShown: true }} />
     <Stack.Screen name="AdminPush" component={AdminPushScreen} options={{ title: 'Notificaciones push', headerShown: true }} />
     {/* Pantalla de configuración de notificaciones */}
     {/* <Stack.Screen name="NotificationSettings" component={NotificationSettingsScreen} options={{ title: 'Notificaciones', headerShown: true }} /> */}

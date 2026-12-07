@@ -8,6 +8,7 @@ import AppNavigator from './navigation/AppNavigator';
 import { AuthProvider } from './contexts/AuthProvider';
 import { LocationProvider } from './contexts/LocationContext';
 import { GamificationProvider } from './contexts/GamificationContext';
+import MarketingLocationBridge from './components/MarketingLocationBridge';
 import PushBridge from './components/PushBridge';
 import {InboxProvider} from './contexts/InboxContext';
 import { navigationRef } from './navigation/navigationRef';
@@ -31,6 +32,7 @@ export default function App() {
             <NavigationContainer linking={linking} ref={navigationRef}>
               <AppNavigator />
               <PushBridge />
+              <MarketingLocationBridge />
               <ProfileSetupGate />
             </NavigationContainer>
             </InboxProvider>

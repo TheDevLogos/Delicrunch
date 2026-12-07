@@ -11,7 +11,7 @@ async function drainNotifications() {
     const batch = await pool.query(`UPDATE notifications SET push_status='sending', push_attempts=push_attempts+1, push_updated_at=NOW()
       WHERE id IN (SELECT id FROM notifications WHERE
         (push_status='pending' OR (push_status='sending' AND push_updated_at<NOW()-INTERVAL '2 minutes'))
-        AND visible_at<=NOW() AND (COALESCE(data->>'arrivalReminder','false')<>'true' OR EXISTS(SELECT 1 FROM orders o WHERE o.id=(notifications.data->>'orderId')::bigint AND o.estado IN('confirmado','en_preparacion','listo') AND o.fecha_recogida_programada>NOW())) AND push_attempts<4 AND (push_updated_at IS NULL OR push_updated_at<NOW()-INTERVAL '30 seconds')
+        AND COALESCE(data->>'deliveryOwner','legacy')<>'marketing_v2' AND visible_at<=NOW() AND (COALESCE(data->>'arrivalReminder','false')<>'true' OR EXISTS(SELECT 1 FROM orders o WHERE o.id=(notifications.data->>'orderId')::bigint AND o.estado IN('confirmado','en_preparacion','listo') AND o.fecha_recogida_programada>NOW())) AND push_attempts<4 AND (push_updated_at IS NULL OR push_updated_at<NOW()-INTERVAL '30 seconds')
         ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 30)
       RETURNING id,user_id,titulo,mensaje,data,push_attempts`);
     for (const notice of batch.rows) {
@@ -33,7 +33,7 @@ async function drainNotifications() {
   } finally { running=false; }
 }
 function startOperationalPush() {
-  const drain=async()=>{try{try{await require('./unclaimedPromotions').promoteUnclaimed();}catch(e){console.error('Error en promociones de packs:',e.message);}await require('./arrivalNotices').syncArrivalNotices();await drainNotifications();}catch(e){console.error('Error procesando avisos:',e.message);}};
+  const drain=async()=>{try{try{await require('./marketingCampaigns').tick();await require('./marketingCampaigns').drain();await require('./unclaimedPromotions').promoteUnclaimed();}catch(e){console.error('Error en promociones de packs:',e.message);}await require('./arrivalNotices').syncArrivalNotices();await drainNotifications();}catch(e){console.error('Error procesando avisos:',e.message);}};
   const timer=setInterval(drain,15000);timer.unref();drain();return timer;
 }
 module.exports={drainNotifications,startOperationalPush};

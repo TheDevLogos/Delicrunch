@@ -1,6 +1,6 @@
 const pool=require('../db');
 let running=false;
-async function promoteUnclaimed(){if(running)return;running=true;let c;try{c=await pool.connect();await c.query('BEGIN');const setting=await c.query("SELECT enabled FROM notification_automation_settings WHERE key='unclaimed_products'");if(!setting.rows[0]?.enabled){await c.query('COMMIT');return;}
+async function promoteUnclaimed(){if(running)return;running=true;let c;try{c=await pool.connect();await c.query('BEGIN');const modern=await c.query('SELECT nearby_enabled FROM marketing_settings WHERE id=1');if(modern.rows[0]?.nearby_enabled){await c.query('COMMIT');return;}const setting=await c.query("SELECT enabled FROM notification_automation_settings WHERE key='unclaimed_products'");if(!setting.rows[0]?.enabled){await c.query('COMMIT');return;}
  const result=await c.query(`SELECT p.id,p.nombre,p.precio_original,p.precio_descuento,p.published_at,s.nombre_comercio FROM products p JOIN stores s ON s.id=p.store_id
  WHERE p.activo=true AND s.activo=true AND p.cantidad_disponible>0 AND p.promotion_notified_at IS NULL AND p.published_at<=NOW()-interval '20 minutes'
  AND NOT EXISTS(SELECT 1 FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE oi.product_id=p.id AND o.created_at>=p.published_at AND o.estado<>'cancelado')

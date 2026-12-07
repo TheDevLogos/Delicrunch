@@ -84,7 +84,7 @@ const LocationMapModal = ({
     </head>
     <body>
       <div class="instructions">
-        📍 Toca en el mapa para seleccionar la ubicación de tu negocio
+        📍 Toca en el mapa para seleccionar el punto que deseas usar
       </div>
       
       <div id="map"></div>

@@ -62,6 +62,7 @@ app.use('/api/business-visits', require('./routes/businessVisitRoutes'));
 app.use('/api/auth', require('./routes/authRoutes'));
 // Usamos las rutas de perfiles
 app.use('/api/account-setup', require('./routes/accountSetupRoutes'));
+app.use('/api/marketing', require('./routes/marketingRoutes'));
 app.use('/api/checkout', require('./routes/checkoutRoutes'));
 app.use('/api/admin-operations', require('./routes/adminOperationsRoutes'));
 app.use('/api/merchant-sales', require('./routes/merchantSalesRoutes'));
