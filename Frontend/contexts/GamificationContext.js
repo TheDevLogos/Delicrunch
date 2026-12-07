@@ -190,25 +190,7 @@ export const GamificationProvider = ({ children }) => {
   /**
    * Registra una reseña
    */
-  const recordReview = useCallback(async () => {
-    const newStats = {
-      ...stats,
-      totalReviews: stats.totalReviews + 1,
-    };
-    setStats(newStats);
-    
-    const unlockedIds = unlockedBadges.map(b => (b && b.id) ? b.id : b);
-    const newBadges = checkNewBadges(newStats, unlockedIds);
-    
-    if (newBadges.length > 0) {
-      const updatedBadges = [...unlockedBadges, ...newBadges];
-      setUnlockedBadges(updatedBadges);
-      setNewBadgeQueue(prev => [...prev, ...newBadges]);
-      await AsyncStorage.setItem(STORAGE_KEYS.BADGES, JSON.stringify(updatedBadges));
-    }
-    
-    await AsyncStorage.setItem(STORAGE_KEYS.STATS, JSON.stringify(newStats));
-  }, [stats, unlockedBadges]);
+  const recordReview = useCallback(async () => {await loadGamificationData(false);}, [user?.id]);
 
   /**
    * Cierra la notificación de insignia actual
@@ -243,17 +225,7 @@ export const GamificationProvider = ({ children }) => {
         userRank: data.userRank || null,
       };
     } catch (e) {
-      // Fallback mock si el endpoint no responde
-      return {
-        leaderboard: [
-          { id: 1, nickname: 'Salvador Verde', xp: 12500, level: 10, tier: 'PLATINUM', rank: 1 },
-          { id: 2, nickname: 'Eco Guerrero', xp: 9800, level: 9, tier: 'GOLD', rank: 2 },
-          { id: 3, nickname: 'Héroe Local', xp: 7500, level: 8, tier: 'GOLD', rank: 3 },
-          { id: 4, nickname: 'Guardián Foodie', xp: 5200, level: 7, tier: 'GOLD', rank: 4 },
-          { id: 5, nickname: 'Ninja Ahorro', xp: 3800, level: 6, tier: 'SILVER', rank: 5 },
-        ],
-        userRank: null,
-      };
+      return {leaderboard:[],userRank:null,error:'No se pudo cargar el ranking.'};
     }
   }, []);
 

@@ -70,7 +70,7 @@ exports.getLoggedInUserProfile = asyncHandler(async (req, res, next) => {
             s.latitud,
             s.longitud,
             s.descripcion,
-            s.horario AS horario_recogida
+            s.horario AS horario_recogida,s.logo_url,s.cover_url,s.etiquetas
          FROM users u
          LEFT JOIN profiles p ON u.id = p.user_id
          LEFT JOIN stores s ON u.id = s.user_id
@@ -186,10 +186,13 @@ exports.uploadSetupImage = asyncHandler(async(req,res)=>{
  const valid=(bytes[0]===255&&bytes[1]===216&&bytes[2]===255)||bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||(bytes.subarray(0,4).toString()==='RIFF'&&bytes.subarray(8,12).toString()==='WEBP');
  if(!valid)return res.status(400).json({msg:'Usa una imagen JPEG, PNG o WebP.'});
 
+ if(!['portrait','logo','cover'].includes(req.body.kind))return res.status(400).json({msg:'Tipo de imagen inválido.'});
+ if(['logo','cover'].includes(req.body.kind)&&req.user.rol!=='comercio')return res.sendStatus(403);
  const url=await uploadToSupabase(req.file.buffer,req.file.originalname,'profiles');
- if(req.body.kind==='logo'){
+ if(['logo','cover'].includes(req.body.kind)){
  if(req.user.rol!=='comercio')return res.status(403).json({msg:'Solo comercios.'});
- const r=await pool.query('UPDATE stores SET logo_url=$1 WHERE user_id=$2 RETURNING id',[url,req.user.id]);if(!r.rowCount)return res.status(409).json({msg:'Guarda primero los datos del comercio.'});
+ const column=req.body.kind==='cover'?'cover_url':'logo_url';
+ const r=await pool.query(`UPDATE stores SET ${column}=$1,updated_at=NOW() WHERE user_id=$2 RETURNING id`,[url,req.user.id]);if(!r.rowCount)return res.status(409).json({msg:'Guarda primero los datos del comercio.'});
  }else await pool.query('INSERT INTO profiles(user_id,foto_perfil) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET foto_perfil=$2',[req.user.id,url]);
  res.json({url});
 });

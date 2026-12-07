@@ -67,7 +67,7 @@ const InfoBadge = ({ icon, text, color = COLORS.primary }) => (
 );
 
 const ProductDetailScreen = ({ route, navigation }) => {
-  const { productId } = route.params;
+  const { productId,campaignId=null } = route.params;
   const [product, setProduct] = useState(null);
   const [showAllReviews,setShowAllReviews]=useState(false);
   const [reviews, setReviews] = useState([]);
@@ -100,7 +100,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
 
   const handlePurchase = () => {
     if (product) {
-      navigation.navigate('Payment', { product, quantity });
+      navigation.navigate('Payment', { product, quantity,campaignId });
     }
   };
 

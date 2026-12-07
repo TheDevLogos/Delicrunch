@@ -81,6 +81,7 @@ const EditProductScreen = ({ route, navigation }) => {
   const [image, setImage] = useState(null); // Para la nueva imagen seleccionada
   const [existingImageUrl, setExistingImageUrl] = useState(null); // Para la imagen actual
   const [productoListo, setProductoListo] = useState(false); // Nuevo estado para marcar producto listo
+  const [pesoKg,setPesoKg]=useState('');
   const [categoria, setCategoria] = useState('Otros');
 
   const [isLoading, setIsLoading] = useState(true);
@@ -125,7 +126,8 @@ const EditProductScreen = ({ route, navigation }) => {
         setHoraFin(product.hora_recogida_fin);
         setExistingImageUrl(product.imagen_url);
         setProductoListo(product.producto_listo || false);
-        setCategoria(product.categoria || 'Otros');
+        setPesoKg(product.peso_estimado_kg==null?'':String(product.peso_estimado_kg));
+      setCategoria(product.categoria || 'Otros');
       } catch (error) {
         logger.error(error, 'fetchProduct for editing');
         Alert.alert('Error', 'No se pudieron cargar los datos del producto.');
@@ -169,6 +171,7 @@ const EditProductScreen = ({ route, navigation }) => {
       formData.append('hora_recogida_fin', horaFin);
       formData.append('producto_listo', productoListo);
       formData.append('categoria', categoria);
+      formData.append('peso_estimado_kg',pesoKg.trim());
 
       // Si se seleccionó una nueva imagen, la añadimos
       if (image) {
@@ -236,7 +239,7 @@ const EditProductScreen = ({ route, navigation }) => {
 
   // Calcular CO2 estimado según categoría y cantidad
   const estimatedCO2 = cantidad && parseInt(cantidad) > 0
-    ? calculateCO2Saved(categoria, parseInt(cantidad))
+    ? calculateCO2Saved(categoria, parseInt(cantidad),pesoKg)
     : 0;
 
   return (
@@ -338,12 +341,13 @@ const EditProductScreen = ({ route, navigation }) => {
               </TouchableOpacity>
             </View>
 
+            <Text style={{fontWeight:'700',marginTop:16}}>Peso estimado de un pack (kg, opcional)</Text><TextInput style={{borderWidth:1,borderColor:'#ddd',padding:14,borderRadius:12,marginTop:8}} value={pesoKg} onChangeText={v=>setPesoKg(v.replace(',','.'))} keyboardType='decimal-pad' placeholder='Ej. 0.45' maxLength={6}/><Text style={{fontSize:12,color:'#675f59',marginTop:6}}>Sin peso declarado usamos una porción estimada según la categoría.</Text>
             {/* Indicador de CO2 estimado */}
             {estimatedCO2 > 0 && (
               <View style={styles.co2Preview}>
                 <Ionicons name="leaf" size={18} color={COLORS.success} />
                 <Text style={styles.co2PreviewText}>
-                  ~{estimatedCO2.toFixed(1)} kg CO₂ evitados con este pack
+                  ~{estimatedCO2.toFixed(1)} kg CO₂e estimados en todo el lote
                 </Text>
               </View>
             )}

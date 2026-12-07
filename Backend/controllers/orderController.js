@@ -1,6 +1,7 @@
 const pool = require('../db');
 const { randomInt } = require('crypto');
 const { calculateCO2Saved } = require('../utils/co2Factors');
+const {estimateImpact,rewardPreview,flashEligibility,couponDiscount}=require('../domain/rescueImpact');
 const LEVEL_XP = [0, 135, 340, 675, 1150, 1755, 2700, 4050, 6075, 8775, 12150, 16875, 23625, 33750, 47250];
 const asyncHandler = require('../middleware/asyncHandler');
 
@@ -104,30 +105,17 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
                 [couponId, userId]
             );
             const coupon = couponResult.rows[0];
-            if (!coupon || coupon.status !== 'active' || new Date(coupon.expires_at) <= new Date() ||
-                Number(coupon.min_purchase || 0) > subtotal ||
-                !['ALL', String(product.categoria || '').toUpperCase()].includes(String(coupon.category || 'ALL').toUpperCase())) {
-                throw new Error('Cupón no válido para este producto.');
-            }
-            const cap = Number(coupon.max_discount ?? subtotal);
-            const value = Number(coupon.value);
-            if (!Number.isFinite(cap) || !Number.isFinite(value) || cap < 0 || value < 0) {
-                throw new Error('Cupón inválido.');
-            }
-            if (coupon.type === 'percentage') discount = subtotal * Math.min(value, 100) / 100;
-            else if (coupon.type === 'fixed' || coupon.type === 'fixed_amount') discount = value;
-            else if (coupon.type === '2x1') {
-                if (Number(cantidad) < 2) throw new Error('El cupón 2x1 requiere al menos dos unidades.');
-                discount = Math.floor(Number(cantidad) / 2) * Number(product.precio_descuento);
-            } else if (coupon.type === 'free_item') discount = Number(product.precio_descuento);
-            else throw new Error('Tipo de cupón inválido.');
-            discount = Math.round(Math.min(discount, cap, subtotal) * 100) / 100;
+            discount=couponDiscount(coupon,product,Number(cantidad),subtotal);
         }
         const total = Math.round((subtotal - discount) * 100) / 100;
         let splitConnection=null,splitQuote=null;
         const split=require('../services/mpSplit');
         if(method==='mercadopago'&&split.enabled()){splitConnection=await split.forStore(product.store_id,client);splitQuote=split.quote(total,splitConnection.collector_id);comisionPlataforma=splitQuote.grossFee;}
 
+        const impact=estimateImpact(product,Number(cantidad));
+        const flashId=await flashEligibility(client,userId,product,req.body.campaignId??null);
+        const savings=Math.round((Number(product.precio_original)*Number(cantidad)-total)*100)/100;
+        const rewards=rewardPreview(Number(cantidad),Math.max(0,savings),impact.kgCO2e,!!flashId);
         // 4. Generar código de recogida único
         let codigoRecogida;
         let codigoUnico = false;
@@ -171,6 +159,8 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
         );
 
         const newOrder = orderResult.rows[0];
+        await client.query('UPDATE orders SET flash_deal=$2,flash_campaign_id=$3,xp_preview=$4 WHERE id=$1',[newOrder.id,!!flashId,flashId,rewards]);
+        Object.assign(newOrder,{flash_deal:!!flashId,flash_campaign_id:flashId,xp_preview:rewards});
         if(method==='mercadopago'){
           if(total<=0)throw new Error('Usa efectivo para una reserva sin importe pendiente.');
           await client.query("UPDATE orders SET dc_payment_state='pending' WHERE id=$1",[newOrder.id]);
@@ -194,9 +184,10 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
             [newOrder.id, productId, cantidad, product.precio_descuento, subtotal, product.precio_original, product.categoria]
         );
 
+        await client.query('UPDATE order_items SET impact_snapshot=$2 WHERE order_id=$1',[newOrder.id,impact]);
         // El ahorro se acredita cuando el comercio verifica la entrega.
-        const ahorro = (parseFloat(product.precio_original || product.precio_descuento) - parseFloat(product.precio_descuento)) * cantidad;
-        const co2Ahorrado = calculateCO2Saved(product.categoria || 'otros', cantidad);
+        const ahorro = Math.max(0,savings);
+        const co2Ahorrado = impact.kgCO2e;
 
         await client.query('COMMIT');
         committed = true;
@@ -208,6 +199,7 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
             nombre_producto: product.nombre,
             imagen_url: product.imagen_url,
             cantidad: Number(cantidad),
+            impact,
             ahorro_total: ahorro,
             co2_ahorrado: co2Ahorrado,
             precio_total: total,
@@ -308,7 +300,7 @@ exports.getMyOrders = asyncHandler(async (req, res, next) => {
             o.store_id,
             o.created_at as fecha_pedido,
             COALESCE(o.fecha_recogida_real, o.fecha_recogida_programada) as fecha_recogida,
-            o.created_at, o.notas, o.total, o.fecha_recogida_programada, oi.cantidad, p.imagen_url,
+            o.created_at, o.notas, o.total, o.flash_deal,o.flash_campaign_id,o.xp_preview, o.fecha_recogida_programada, oi.cantidad, p.imagen_url,
             p.hora_recogida_inicio, p.hora_recogida_fin,
             o.codigo_recogida,
             o.metodo_pago,
@@ -472,18 +464,17 @@ exports.updateOrderStatus = asyncHandler(async (req, res, next) => {
         // Si la orden se completa (recogido), actualizar métricas si existen funciones
         if (estado === 'recogido' && order.estado !== 'recogido') {
             const delivered = await client.query(
-                `SELECT oi.cantidad, COALESCE(oi.categoria_snapshot,p.categoria) AS categoria, COALESCE(oi.precio_original,p.precio_original) AS precio_original, oi.precio_unitario
+                `SELECT oi.cantidad, oi.impact_snapshot, COALESCE(oi.categoria_snapshot,p.categoria) AS categoria, COALESCE(oi.precio_original,p.precio_original) AS precio_original, oi.precio_unitario
                  FROM order_items oi JOIN products p ON p.id = oi.product_id
                  WHERE oi.order_id = $1`, [id]
             );
             const ahorro = delivered.rows.reduce((sum, item) =>
                 sum + Math.max(0, (Number(item.precio_original || item.precio_unitario) - Number(item.precio_unitario)) * item.cantidad), Number(order.coupon_discount||0));
             const co2Ahorrado = delivered.rows.reduce((sum, item) =>
-                sum + calculateCO2Saved(item.categoria || 'otros', item.cantidad), 0);
+                sum + (item.impact_snapshot?Number(item.impact_snapshot.kgCO2e):calculateCO2Saved(item.categoria || 'otros', item.cantidad)), 0);
             const packsSaved = delivered.rows.reduce((sum, item) => sum + Number(item.cantidad), 0);
-            const baseXp = packsSaved * 32 + Math.floor(ahorro * 0.65) + Math.floor(co2Ahorrado * 6.5);
-            const multiplier = packsSaved >= 3 ? 1.3 : packsSaved >= 2 ? 1.1 : 1;
-            const xp = Math.floor(baseXp * multiplier);
+            const rewards=rewardPreview(packsSaved,ahorro,Number(co2Ahorrado.toFixed(2)),order.flash_deal===true);
+            const xp=rewards.totalXP,multiplier=rewards.comboMultiplier*(order.flash_deal?1.75:1);
             await client.query('INSERT INTO profiles (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING', [order.user_id]);
             const profileResult = await client.query(
                 `UPDATE profiles SET total_pedidos = COALESCE(total_pedidos, 0) + 1,
@@ -507,7 +498,7 @@ exports.updateOrderStatus = asyncHandler(async (req, res, next) => {
             );
             await client.query(
                 `INSERT INTO xp_transactions (user_id, amount, reason, type, description, order_id, multiplier)
-                 VALUES ($1, $2, 'pickup', 'pickup', 'Pedido recogido y pagado en efectivo', $3, $4)`,
+                 VALUES ($1, $2, 'pickup', 'pickup', 'Rescate verificado al recoger · incluye bono Flash Deal si aplica', $3, $4)`,
                 [order.user_id, xp, order.id, multiplier]
             );
         }
@@ -777,3 +768,14 @@ async function updateAdminMetrics(client, total, comision) {
         [fecha, total, comision]
     );
 }
+
+exports.previewOrder=asyncHandler(async(req,res)=>{
+ if(req.user.rol!=='comprador')return res.sendStatus(403);
+ const b=req.body,q=Number(b.cantidad??1);if(!Number.isSafeInteger(q)||q<1||q>100||!Number.isSafeInteger(Number(b.productId))||Number(b.productId)<=0||(b.couponId!=null&&(!Number.isSafeInteger(Number(b.couponId))||Number(b.couponId)<=0)))return res.sendStatus(400);
+ const r=await pool.query('SELECT p.* FROM products p JOIN stores s ON s.id=p.store_id WHERE p.id=$1 AND p.activo AND s.activo',[b.productId]);const p=r.rows[0];if(!p||Number(p.cantidad_disponible)<q)return res.status(409).json({msg:'Pack no disponible.'});
+ const subtotal=Math.round(Number(p.precio_descuento)*q*100)/100;let discount=0;
+ if(b.couponId!=null){const c=await pool.query('SELECT * FROM user_coupons WHERE id=$1 AND user_id=$2',[b.couponId,req.user.id]);try{discount=couponDiscount(c.rows[0],p,q,subtotal);}catch(e){return res.status(422).json({msg:e.message});}}
+ const total=Math.round((subtotal-discount)*100)/100,savings=Math.max(0,Math.round((Number(p.precio_original)*q-total)*100)/100);
+ const impact=estimateImpact(p,q),campaignId=await flashEligibility(pool,req.user.id,p,b.campaignId??null);res.json({subtotal,couponDiscount:discount,total,savings,impact,rewards:rewardPreview(q,savings,impact.kgCO2e,!!campaignId),campaignId});
+});
+exports.getFlashOffers=asyncHandler(async(req,res)=>{if(req.user.rol!=='comprador')return res.sendStatus(403);const r=await pool.query(`SELECT DISTINCT ON(p.id) p.id,p.nombre,p.descripcion,p.imagen_url,p.precio_original,p.precio_descuento,p.cantidad_disponible,p.store_id,p.categoria,s.nombre_comercio,g.id AS campaign_id,n.data->>'offerExpiresAt' AS offer_expires_at FROM notifications n JOIN pack_geo_campaigns g ON n.data->>'campaignId'=g.id::text JOIN products p ON p.id=g.product_id JOIN stores s ON s.id=p.store_id WHERE n.user_id=$1 AND n.data->>'automation'='nearby_pack' AND n.data->>'deliveryOwner'='marketing_v2' AND (n.data->>'offerExpiresAt')::timestamptz>now() AND g.state='active' AND g.expires_at>now() AND p.published_at=g.published_at AND p.activo AND s.activo AND p.cantidad_disponible>0 AND NOT EXISTS(SELECT 1 FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE oi.product_id=p.id AND o.created_at>=g.published_at AND o.estado<>'cancelado') ORDER BY p.id,n.created_at DESC LIMIT 30`,[req.user.id]);res.json(r.rows);});

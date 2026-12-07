@@ -34,6 +34,7 @@ const AddProductScreen = ({ navigation }) => {
   const [image, setImage] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [productoListo, setProductoListo] = useState(false);
+  const [pesoKg,setPesoKg]=useState('');
   const [categoria, setCategoria] = useState('Otros');
   
   // Estados para modales
@@ -65,7 +66,7 @@ const AddProductScreen = ({ navigation }) => {
 
   // Calcular CO2 estimado según categoría y cantidad
   const estimatedCO2 = cantidad && parseInt(cantidad) > 0
-    ? calculateCO2Saved(categoria, parseInt(cantidad))
+    ? calculateCO2Saved(categoria, parseInt(cantidad),pesoKg)
     : 0;
 
   const pickImage = async () => {
@@ -116,6 +117,7 @@ const AddProductScreen = ({ navigation }) => {
       formData.append('cantidad_disponible', parseInt(cantidad, 10));
       formData.append('cantidad_maxima_diaria', parseInt(cantidad, 10));
       formData.append('categoria', categoria);
+      formData.append('peso_estimado_kg',pesoKg.trim());
       formData.append('hora_recogida_inicio', horaInicio || '14:00');
       formData.append('hora_recogida_fin', horaFin || '18:00');
       formData.append('producto_listo', productoListo);
@@ -241,12 +243,13 @@ const AddProductScreen = ({ navigation }) => {
               </TouchableOpacity>
             </View>
 
+            <Text style={{fontWeight:'700',marginTop:16}}>Peso estimado de un pack (kg, opcional)</Text><TextInput style={{borderWidth:1,borderColor:'#ddd',padding:14,borderRadius:12,marginTop:8}} value={pesoKg} onChangeText={v=>setPesoKg(v.replace(',','.'))} keyboardType='decimal-pad' placeholder='Ej. 0.45' maxLength={6}/><Text style={{fontSize:12,color:'#675f59',marginTop:6}}>Sin peso declarado usamos una porción estimada según la categoría.</Text>
             {/* Indicador de CO2 estimado */}
             {estimatedCO2 > 0 && (
               <View style={styles.co2Preview}>
                 <Ionicons name="leaf" size={18} color={COLORS.success} />
                 <Text style={styles.co2PreviewText}>
-                  ~{estimatedCO2.toFixed(1)} kg CO₂ evitados con este pack
+                  ~{estimatedCO2.toFixed(1)} kg CO₂e estimados en todo el lote
                 </Text>
               </View>
             )}

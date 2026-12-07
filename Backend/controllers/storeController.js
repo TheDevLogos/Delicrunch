@@ -7,7 +7,7 @@ const asyncHandler = require('../middleware/asyncHandler');
 exports.getAllStores = asyncHandler(async (req, res, next) => {
     const result = await pool.query(`
         SELECT s.id, s.nombre_comercio, s.direccion, s.latitud, s.longitud, 
-               s.descripcion, s.telefono, s.horario, s.logo_url, s.cover_url,
+               s.descripcion, s.telefono, s.horario, s.logo_url, s.cover_url, s.etiquetas,
                COUNT(DISTINCT p.id) as total_productos,
                AVG(r.calificacion) as calificacion_promedio,
                COUNT(DISTINCT r.id) as total_resenas
@@ -37,7 +37,7 @@ exports.getMyStore = asyncHandler(async (req, res, next) => {
 
     const result = await pool.query(
         `SELECT s.id, s.nombre_comercio, s.direccion, s.latitud, s.longitud,
-                s.descripcion, s.telefono, s.horario, s.logo_url, s.cover_url
+                s.descripcion, s.telefono, s.horario, s.logo_url, s.cover_url, s.etiquetas
          FROM stores s
          WHERE s.user_id = $1`,
         [userId]
@@ -57,13 +57,12 @@ exports.getStoresWithProducts = asyncHandler(async (req, res, next) => {
     // Solo tiendas con packs disponibles y ubicación
     const result = await pool.query(`
         SELECT s.id, s.nombre_comercio, s.direccion, s.latitud, s.longitud, s.descripcion,
-               s.logo_url, s.cover_url,
+               s.logo_url, s.cover_url, s.etiquetas,
                COUNT(p.id) as productos_disponibles
         FROM stores s
-        JOIN products p ON s.id = p.store_id AND p.cantidad_disponible > 0 AND p.activo = true
+        LEFT JOIN products p ON s.id = p.store_id AND p.cantidad_disponible > 0 AND p.activo = true
         WHERE s.activo = true AND s.latitud IS NOT NULL AND s.longitud IS NOT NULL
         GROUP BY s.id
-        HAVING COUNT(p.id) > 0
         ORDER BY s.nombre_comercio ASC
     `);
     res.json(result.rows);
@@ -78,7 +77,7 @@ exports.getStoreById = asyncHandler(async (req, res, next) => {
     // Obtener datos de la tienda usando columnas del esquema actual
     const storeResult = await pool.query(`
         SELECT s.id, s.nombre_comercio, s.direccion, s.latitud, s.longitud,
-               s.descripcion, s.telefono, s.horario, s.logo_url, s.cover_url
+               s.descripcion, s.telefono, s.horario, s.logo_url, s.cover_url, s.etiquetas
         FROM stores s
         WHERE s.id = $1 AND s.activo = true
     `, [id]);

@@ -215,7 +215,7 @@ const BrowseScreen = () => {
 
     // Los marcadores deben representar comercios con packs que pasaron los filtros.
     const visibleStoreIds = new Set(filtered.map(p => String(p.store_id)));
-    filteredS = filteredS.filter(s => visibleStoreIds.has(String(s.id)));
+    filteredS = filteredS.filter(s => visibleStoreIds.has(String(s.id)) || (selectedPriceRange==='all'&&pickupWindow==='all'&&!products.some(p=>String(p.store_id)===String(s.id))&&(!searchQuery.trim()||[s.nombre_comercio,...(s.etiquetas||[])].some(t=>String(t||'').toLowerCase().includes(searchQuery.trim().toLowerCase())))&&(selectedCategory==='all'||(s.etiquetas||[]).some(t=>t.toLowerCase().includes(CATEGORIES.find(c=>c.id===selectedCategory)?.name.toLowerCase()||selectedCategory)))));
     
     // Ordenar por distancia
     filtered.sort((a, b) => (a.distancia ?? Infinity) - (b.distancia ?? Infinity));

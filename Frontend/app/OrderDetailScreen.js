@@ -298,7 +298,8 @@ const OrderDetailScreen = () => {
             <Text style={[styles.statusLabel, { color: statusInfo.color }]}>
               {statusInfo.label}
             </Text>
-            {!merchant && <CheckoutActions order={order} onRefresh={() => fetchOrderDetails(false)}/>}
+            {order.flash_deal&&<View style={{backgroundColor:'#fff0dc',padding:16,borderRadius:16,marginBottom:14}}><Text style={{fontWeight:'900',color:COLORS.primary}}>⚡ Flash Deal · +75% XP</Text><Text>Bonificación válida al recoger y verificar la entrega{order.xp_preview?.totalXP?` · ${order.xp_preview.totalXP} XP estimados`:''}.</Text></View>}
+        {!merchant&&<CheckoutActions order={order} onRefresh={() => fetchOrderDetails(false)}/>}
             {order.codigo_recogida && order.estado!=='pendiente' && order.estado!=='cancelado' && (
               <View style={styles.pickupCodeRow}>
                 <Text style={styles.pickupCodeLabel}>Código:</Text>

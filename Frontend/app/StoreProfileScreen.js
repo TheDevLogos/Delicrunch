@@ -311,9 +311,9 @@ const StoreProfileScreen = () => {
         {/* Info de la tienda */}
         <View style={styles.storeHeaderInfo}>
           <View style={styles.storeLogo}>
-            <Text style={styles.storeLogoText}>
+            {store.logo_url?<Image source={{uri:store.logo_url}} style={{width:'100%',height:'100%',borderRadius:20}}/>:<Text style={styles.storeLogoText}>
               {store.nombre_comercio?.substring(0, 2).toUpperCase()}
-            </Text>
+            </Text>}
           </View>
           <View style={styles.storeHeaderText}>
             <Text style={styles.storeName}>{store.nombre_comercio}</Text>
@@ -395,6 +395,7 @@ const StoreProfileScreen = () => {
         {activeTab === 'info' && (
           <View style={styles.infoSection}>
             {/* Descripción */}
+            {store.etiquetas?.length>0&&<Text style={{color:COLORS.primary,marginBottom:12}}>{store.etiquetas.join(' · ')}</Text>}
             {store.descripcion && (
               <View style={styles.infoBlock}>
                 <Text style={styles.infoTitle}>Sobre nosotros</Text>

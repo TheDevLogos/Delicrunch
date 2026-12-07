@@ -10,6 +10,8 @@ router.use(authMiddleware);
 // @ruta    POST api/orders
 // @desc    Crear un nuevo pedido
 // @acceso  Privado (Comprador)
+router.post('/preview',orderController.previewOrder);
+router.get('/flash-offers',orderController.getFlashOffers);
 router.post('/', orderController.createOrder);
 
 // @ruta    GET api/orders/myorders

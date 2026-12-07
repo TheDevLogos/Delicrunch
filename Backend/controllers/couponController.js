@@ -135,6 +135,8 @@ const grantLevelCoupon = async (req, res) => {
   try {
     const userId = req.user.id;
     const level = Number(req.body.level);
+    const definitionId=req.body.definitionId==null?null:Number(req.body.definitionId);
+    if(definitionId!==null&&(!Number.isSafeInteger(definitionId)||definitionId<=0))return res.status(400).json({error:"Cupón inválido"});
     if (!Number.isInteger(level) || level < 1 || level > 15) {
       return res.status(400).json({ success: false, error: 'Nivel inválido' });
     }
@@ -154,9 +156,9 @@ const grantLevelCoupon = async (req, res) => {
     // Buscar definición de cupón para este nivel
     const defResult = await client.query(`
       SELECT * FROM coupon_definitions 
-      WHERE level_required = $1 AND is_active = true
+      WHERE level_required = $1 AND is_active = true AND ($2::integer IS NULL OR id=$2)
       ORDER BY id LIMIT 1
-    `, [level]);
+    `, [level,definitionId]);
 
     if (defResult.rows.length === 0) {
       await client.query('ROLLBACK');

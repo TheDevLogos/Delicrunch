@@ -161,8 +161,9 @@ const RewardsScreen = () => {
   const handleUseLevelCoupon = async (coupon) => {
     try {
       const level = selectedLevelRequired || coupon.levelRequired;
-      const resp = await api.post('/coupons/grant-level', { level });
+      const resp = await api.post('/coupons/grant-level', { level,definitionId:Number.isSafeInteger(Number(coupon.id))?Number(coupon.id):null });
       await loadCoupons();
+      await loadLevelDefinitions();
       closeCouponModal();
       Alert.alert('Recompensa', resp.data?.message || 'Revisa tus cupones.');
     } catch (error) {
@@ -241,7 +242,7 @@ const RewardsScreen = () => {
       <View style={styles.statCard}>
         <MaterialCommunityIcons name="leaf" size={28} color="#34C759" />
         <Text style={styles.statValue}>{formatNumber(stats.totalCO2Saved, 1)}</Text>
-        <Text style={styles.statLabel}>kg CO₂ Evitados</Text>
+        <Text style={styles.statLabel}>kg CO₂e estimados</Text>
       </View>
       <View style={styles.statCard}>
         <MaterialCommunityIcons name="cash" size={28} color="#FF9500" />
@@ -295,7 +296,7 @@ const RewardsScreen = () => {
       else {
         switch (badge.category) {
           case 'PACKS': how = `Rescata ${badge.requirement} pack(s) de comida.`; break;
-          case 'ENVIRONMENT': how = `Evita ${badge.requirement} kg de CO₂ (o equivalente).`; break;
+          case 'ENVIRONMENT': how = `Acumula ${badge.requirement} kg de CO₂e estimados en rescates.`; break;
           case 'STREAK': how = `Mantén una racha de ${badge.requirement} días.`; break;
           case 'LEVEL': how = `Alcanza el nivel ${badge.requirement}.`; break;
           case 'SAVINGS': how = `Ahorra $${badge.requirement} MXN en total.`; break;
@@ -567,7 +568,7 @@ const RewardsScreen = () => {
             <Text style={styles.emptyCouponsTitle}>¡Sube de nivel para ganar cupones!</Text>
             <Text style={styles.emptyCouponsText}>
               Cada nivel que alcances desbloquea recompensas exclusivas.{'\n'}
-              Compra packs sorpresa y acumula XP.
+              Rescata DeliPacks y acumula XP al recoger.
             </Text>
             <View style={styles.howToEarn}>
               <Text style={styles.howToEarnTitle}>¿Cómo ganar XP?</Text>
@@ -581,7 +582,7 @@ const RewardsScreen = () => {
               </View>
               <View style={styles.howToEarnItem}>
                 <Ionicons name="leaf" size={20} color="#34C759" />
-                <Text style={styles.howToEarnText}>Completa retos ecológicos (+100% XP)</Text>
+                <Text style={styles.howToEarnText}>Recoge tu pack y verifica la entrega para acreditar XP</Text>
               </View>
               <View style={styles.howToEarnItem}>
                 <Ionicons name="flame" size={20} color="#FF3B30" />

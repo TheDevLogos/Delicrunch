@@ -63,12 +63,14 @@ exports.createProduct = asyncHandler(async (req, res, next) => {
     
     const storeId = storeResult.rows[0].id;
 
+    const weight=req.body.peso_estimado_kg==null||req.body.peso_estimado_kg===''?null:Number(req.body.peso_estimado_kg);
+    if(weight!==null&&(!Number.isFinite(weight)||weight<=0||weight>20))return res.status(400).json({msg:'El peso por pack debe ser mayor que 0 y hasta 20 kg.'});
     const finalImageUrl=req.file?await uploadProductImage(req.file,storeId):(imagenUrlBody||imageUrlBody||null);
     // Insertar el nuevo producto en la base de datos con columnas en español
     const newProduct = await pool.query(
         `INSERT INTO products (store_id, nombre, descripcion, precio_descuento, precio_original, 
-            cantidad_disponible, categoria, imagen_url, activo, hora_recogida_inicio, hora_recogida_fin, producto_listo)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true, $9, $10, $11)
+            cantidad_disponible, categoria, imagen_url, activo, hora_recogida_inicio, hora_recogida_fin, producto_listo,peso_estimado_kg)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true, $9, $10, $11,$12)
             RETURNING 
                 id,
                 nombre,
@@ -81,7 +83,7 @@ exports.createProduct = asyncHandler(async (req, res, next) => {
                 activo,
                 created_at`,
         [storeId, productName, productDescription, productPrice, productComparePrice, 
-         productStock, productCategory, finalImageUrl, start, end, bool(req.body.producto_listo)]
+         productStock, productCategory, finalImageUrl, start, end, bool(req.body.producto_listo),weight]
     );
 
     res.status(201).json(newProduct.rows[0]);
@@ -132,7 +134,7 @@ exports.getAllAvailableProducts = asyncHandler(async (req, res, next) => {
             p.precio_descuento,
             p.precio_original,
             p.cantidad_disponible,
-            p.categoria,
+            p.categoria,p.peso_estimado_kg,
             p.imagen_url, p.hora_recogida_inicio, p.hora_recogida_fin, p.producto_listo,
             p.activo,
             p.store_id,
@@ -213,6 +215,8 @@ exports.updateProduct = asyncHandler(async (req, res, next) => {
         return res.status(400).json({ msg: 'Precio, cantidad o disponibilidad inválidos.' });
     }
 
+    const weight=req.body.peso_estimado_kg===undefined?current.peso_estimado_kg:(req.body.peso_estimado_kg===''||req.body.peso_estimado_kg===null?null:Number(req.body.peso_estimado_kg));
+    if(weight!=null&&(!Number.isFinite(Number(weight))||Number(weight)<=0||Number(weight)>20))return res.status(400).json({msg:'Peso por pack inválido (0–20 kg).'});
     const newImageUrl=req.file?await uploadProductImage(req.file,storeId):imagen_url;
     // Actualizar producto con columnas en español
     const updatedProduct = await pool.query(
@@ -225,7 +229,7 @@ exports.updateProduct = asyncHandler(async (req, res, next) => {
             categoria = $6,
             imagen_url = $7,
             activo = $8,
-            hora_recogida_inicio = $10, hora_recogida_fin = $11, producto_listo = $12,
+            hora_recogida_inicio = $10, hora_recogida_fin = $11, producto_listo = $12,peso_estimado_kg=$13,
             updated_at = CURRENT_TIMESTAMP
          WHERE id = $9 
          RETURNING 
@@ -248,7 +252,7 @@ exports.updateProduct = asyncHandler(async (req, res, next) => {
             finalCategoria,
             newImageUrl || current.imagen_url,
             finalActivo,
-            productId, start, end, ready
+            productId, start, end, ready,weight
         ]
     );
 
@@ -303,7 +307,7 @@ exports.getProductById = asyncHandler(async (req, res, next) => {
             p.precio_descuento,
             p.precio_original,
             p.cantidad_disponible,
-            p.categoria,
+            p.categoria,p.peso_estimado_kg,
             p.imagen_url, p.hora_recogida_inicio, p.hora_recogida_fin, p.producto_listo,
             p.activo,
             p.destacado,
@@ -385,7 +389,7 @@ exports.getRecommendedProducts = asyncHandler(async (req, res, next) => {
                 p.precio_descuento,
                 p.precio_original,
                 p.cantidad_disponible,
-                p.categoria,
+                p.categoria,p.peso_estimado_kg,
                 p.imagen_url, p.hora_recogida_inicio, p.hora_recogida_fin, p.producto_listo,
                 p.activo,
                 s.nombre_comercio,
@@ -410,7 +414,7 @@ exports.getRecommendedProducts = asyncHandler(async (req, res, next) => {
             p.precio_descuento,
             p.precio_original,
             p.cantidad_disponible,
-            p.categoria,
+            p.categoria,p.peso_estimado_kg,
             p.imagen_url, p.hora_recogida_inicio, p.hora_recogida_fin, p.producto_listo,
             p.activo,
             s.nombre_comercio,
@@ -439,7 +443,7 @@ exports.getReadyProducts = asyncHandler(async (req, res, next) => {
             p.precio_descuento,
             p.precio_original,
             p.cantidad_disponible,
-            p.categoria,
+            p.categoria,p.peso_estimado_kg,
             p.imagen_url, p.hora_recogida_inicio, p.hora_recogida_fin, p.producto_listo,
             p.activo,
             p.destacado,
@@ -469,7 +473,7 @@ exports.getNewProducts = asyncHandler(async (req, res, next) => {
             p.precio_descuento,
             p.precio_original,
             p.cantidad_disponible,
-            p.categoria,
+            p.categoria,p.peso_estimado_kg,
             p.imagen_url, p.hora_recogida_inicio, p.hora_recogida_fin, p.producto_listo,
             p.activo,
             p.created_at,

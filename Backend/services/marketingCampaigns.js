@@ -38,7 +38,7 @@ async function tick(now=new Date()){
  const hasDaily=await c.query('SELECT daily_campaign_enabled FROM profiles WHERE user_id=$1',[user.id]);
  if(cfg.daily_enabled&&hasDaily.rows[0]?.daily_campaign_enabled&&Math.abs(local.minutes-dailyMins)<=30)continue;
  if(!await hasCapacity(c,user.id,'nearby',p.id,now))continue;
- await enqueue(c,user,{kind:'nearby',key:`nearby:${p.id}:${p.cycle}:${p.ring}`,title:message.title,body:message.body,data:{productId:String(p.product_id),campaignId:String(p.id),automation:'nearby_pack'},campaignId:p.id,ring:p.ring,cycle:p.cycle,createdAt:now,expiresAt:new Date(Math.min(now.getTime()+300000,new Date(p.expires_at).getTime()))});
+ await enqueue(c,user,{kind:'nearby',key:`nearby:${p.id}:${p.cycle}:${p.ring}`,title:message.title,body:message.body,data:{productId:String(p.product_id),campaignId:String(p.id),automation:'nearby_pack',flashDeal:'true',xpBonusPercent:'75',offerExpiresAt:new Date(Math.min(now.getTime()+300000,new Date(p.expires_at).getTime())).toISOString()},campaignId:p.id,ring:p.ring,cycle:p.cycle,createdAt:now,expiresAt:new Date(Math.min(now.getTime()+300000,new Date(p.expires_at).getTime()))});
  }
  const next=nextWave(p.ring,p.cycle);await c.query("UPDATE pack_geo_campaigns SET ring=$2,cycle=$3,state='active',next_run_at=$4,updated_at=$5 WHERE id=$1",[p.id,next.ring,next.cycle,new Date(now.getTime()+300000),now]);
  }

@@ -1,0 +1,96 @@
+{
+  "MODEL": "dc-food-footprint-v1",
+  "SOURCE": "https://www.epa.gov/system/files/documents/2021-11/from-farm-to-kitchen-the-environmental-impacts-of-u.s.-food-waste_508-tagged.pdf",
+  "FACTORS": {
+    "beef": 33,
+    "poultry": 2.6,
+    "dairy": 1.8,
+    "vegetables": 0.4,
+    "grains": 0.6
+  },
+  "GROUPS": [
+    {
+      "keys": [
+        "panaderia",
+        "pan",
+        "pastas",
+        "comida-italiana"
+      ],
+      "weight": 0.35,
+      "mix": {
+        "grains": 0.8,
+        "dairy": 0.2
+      }
+    },
+    {
+      "keys": [
+        "fruteria",
+        "ensaladas",
+        "elotes",
+        "vegetariano"
+      ],
+      "weight": 0.4,
+      "mix": {
+        "vegetables": 0.9,
+        "grains": 0.1
+      }
+    },
+    {
+      "keys": [
+        "pollo",
+        "alitas",
+        "alitas-y-boneless"
+      ],
+      "weight": 0.4,
+      "mix": {
+        "poultry": 0.7,
+        "grains": 0.2,
+        "vegetables": 0.1
+      }
+    },
+    {
+      "keys": [
+        "carnes",
+        "carne-asada",
+        "barbacoa"
+      ],
+      "weight": 0.4,
+      "mix": {
+        "beef": 0.6,
+        "vegetables": 0.2,
+        "grains": 0.2
+      }
+    },
+    {
+      "keys": [
+        "hamburguesas",
+        "burritos",
+        "tacos",
+        "tortas",
+        "hotdogs"
+      ],
+      "weight": 0.35,
+      "mix": {
+        "beef": 0.2,
+        "grains": 0.5,
+        "vegetables": 0.2,
+        "dairy": 0.1
+      }
+    },
+    {
+      "keys": [
+        "pizza",
+        "quesadillas",
+        "crepas",
+        "postres",
+        "pasteles",
+        "reposteria"
+      ],
+      "weight": 0.35,
+      "mix": {
+        "grains": 0.6,
+        "dairy": 0.4
+      }
+    }
+  ]
+}

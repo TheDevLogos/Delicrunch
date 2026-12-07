@@ -249,7 +249,7 @@ exports.chooseRole = asyncHandler(async (req, res) => {
                 if (!store.rows.length) {
                     await client.query(
                         `INSERT INTO stores (user_id, nombre_comercio, direccion, telefono, horario, activo)
-                         VALUES ($1, $2, $3, $4, 'Por definir', true)`,
+                         VALUES ($1, $2, $3, $4, 'Por definir', false)`,
                         [user.id, normalizedStore.name, normalizedStore.address, normalizedStore.phone]
                     );
                 }

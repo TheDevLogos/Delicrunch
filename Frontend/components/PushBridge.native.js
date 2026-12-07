@@ -59,6 +59,7 @@ export default function PushBridge() {
       const data = response?.notification?.request?.content?.data;
       const orderId = Number(data?.orderId);
       emitNewOrder();
+      if(data?.automation==='nearby_pack'&&data.productId&&user.rol==='comprador'&&navigationRef.isReady()){navigationRef.navigate('ProductDetail',{productId:data.productId,campaignId:data.campaignId||null});await Notifications.clearLastNotificationResponseAsync();return;}
       if (data?.type !== 'merchant_order' || user.rol !== 'comercio') {
         if (data?.type && navigationRef.isReady()) navigationRef.navigate('Notifications');
         await Notifications.clearLastNotificationResponseAsync();

@@ -112,22 +112,10 @@ const ProfileScreen = () => {
   const uploadLogo = async (imageUri) => {
     try {
       const formData = new FormData();
-      
-      const uriParts = imageUri.split('.');
-      const fileType = uriParts[uriParts.length - 1];
-      
-      formData.append('foto_perfil', {
-        uri: imageUri,
-        name: `logo_${Date.now()}.${fileType}`,
-        type: `image/${fileType}`,
-      });
-
-      await api.put('/profiles/me', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
-
+      formData.append('kind','logo');
+      if(Platform.OS==='web')formData.append('image',await (await fetch(imageUri)).blob(),'logo.jpg');
+      else formData.append('image',{uri:imageUri,name:'logo.jpg',type:'image/jpeg'});
+      await api.post('/profiles/setup-image',formData,{headers:{'Content-Type':'multipart/form-data'}});
       Alert.alert('¡Éxito!', 'Logo actualizado correctamente');
       fetchProfile(); // Recargar perfil
     } catch (error) {
@@ -367,12 +355,12 @@ const ProfileScreen = () => {
                 onPress={pickLogo}
                 activeOpacity={0.7}
               >
-                {profile.foto_perfil ? (
+                {profile.logo_url ? (
                   <Image 
                     source={{ 
-                      uri: profile.foto_perfil.startsWith('http') 
-                        ? profile.foto_perfil 
-                        : (backendBase + profile.foto_perfil) 
+                      uri: profile.logo_url.startsWith('http')
+                        ? profile.logo_url
+                        : (backendBase + profile.logo_url)
                     }} 
                     style={styles.logoImage} 
                   />
