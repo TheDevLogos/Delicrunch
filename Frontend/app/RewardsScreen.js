@@ -2,6 +2,7 @@
  * RewardsScreen - Pantalla de Recompensas y Gamificación
  * Sistema completo de niveles, insignias, leaderboard, logros y CUPONES
  */
+import ReferralCard from '../components/ReferralCard';
 import FlashDealModal from '../components/FlashDealModal';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -953,6 +954,7 @@ const RewardsScreen = ({navigation}) => {
           />
         }
       >
+        <ReferralCard/>
         <FlashDealModal navigation={navigation}/>
         <LevelHeader />
         <TabBar />

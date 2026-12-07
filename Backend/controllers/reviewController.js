@@ -34,11 +34,12 @@ exports.createReview = asyncHandler(async (req, res, next) => {
         comentario 
     } = req.body;
     
-    const finalOrderId = orderId || order_id || pedido_id;
+    let finalOrderId = orderId || order_id || pedido_id;
     const finalProductId = productId || producto_id || product_id;
     const finalRating = puntuacion || calificacion || rating;
     
     const userId = req.user.id;
+    if(comentario!==undefined&&(typeof comentario!=='string'||comentario.length>2000))return res.status(400).json({msg:'El comentario admite hasta 2000 caracteres.'});
 
     if (!Number.isInteger(Number(finalRating)) || finalRating < 1 || finalRating > 5) {
         return res.status(400).json({ msg: 'La calificación debe ser entre 1 y 5.' });
@@ -57,7 +58,7 @@ exports.createReview = asyncHandler(async (req, res, next) => {
                  FROM orders o
                  LEFT JOIN order_items oi ON o.id = oi.order_id
                  LEFT JOIN products p ON oi.product_id = p.id
-                 WHERE o.id = $1`,
+                 WHERE o.id = $1 FOR UPDATE OF o`,
                 [finalOrderId]
             );
             
@@ -94,7 +95,7 @@ exports.createReview = asyncHandler(async (req, res, next) => {
                  JOIN products p ON oi.product_id = p.id
                  WHERE o.user_id = $1 AND oi.product_id = $2 AND o.estado = 'recogido'
                  ORDER BY o.created_at DESC
-                 LIMIT 1`,
+                 LIMIT 1 FOR UPDATE OF o`,
                 [userId, finalProductId]
             );
             
@@ -104,13 +105,14 @@ exports.createReview = asyncHandler(async (req, res, next) => {
 
             // Verificar que no exista ya una reseña para este producto por este usuario
             const reviewExists = await client.query(
-                'SELECT id FROM reviews WHERE product_id = $1 AND user_id = $2',
-                [finalProductId, userId]
+                'SELECT id FROM reviews WHERE order_id = $1 AND user_id = $2',
+                [purchaseCheck.rows[0].order_id, userId]
             );
             if (reviewExists.rows.length > 0) {
                 throw new Error('Ya ha enviado una reseña para este producto.');
             }
 
+            finalOrderId=purchaseCheck.rows[0].order_id;
             productIdToUse = finalProductId;
             productName = purchaseCheck.rows[0].product_name;
             storeId = purchaseCheck.rows[0].store_id;
@@ -121,13 +123,7 @@ exports.createReview = asyncHandler(async (req, res, next) => {
         // Procesar imágenes si se subieron
         let imageUrls = [];
         if (req.files && req.files.length > 0) {
-            // Construir URLs de las imágenes subidas
-            imageUrls = req.files.map(file => ({
-                url: `/uploads/${file.filename}`,
-                filename: file.filename,
-                size: file.size,
-                mimetype: file.mimetype
-            }));
+            imageUrls=await Promise.all(req.files.map(async file=>({url:await require('./profileController').uploadImageBuffer(file.buffer,file.originalname,'reviews'),size:file.size,mimetype:file.mimetype})));
         }
 
         // Crear la reseña

@@ -11,6 +11,9 @@ export default function NotificationsScreen({navigation}){
  const open=async item=>{if(busy)return;setBusy(true);try{
   await markRead(item.id);const data=item.data||{};
   if(data.type==='campaign'&&data.productId)navigation.navigate('ProductDetail',{productId:data.productId,campaignId:data.campaignId||null});
+  else if(data.type==='admin_subsidy'&&user.rol==='admin')navigation.navigate('AdminSubsidies');
+  else if(data.type==='referral_reward')navigation.navigate('Recompensas');
+  else if(['order_message','review_request'].includes(data.type)&&data.orderId)navigation.navigate('OrderDetail',{orderId:data.orderId,merchant:user.rol==='comercio'});
   else if(data.type==='profile_required')navigation.navigate('AccountSetup');
   else if(['merchant_order','buyer_order','admin_order','pickup_reminder'].includes(data.type)&&data.orderId) navigation.navigate('OrderDetail',{orderId:data.orderId,merchant:data.type==='merchant_order'});
   else if(data.type==='buyer_review') {if(data.orderId)navigation.navigate('OrderDetail',{orderId:data.orderId});else navigation.navigate('MyReviews');}

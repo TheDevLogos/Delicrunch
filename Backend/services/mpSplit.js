@@ -16,4 +16,5 @@ async function credentials(id){const c=await pool.connect();try{await c.query('B
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}
 async function clientFor(connectionId){if(!connectionId)return mp;const row=await credentials(connectionId);return (path,options={})=>mp(path,{...options,accessToken:row.accessToken});}
 function quote(total,collectorId){let rules;try{rules=JSON.parse(process.env.MP_PROCESSING_FEE_RULE||'null');}catch{}return splitMoney(total,rules?.[String(collectorId)]);}
-module.exports={enabled,sandbox,hash,seal,open,redirect,oauthReady,exchange,forStore,credentials,clientFor,quote};
+function promotionQuote(gross,discount,collectorId){let rules;try{rules=JSON.parse(process.env.MP_PROCESSING_FEE_RULE||'null');}catch{}return require('../domain/promotionFunding').fundedQuote(gross,discount,rules?.[String(collectorId)]);}
+module.exports={promotionQuote,enabled,sandbox,hash,seal,open,redirect,oauthReady,exchange,forStore,credentials,clientFor,quote};

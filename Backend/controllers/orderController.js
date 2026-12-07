@@ -53,6 +53,7 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
 
     try {
         await client.query('BEGIN');
+        await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[userId]);
 
         if (requestId) {
             await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`${userId}:${requestId}`]);
@@ -98,7 +99,7 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
         }
         // Delicrunch no cobra ni transfiere dinero en reservas en efectivo.
         let comisionPlataforma = 0;
-        let discount = 0;
+        let discount = 0,couponFunding=0;
         if (couponId !== null) {
             const couponResult = await client.query(
                 `SELECT * FROM user_coupons WHERE id = $1 AND user_id = $2 FOR UPDATE`,
@@ -106,11 +107,13 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
             );
             const coupon = couponResult.rows[0];
             discount=couponDiscount(coupon,product,Number(cantidad),subtotal);
+            if(coupon.funded_by!=='merchant')couponFunding=discount;
         }
         const total = Math.round((subtotal - discount) * 100) / 100;
         let splitConnection=null,splitQuote=null;
         const split=require('../services/mpSplit');
-        if(method==='mercadopago'&&split.enabled()){splitConnection=await split.forStore(product.store_id,client);splitQuote=split.quote(total,splitConnection.collector_id);comisionPlataforma=splitQuote.grossFee;}
+        if(method==='mercadopago'&&couponFunding>0&&!split.enabled())throw Error('Para este cupón financiado por Administración elige pago al recoger hasta habilitar el reparto del comercio.');
+        if(method==='mercadopago'&&split.enabled()){splitConnection=await split.forStore(product.store_id,client);splitQuote=couponFunding>0?split.promotionQuote(subtotal,couponFunding,splitConnection.collector_id):split.quote(total,splitConnection.collector_id);comisionPlataforma=splitQuote.grossFee;}
 
         const impact=estimateImpact(product,Number(cantidad));
         const flashId=await flashEligibility(client,userId,product,req.body.campaignId??null);
@@ -160,7 +163,8 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
 
         const newOrder = orderResult.rows[0];
         await client.query('UPDATE orders SET flash_deal=$2,flash_campaign_id=$3,xp_preview=$4 WHERE id=$1',[newOrder.id,!!flashId,flashId,rewards]);
-        Object.assign(newOrder,{flash_deal:!!flashId,flash_campaign_id:flashId,xp_preview:rewards});
+        if(couponFunding>0)await client.query('UPDATE orders SET admin_coupon_funding=$2 WHERE id=$1',[newOrder.id,couponFunding]);
+        Object.assign(newOrder,{admin_coupon_funding:couponFunding,flash_deal:!!flashId,flash_campaign_id:flashId,xp_preview:rewards});
         if(method==='mercadopago'){
           if(total<=0)throw new Error('Usa efectivo para una reserva sin importe pendiente.');
           await client.query("UPDATE orders SET dc_payment_state='pending' WHERE id=$1",[newOrder.id]);
@@ -185,6 +189,7 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
         );
 
         await client.query('UPDATE order_items SET impact_snapshot=$2 WHERE order_id=$1',[newOrder.id,impact]);
+        if(couponFunding>0)await client.query('INSERT INTO coupon_subsidies(order_id,store_id,coupon_id,amount,merchant_due) VALUES($1,$2,$3,$4,$5)',[newOrder.id,product.store_id,couponId,couponFunding,method==='efectivo'?couponFunding:(splitQuote?.adminDue??couponFunding)]);
         // El ahorro se acredita cuando el comercio verifica la entrega.
         const ahorro = Math.max(0,savings);
         const co2Ahorrado = impact.kgCO2e;
@@ -300,7 +305,7 @@ exports.getMyOrders = asyncHandler(async (req, res, next) => {
             o.store_id,
             o.created_at as fecha_pedido,
             COALESCE(o.fecha_recogida_real, o.fecha_recogida_programada) as fecha_recogida,
-            o.created_at, o.notas, o.total, o.flash_deal,o.flash_campaign_id,o.xp_preview, o.fecha_recogida_programada, oi.cantidad, p.imagen_url,
+            o.created_at, o.notas, o.total,o.admin_coupon_funding,o.ready_eta,o.eta_version,o.eta_accepted_version, o.flash_deal,o.flash_campaign_id,o.xp_preview, o.fecha_recogida_programada, oi.cantidad, p.imagen_url,
             p.hora_recogida_inicio, p.hora_recogida_fin,
             o.codigo_recogida,
             o.metodo_pago,
@@ -348,9 +353,9 @@ exports.getStoreOrders = asyncHandler(async (req, res, next) => {
          JOIN users u ON o.user_id = u.id
          JOIN order_items oi ON oi.order_id = o.id
          JOIN products p ON oi.product_id = p.id
-         WHERE o.store_id = $1
+         WHERE o.store_id = $1 AND ($2::boolean IS NULL OR (o.merchant_archived_at IS NOT NULL)=$2)
          ORDER BY o.created_at DESC`,
-        [storeId]
+        [storeId,req.query.view==='all'?null:req.query.view==='archived']
     );
     
     // The code is the customer's proof of pickup, so it must not be sent in
@@ -773,9 +778,9 @@ exports.previewOrder=asyncHandler(async(req,res)=>{
  if(req.user.rol!=='comprador')return res.sendStatus(403);
  const b=req.body,q=Number(b.cantidad??1);if(!Number.isSafeInteger(q)||q<1||q>100||!Number.isSafeInteger(Number(b.productId))||Number(b.productId)<=0||(b.couponId!=null&&(!Number.isSafeInteger(Number(b.couponId))||Number(b.couponId)<=0)))return res.sendStatus(400);
  const r=await pool.query('SELECT p.* FROM products p JOIN stores s ON s.id=p.store_id WHERE p.id=$1 AND p.activo AND s.activo',[b.productId]);const p=r.rows[0];if(!p||Number(p.cantidad_disponible)<q)return res.status(409).json({msg:'Pack no disponible.'});
- const subtotal=Math.round(Number(p.precio_descuento)*q*100)/100;let discount=0;
- if(b.couponId!=null){const c=await pool.query('SELECT * FROM user_coupons WHERE id=$1 AND user_id=$2',[b.couponId,req.user.id]);try{discount=couponDiscount(c.rows[0],p,q,subtotal);}catch(e){return res.status(422).json({msg:e.message});}}
+ const subtotal=Math.round(Number(p.precio_descuento)*q*100)/100;let discount=0,funding=0;
+ if(b.couponId!=null){const c=await pool.query('SELECT * FROM user_coupons WHERE id=$1 AND user_id=$2',[b.couponId,req.user.id]);try{discount=couponDiscount(c.rows[0],p,q,subtotal);funding=c.rows[0].funded_by==='merchant'?0:discount;}catch(e){return res.status(422).json({msg:e.message});}}
  const total=Math.round((subtotal-discount)*100)/100,savings=Math.max(0,Math.round((Number(p.precio_original)*q-total)*100)/100);
- const impact=estimateImpact(p,q),campaignId=await flashEligibility(pool,req.user.id,p,b.campaignId??null);res.json({subtotal,couponDiscount:discount,total,savings,impact,rewards:rewardPreview(q,savings,impact.kgCO2e,!!campaignId),campaignId});
+ const impact=estimateImpact(p,q),campaignId=await flashEligibility(pool,req.user.id,p,b.campaignId??null);res.json({subtotal,couponDiscount:discount,adminCouponFunding:funding,total,savings,impact,rewards:rewardPreview(q,savings,impact.kgCO2e,!!campaignId),campaignId});
 });
 exports.getFlashOffers=asyncHandler(async(req,res)=>{if(req.user.rol!=='comprador')return res.sendStatus(403);const r=await pool.query(`SELECT DISTINCT ON(p.id) p.id,p.nombre,p.descripcion,p.imagen_url,p.precio_original,p.precio_descuento,p.cantidad_disponible,p.store_id,p.categoria,s.nombre_comercio,g.id AS campaign_id,n.data->>'offerExpiresAt' AS offer_expires_at FROM notifications n JOIN pack_geo_campaigns g ON n.data->>'campaignId'=g.id::text JOIN products p ON p.id=g.product_id JOIN stores s ON s.id=p.store_id WHERE n.user_id=$1 AND n.data->>'automation'='nearby_pack' AND n.data->>'deliveryOwner'='marketing_v2' AND (n.data->>'offerExpiresAt')::timestamptz>now() AND g.state='active' AND g.expires_at>now() AND p.published_at=g.published_at AND p.activo AND s.activo AND p.cantidad_disponible>0 AND NOT EXISTS(SELECT 1 FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE oi.product_id=p.id AND o.created_at>=g.published_at AND o.estado<>'cancelado') ORDER BY p.id,n.created_at DESC LIMIT 30`,[req.user.id]);res.json(r.rows);});

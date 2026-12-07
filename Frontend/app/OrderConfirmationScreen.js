@@ -54,6 +54,7 @@ const OrderConfirmationScreen = ({ route, navigation }) => {
           <Text style={styles.help}>{order.metodo_pago==='efectivo'?'Paga en efectivo directamente en el comercio.':'El estado del pago se verifica con Mercado Pago.'}</Text>
         </View>
 
+        <TouchableOpacity style={[styles.button,{marginBottom:12}]} onPress={()=>navigation.navigate('OrderDetail',{orderId:order.id})}><Text style={styles.buttonText}>Coordinar recogida y mensajes</Text></TouchableOpacity>
         <TouchableOpacity style={styles.button} onPress={() => navigation.navigate('MyOrders')}>
           <Text style={styles.buttonText}>Ver mis pedidos</Text>
         </TouchableOpacity>

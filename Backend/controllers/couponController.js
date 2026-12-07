@@ -63,69 +63,7 @@ const getMyCoupons = async (req, res) => {
 /**
  * Obtener cupones disponibles para aplicar a una compra
  */
-const getAvailableCoupons = async (req, res) => {
-  try {
-    const userId = req.user.id;
-    const { category, total } = req.query;
-    const purchaseTotal = parseFloat(total) || 0;
-
-    let query = `
-      SELECT 
-        id, code, name, description, type, value, category,
-        min_purchase, max_discount, icon, color, extra_discount
-      FROM user_coupons 
-      WHERE user_id = $1 
-        AND status = 'active' 
-        AND expires_at > NOW()
-        AND min_purchase <= $2
-    `;
-    const params = [userId, purchaseTotal];
-
-    // Filtrar por categoría si se especifica
-    if (category && category !== 'ALL') {
-      query += ` AND (UPPER(category) = 'ALL' OR UPPER(category) = UPPER($3))`;
-      params.push(category);
-    }
-
-    query += ` ORDER BY value DESC, expires_at ASC`;
-
-    const result = await pool.query(query, params);
-
-    // Calcular descuento potencial para cada cupón
-    const couponsWithDiscount = result.rows.map(coupon => {
-      let discount = 0;
-      
-      switch (coupon.type) {
-        case 'percentage':
-          discount = Math.min(purchaseTotal * (coupon.value / 100), coupon.max_discount);
-          break;
-        case 'fixed':
-          discount = Math.min(coupon.value, coupon.max_discount, purchaseTotal);
-          break;
-        case '2x1':
-          discount = purchaseTotal / 2;
-          break;
-        case 'free_item':
-          discount = purchaseTotal;
-          break;
-      }
-
-      return {
-        ...coupon,
-        potential_discount: Math.round(discount * 100) / 100
-      };
-    });
-
-    res.json({
-      success: true,
-      coupons: couponsWithDiscount,
-      count: result.rows.length
-    });
-  } catch (error) {
-    console.error('Error getting available coupons:', error);
-    res.status(500).json({ success: false, error: 'Error al obtener cupones disponibles' });
-  }
-};
+const getAvailableCoupons = async (req,res)=>{try{const {couponDiscount}=require('../domain/rescueImpact');const q=Number(req.query.quantity??1);if(!Number.isSafeInteger(q)||q<1||q>100)return res.status(400).json({error:'Cantidad inválida'});let p,subtotal;if(req.query.productId){if(!Number.isSafeInteger(Number(req.query.productId)))return res.sendStatus(400);const r=await pool.query('SELECT p.* FROM products p JOIN stores s ON s.id=p.store_id WHERE p.id=$1 AND p.activo AND s.activo',[req.query.productId]);p=r.rows[0];if(!p)return res.status(409).json({error:'Pack no disponible'});subtotal=Math.round(Number(p.precio_descuento)*q*100)/100;}else{subtotal=Number(req.query.total||0);if(!Number.isFinite(subtotal)||subtotal<0)return res.sendStatus(400);p={categoria:req.query.category||'ALL',precio_descuento:subtotal/q};}const r=await pool.query("SELECT * FROM user_coupons WHERE user_id=$1 AND status='active' AND expires_at>NOW() ORDER BY expires_at,id",[req.user.id]);const coupons=[],unavailable=[];for(const c of r.rows){try{coupons.push({...c,potential_discount:couponDiscount(c,p,q,subtotal)});}catch(e){unavailable.push({id:c.id,name:c.name,reason:e.message});}}res.json({success:true,coupons,unavailable,count:coupons.length});}catch(e){res.status(500).json({success:false,error:'No se pudieron consultar los cupones.'});}};
 
 /**
  * Otorgar cupón por subir de nivel

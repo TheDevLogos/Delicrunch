@@ -59,6 +59,9 @@ export default function PushBridge() {
       const data = response?.notification?.request?.content?.data;
       const orderId = Number(data?.orderId);
       emitNewOrder();
+      if(['order_message','review_request'].includes(data?.type)&&data.orderId&&navigationRef.isReady()){navigationRef.navigate('OrderDetail',{orderId:data.orderId,merchant:user.rol==='comercio'});await Notifications.clearLastNotificationResponseAsync();return;}
+      if(data?.type==='admin_subsidy'&&user.rol==='admin'&&navigationRef.isReady()){navigationRef.navigate('AdminSubsidies');await Notifications.clearLastNotificationResponseAsync();return;}
+      if(data?.type==='referral_reward'&&navigationRef.isReady()){navigationRef.navigate('Recompensas');await Notifications.clearLastNotificationResponseAsync();return;}
       if(data?.automation==='nearby_pack'&&data.productId&&user.rol==='comprador'&&navigationRef.isReady()){navigationRef.navigate('ProductDetail',{productId:data.productId,campaignId:data.campaignId||null});await Notifications.clearLastNotificationResponseAsync();return;}
       if (data?.type !== 'merchant_order' || user.rol !== 'comercio') {
         if (data?.type && navigationRef.isReady()) navigationRef.navigate('Notifications');
@@ -110,8 +113,8 @@ export default function PushBridge() {
       <View style={styles.backdrop}>
         <ScrollView contentContainerStyle={styles.center}>
           <View style={styles.card}>
-            <Text style={styles.eyebrow}>NUEVO PEDIDO</Text>
-            <Text style={styles.title}>Prepara esta reserva</Text>
+            <Text style={styles.eyebrow}>ACTUALIZACIÓN DEL PEDIDO</Text>
+            <Text style={styles.title}>{{pendiente:'El pago sigue pendiente',confirmado:'Reserva confirmada',en_preparacion:'Pedido en preparación',listo:'Listo para recoger',recogido:'Entrega confirmada',cancelado:'Reserva cancelada'}[order?.estado]||'Consulta tu pedido'}</Text>
             <Text style={styles.reference}>{order?.ticket_reference}</Text>
             <Text style={styles.row}>Producto: {order?.nombre_producto} × {order?.cantidad}</Text>
             <Text style={styles.row}>Cliente: {order?.nombre_comprador}</Text>
@@ -119,7 +122,7 @@ export default function PushBridge() {
             <Text style={styles.row}>Precio apartado: ${Number(order?.total || 0).toFixed(2)} MXN</Text>
             <Text style={styles.noteLabel}>Petición especial</Text>
             <Text style={styles.note}>{order?.notas || 'Sin peticiones adicionales.'}</Text>
-            <Text style={styles.hint}>Solicita al cliente su código privado al entregar el pedido.</Text>
+            <Text style={styles.hint}>{order?.estado==='pendiente'?'Aún no hay pago confirmado. No prepares ni entregues este pedido como una compra pagada.':order?.metodo_pago==='efectivo'?'El pago se recibe al recoger. Valida el código privado del cliente y confirma el cobro antes de entregar.':'Solicita el código privado del cliente al entregar. El pago electrónico se valida en el servidor.'}</Text>
             <TouchableOpacity style={styles.button} onPress={prepare} disabled={busy} accessibilityRole="button">
               {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{order?.estado === 'confirmado' ? 'Comenzar a preparar' : 'Ver en pedidos'}</Text>}
             </TouchableOpacity>

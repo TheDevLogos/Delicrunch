@@ -1,3 +1,5 @@
+import OrderConversation from '../components/OrderConversation';
+import {subscribeNewOrders,emitNewOrder} from '../services/orderEvents';
 import CheckoutActions from '../components/CheckoutActions';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -76,7 +78,8 @@ const OrderDetailScreen = () => {
 
   useFocusEffect(useCallback(() => {
     const timer=setInterval(() => fetchOrderDetails(false),15000);
-    return () => clearInterval(timer);
+    const off=subscribeNewOrders(()=>fetchOrderDetails(false));
+    return () => {clearInterval(timer);off();};
   }, [orderId,merchant]));
 
   // Estado para reseña
@@ -167,7 +170,7 @@ const OrderDetailScreen = () => {
         comentario: comment.trim(),
       });
 
-      console.log('✅ Review submitted successfully:', response.data);
+      emitNewOrder();
 
       Alert.alert(
         '¡Gracias por tu opinión!',
@@ -494,6 +497,7 @@ const OrderDetailScreen = () => {
             <Text style={styles.helpLink}>Contactar soporte</Text>
           </TouchableOpacity>
         </View>
+        <OrderConversation order={order} merchant={merchant} onRefresh={()=>fetchOrderDetails(false)}/>
       </ScrollView>
     </SafeAreaView>
   );

@@ -205,7 +205,7 @@ exports.getGamification = asyncHandler(async (req, res, next) => {
             COALESCE(p.total_packs_saved, 0) AS total_packs_saved,
             COALESCE(p.total_ahorrado, 0) AS total_savings,
             COALESCE(p.co2_ahorrado, 0) AS total_co2_saved,
-            COALESCE(p.total_reviews, 0) AS total_reviews,
+            (SELECT count(*)::int FROM reviews r WHERE r.user_id=p.user_id) AS total_reviews,
             COALESCE(p.unlocked_badges, '[]'::jsonb) AS unlocked_badges
          FROM profiles p
          WHERE p.user_id = $1`,
@@ -346,3 +346,5 @@ exports.getLeaderboard = asyncHandler(async (req, res, next) => {
 
     res.json({ leaderboard, userRank });
 });
+
+exports.uploadImageBuffer=uploadToSupabase;
