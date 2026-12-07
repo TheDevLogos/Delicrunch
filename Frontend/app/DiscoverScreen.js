@@ -57,8 +57,6 @@ const DiscoverScreen = () => {
   const [categoryList, setCategoryList] = useState(['Todos', 'Tacos', 'Pizza', 'Sushi', 'Café', 'Desayunos', 'Postres']);
   const [selectedCategory, setSelectedCategory] = useState('Todos');
   const [sections, setSections] = useState({ recommended: [], saving: [], surprise: [] });
-  const [showFlashDealModal, setShowFlashDealModal] = useState(false);
-  const [flashDealProducts, setFlashDealProducts] = useState([]);
 
   const shuffleArray = (arr) => {
     const copy = [...arr];
@@ -137,31 +135,12 @@ const DiscoverScreen = () => {
       loadFavorites();
       if (user) {
         fetchUserProfile();
-        checkFirstLogin();
+
       }
     }, [userLocation, user])
   );
 
-  // Verificar si necesita ver el modal de primer login
-  const checkFirstLogin = async () => {
-    try {
-      const response = await api.get('/profiles/check-first-login');
-      if (response.data.should_show_modal && user?.rol === 'comprador') {
-        // Mostrar el FlashDealModal
-        setShowFlashDealModal(true);
-        // Obtener productos para el modal
-        const productsResponse = await publicApi.get('/products');
-        const availableProducts = productsResponse.data.filter(p => 
-          (p.cantidad_disponible || 0) > 0
-        );
-        setFlashDealProducts(availableProducts.slice(0, 10));
-        // Marcar como mostrado
-        await api.post('/profiles/first-login');
-      }
-    } catch (e) {
-      console.error('Error checking first login:', e);
-    }
-  };
+
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -517,6 +496,7 @@ const DiscoverScreen = () => {
           />
         }
       >
+        <FlashDealModal navigation={navigation}/>
         {featuredOffer && (
           <TouchableOpacity style={styles.featuredBanner} onPress={() => navigation.navigate('ProductDetail', { productId: featuredOffer.id })} activeOpacity={0.9}>
             <View style={styles.featuredCopy}>
@@ -583,30 +563,7 @@ const DiscoverScreen = () => {
         <View style={{ height: 20 }} />
       </ScrollView>
 
-      {/* FlashDealModal para primer login */}
-      {showFlashDealModal && flashDealProducts.length > 0 && (
-        <Modal
-          visible={showFlashDealModal}
-          transparent={true}
-          animationType="fade"
-          onRequestClose={() => setShowFlashDealModal(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <TouchableOpacity 
-                style={styles.closeButton}
-                onPress={() => setShowFlashDealModal(false)}
-              >
-                <Ionicons name="close" size={28} color={COLORS.text} />
-              </TouchableOpacity>
-              <FlashDealModal 
-                products={flashDealProducts} 
-                navigation={navigation}
-              />
-            </View>
-          </View>
-        </Modal>
-      )}
+
     </SafeAreaView>
   );
 };

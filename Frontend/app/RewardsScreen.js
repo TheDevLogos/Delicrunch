@@ -2,6 +2,7 @@
  * RewardsScreen - Pantalla de Recompensas y Gamificación
  * Sistema completo de niveles, insignias, leaderboard, logros y CUPONES
  */
+import FlashDealModal from '../components/FlashDealModal';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
@@ -42,7 +43,7 @@ import CouponModal from '../components/CouponModal';
 
 const { width } = Dimensions.get('window');
 
-const RewardsScreen = () => {
+const RewardsScreen = ({navigation}) => {
   const {
     stats,
     currentLevel,
@@ -952,6 +953,7 @@ const RewardsScreen = () => {
           />
         }
       >
+        <FlashDealModal navigation={navigation}/>
         <LevelHeader />
         <TabBar />
         {renderContent()}
