@@ -151,16 +151,17 @@ exports.updateStoreProfile = asyncHandler(async (req, res, next) => {
     const userId = req.user.id;
 
     // Primero verificar si existe la tienda
-    const storeExists = await pool.query('SELECT id FROM stores WHERE user_id = $1', [userId]);
+    const storeExists = await pool.query('SELECT id,latitud,longitud FROM stores WHERE user_id = $1', [userId]);
+    if(!storeExists.rows.length)require('../domain/merchantCoverage').requireRegistrationGPS(req.body.registrationGPS);else require('../domain/merchantCoverage').requirePoint(storeExists.rows[0].latitud,storeExists.rows[0].longitud);
     
     let updatedStore;
     if (storeExists.rows.length === 0) {
         // Crear tienda si no existe
         updatedStore = await pool.query(
-            `INSERT INTO stores (user_id, nombre_comercio, direccion, descripcion, horario, activo)
-             VALUES ($1, $2, $3, $4, $5, false)
+            `INSERT INTO stores (user_id, nombre_comercio, direccion, descripcion, horario, activo,latitud,longitud)
+             VALUES ($1, $2, $3, $4, $5, false,$6,$7)
              RETURNING id, user_id, nombre_comercio, direccion, descripcion, horario, activo, updated_at`,
-            [userId, nombre_comercio, direccion, descripcion, horario_recogida || horario]
+            [userId, nombre_comercio, direccion, descripcion, horario_recogida || horario,req.body.registrationGPS?.latitude,req.body.registrationGPS?.longitude]
         );
     } else {
         // Actualizar tienda existente
@@ -299,7 +300,7 @@ exports.getLeaderboard = asyncHandler(async (req, res, next) => {
     const page=Number(req.query.page||1),limit=20;
     if(!Number.isSafeInteger(page)||page<1||page>100000)return res.status(400).json({msg:'Página de ranking inválida.'});
     const result=await pool.query(require('../domain/leaderboard').rankingSql,[userId,(page-1)*limit,limit]);
-    const data=result.rows[0],convert=row=>{const xp=Number(row.xp)||0,level=calcLevel(xp);return {...row,xp,level,tier:calcTier(level)};};
+    const data=result.rows[0],convert=row=>{const xp=Number(row.xp)||0,level=calcLevel(Number(row.lifetime_xp??xp));return {...row,xp,level,tier:calcTier(level)};};
     const leaderboard=(data.leaderboard||[]).map(convert);
     const userRank=data.user_rank?convert(data.user_rank):null;
 

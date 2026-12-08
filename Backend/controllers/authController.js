@@ -240,6 +240,7 @@ exports.chooseRole = asyncHandler(async (req, res) => {
             return res.status(409).json({ msg: 'El tipo de cuenta ya fue elegido.' });
         }
         if (!user.role_selected_at) {
+            if(role==='comercio')require('../domain/merchantCoverage').requireRegistrationGPS(storeData?.registrationGPS);
             await client.query(
                 'UPDATE users SET rol = $1, role_selected_at = NOW(), updated_at = NOW() WHERE id = $2',
                 [role, user.id]
@@ -248,9 +249,9 @@ exports.chooseRole = asyncHandler(async (req, res) => {
                 const store = await client.query('SELECT id FROM stores WHERE user_id = $1 LIMIT 1', [user.id]);
                 if (!store.rows.length) {
                     await client.query(
-                        `INSERT INTO stores (user_id, nombre_comercio, direccion, telefono, horario, activo)
-                         VALUES ($1, $2, $3, $4, 'Por definir', false)`,
-                        [user.id, normalizedStore.name, normalizedStore.address, normalizedStore.phone]
+                        `INSERT INTO stores (user_id, nombre_comercio, direccion, telefono, horario, activo,latitud,longitud)
+                         VALUES ($1, $2, $3, $4, 'Por definir', false,$5,$6)`,
+                        [user.id, normalizedStore.name, normalizedStore.address, normalizedStore.phone,storeData.registrationGPS.latitude,storeData.registrationGPS.longitude]
                     );
                 }
             }

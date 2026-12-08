@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import api from './api';
 export async function registerDevice(ask=false){
  if(Platform.OS==='android')await Notifications.setNotificationChannelAsync('orders',{name:'Pedidos DeliCrunch',importance:Notifications.AndroidImportance.HIGH});
+ if(Platform.OS==='android')await Notifications.setNotificationChannelAsync('general',{name:'Promociones y DeliPacks',importance:Notifications.AndroidImportance.DEFAULT,sound:'default'});
  let p=await Notifications.getPermissionsAsync();if(!p.granted&&ask)p=await Notifications.requestPermissionsAsync();if(!p.granted)return false;
  const provider=Platform.OS==='android'?'fcm':'expo';
  const token=provider==='fcm'?(await Notifications.getDevicePushTokenAsync()).data:(await Notifications.getExpoPushTokenAsync({projectId:Constants.expoConfig?.extra?.eas?.projectId})).data;

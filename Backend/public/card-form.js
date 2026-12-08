@@ -3,7 +3,7 @@
  const status=document.getElementById('status'),newForm=document.getElementById('new-card'),saved=document.getElementById('saved');
  const request=async(body)=>{const r=await fetch('/api/checkout/vault',{method:body?'POST':'GET',headers:{'Content-Type':'application/json','x-card-session':session},...(body?{body:JSON.stringify(body)}:{})});const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.msg||data.message||'La sesión del formulario venció. Vuelve a abrirlo desde DeliCrunch.');return data;};
  try{
- let data=await request();const mp=new MercadoPago(data.publicKey,{locale:'es-MX'});let cvvMounted=false;
+ let data=await request();document.getElementById('environment').textContent=data.sandbox?'PRUEBAS · Usa tarjetas de prueba y un comprador de prueba. No ingreses a tu cuenta personal real de Mercado Pago.':'PRODUCCIÓN · Usa una cuenta y una tarjeta reales. Las tarjetas de prueba no funcionan aquí.';const mp=new MercadoPago(data.publicKey,{locale:'es-MX'});let cvvMounted=false;
  const showCards=async()=>{data=await request();const select=document.getElementById('card');select.replaceChildren();data.cards.forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=`${c.payment_method?.name||'Tarjeta'} •••• ${c.last_four_digits}`;select.append(o);});
  newForm.hidden=true;saved.hidden=!data.pay||!data.cards.length;
  if(data.pay&&data.cards.length){if(!cvvMounted){mp.fields.create('securityCode',{placeholder:'CVV'}).mount('cvv');cvvMounted=true;}document.getElementById('amount').textContent=`Total: $${Number(data.amount).toFixed(2)} MXN`;}

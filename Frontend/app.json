@@ -2,7 +2,7 @@
   "expo": {
     "name": "Delicrunch",
     "slug": "delicrunch-frontend",
-    "version": "1.8.0",
+    "version": "1.8.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -28,7 +28,7 @@
         "backgroundColor": "#FFF7E6"
       },
       "package": "com.delicrunch.app",
-      "versionCode": 29,
+      "versionCode": 30,
       "permissions": [
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION"
@@ -75,7 +75,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/notification-icon.png",
+          "icon": "./assets/notification-deli.png",
           "color": "#F46A16",
           "defaultChannel": "orders"
         }

@@ -26,6 +26,7 @@ app.use(ensureJson); // Asegurar que todas las respuestas sean JSON
 
 // Servir archivos estáticos desde la carpeta 'uploads'
 // Esto permite que el frontend acceda a las imágenes subidas a través de una URL
+app.use('/brand',express.static(path.join(__dirname,'public/brand'),{maxAge:'1d'}));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Rutas de la API

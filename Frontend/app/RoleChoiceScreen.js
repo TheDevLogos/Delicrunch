@@ -1,3 +1,4 @@
+import {captureRegistrationGPS} from '../services/registrationGPS';
 import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
 import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 import React, { useState, useEffect } from 'react';
@@ -22,10 +23,11 @@ function RoleChoiceScreen() {
     if (saving) return;
     setSaving(true);
     try {
+      const registrationGPS=rol==='comercio'?await captureRegistrationGPS():null;
       await chooseRole(rol, rol === 'comercio' ? {
         nombre_comercio: storeName.trim(),
         direccion: storeAddress.trim(),
-        telefono: storePhone.trim(),
+        telefono: storePhone.trim(),registrationGPS,
       } : undefined);
       await AsyncStorage.removeItem('delicrunch.preferredRole').catch(() => {});
     } catch (error) {
@@ -59,7 +61,7 @@ function RoleChoiceScreen() {
               <View style={styles.icon}><Ionicons name="storefront-outline" size={27} color={COLORS.white} /></View>
               <View style={styles.optionCopy}>
                 <Text style={styles.optionTitle}>Soy comercio</Text>
-                <Text style={styles.optionText}>Crear mi tienda y ofrecer productos.</Text>
+                <Text style={styles.optionText}>Registrar un negocio de Delicias, Meoqui, Rosales, Saucillo o Julimes.</Text>
               </View>
               <Ionicons name="arrow-forward" size={21} color={COLORS.white} />
             </TouchableOpacity>

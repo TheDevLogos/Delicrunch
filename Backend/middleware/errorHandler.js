@@ -10,10 +10,11 @@ const errorHandler = (err, req, res, next) => {
     // Puedes añadir manejos de errores específicos de la base de datos (como códigos de error de PostgreSQL)
     // o de validación si lo necesitas en el futuro.
 
+    if(err.code==='23514'&&/^(Comercio fuera de cobertura|El comercio no tiene una ubicación regional válida)/.test(err.message)){error.statusCode=403;err.publicMessage=err.message;}
     // Asegurar que siempre respondemos con JSON válido
     const statusCode = error.statusCode || 500;
-    const errorMessage = err.publicMessage || (process.env.NODE_ENV === 'production' 
-        ? 'Error en el servidor' 
+    const errorMessage = err.publicMessage || (process.env.NODE_ENV === 'production'
+        ? 'Error en el servidor'
         : error.message || 'Error en el servidor');
 
     // Prevenir headers ya enviados
@@ -24,6 +25,7 @@ const errorHandler = (err, req, res, next) => {
 
     res.status(statusCode).json({
         success: false,
+        ...(/^[a-zA-Z0-9_:-]{1,100}$/.test(String(err.providerCode||''))?{providerCode:String(err.providerCode),providerStatus:err.providerStatus}:{}),
         msg: errorMessage,
         error: errorMessage,
         message: errorMessage,

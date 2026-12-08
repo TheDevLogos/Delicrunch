@@ -22,7 +22,8 @@ router.put('/',handle(async(req,res)=>{
  await c.query(`INSERT INTO profiles(user_id,telefono,ciudad,direccion,location_latitude,location_longitude) VALUES($1,$2,$3,$4,$5,$6)
  ON CONFLICT(user_id) DO UPDATE SET telefono=COALESCE($2,profiles.telefono),ciudad=COALESCE($3,profiles.ciudad),direccion=COALESCE($4,profiles.direccion),location_latitude=COALESCE($5,profiles.location_latitude),location_longitude=COALESCE($6,profiles.location_longitude),updated_at=NOW()`,[req.user.id,b.telefono,b.ciudad,b.direccion,b.latitud,b.longitud]);
  if(req.user.rol==='comercio'){
- const s=await c.query('SELECT id FROM stores WHERE user_id=$1',[req.user.id]);
+ const s=await c.query('SELECT id,latitud,longitud FROM stores WHERE user_id=$1',[req.user.id]);
+ const prior=s.rows[0];if(b.latitud!==undefined||b.longitud!==undefined||!prior){require('../domain/merchantCoverage').requirePoint(b.latitud??prior?.latitud,b.longitud??prior?.longitud);if(!prior||Number(b.latitud??prior.latitud)!==Number(prior.latitud)||Number(b.longitud??prior.longitud)!==Number(prior.longitud))require('../domain/merchantCoverage').requireRegistrationGPS(b.registrationGPS);}
  if(!s.rows.length){await c.query(`INSERT INTO stores(user_id,nombre_comercio,direccion,descripcion,horario,latitud,longitud,telefono,activo) VALUES($1,$2,$3,$4,$5,$6,$7,$8,false)`,[req.user.id,b.nombre_comercio||'Mi comercio',b.store_direccion||'',b.descripcion||'',b.horario_recogida||'',b.latitud,b.longitud,b.telefono]);}
  else await c.query(`UPDATE stores SET nombre_comercio=COALESCE($2,nombre_comercio),direccion=COALESCE($3,direccion),descripcion=COALESCE($4,descripcion),horario=COALESCE($5,horario),latitud=COALESCE($6,latitud),longitud=COALESCE($7,longitud),telefono=COALESCE($8,telefono),updated_at=NOW() WHERE user_id=$1`,[req.user.id,b.nombre_comercio,b.store_direccion,b.descripcion,b.horario_recogida,b.latitud,b.longitud,b.telefono]);
  }

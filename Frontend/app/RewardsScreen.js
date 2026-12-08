@@ -749,7 +749,7 @@ const RewardsScreen = ({navigation}) => {
   const LeaderboardView = () => (
     <View style={styles.leaderboardContainer}>
       <Text style={styles.leaderboardTitle}>🏆 Top Salvadores</Text>
-      <Text style={styles.leaderboardSubtitle}>Clientes registrados · XP respaldados por actividad real</Text>
+      <Text style={styles.leaderboardSubtitle}>Nueva temporada · todos empezamos de 0</Text>
 
       {leaderboard.map((user, index) => {
         const tierInfo = LEVEL_TIERS[user.tier] || LEVEL_TIERS.BRONZE;
