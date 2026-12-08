@@ -1,0 +1,92 @@
+name: Publish verified Android release
+on:
+  workflow_run:
+    workflows: [Delicrunch signed Android AAB]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful signed AAB workflow run ID
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: delicrunch-release-${{ github.event.workflow_run.id || inputs.run_id }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+    steps:
+      - name: Validate source and download the verified bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$REPO/actions/runs/$RUN_ID" > "$RUNNER_TEMP/source-run.json"
+          jq -e --arg repo "$REPO" '.conclusion == "success" and .status == "completed" and .workflow_id == 428004013 and .event == "push" and .head_branch == "main" and .head_repository.full_name == $repo' "$RUNNER_TEMP/source-run.json" > /dev/null
+          source_sha=$(jq -r .head_sha "$RUNNER_TEMP/source-run.json")
+          [[ "$source_sha" =~ ^[a-f0-9]{40}$ ]]
+          gh api "repos/$REPO/contents/Frontend/app.json?ref=$source_sha" --jq .content | base64 --decode > "$RUNNER_TEMP/source-app.json"
+          version=$(jq -r .expo.version "$RUNNER_TEMP/source-app.json")
+          declared_code=$(jq -r .expo.android.versionCode "$RUNNER_TEMP/source-app.json")
+          run_number=$(jq -r .run_number "$RUNNER_TEMP/source-run.json")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$declared_code" =~ ^[0-9]+$ && "$run_number" =~ ^[0-9]+$ ]]
+          code=$((5 + run_number))
+          if (( declared_code > code )); then code=$declared_code; fi
+          artifact="Delicrunch-${version}-codigo-${code}"
+          gh run download "$RUN_ID" --repo "$REPO" --name "$artifact" --dir "$RUNNER_TEMP/aab-download"
+          echo "SOURCE_SHA=$source_sha" >> "$GITHUB_ENV"
+          echo "AAB_VERSION=$version" >> "$GITHUB_ENV"
+          echo "AAB_CODE=$code" >> "$GITHUB_ENV"
+      - name: Recheck checksum and the current Play upload certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          filename="Delicrunch-${AAB_VERSION}-codigo-${AAB_CODE}.aab"
+          mapfile -t bundles < <(find "$RUNNER_TEMP/aab-download" -type f -name '*.aab')
+          test "${#bundles[@]}" -eq 1
+          bundle="${bundles[0]}"
+          test "$(basename "$bundle")" = "$filename"
+          checksum="$(dirname "$bundle")/SHA256SUMS.txt"
+          expected=$(awk -v name="$filename" '$2 == name || $2 == "release/" name {print $1}' "$checksum")
+          [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
+          actual=$(sha256sum "$bundle" | cut -d' ' -f1)
+          test "$actual" = "$expected"
+          LC_ALL=C jarsigner -verify "$bundle" > "$RUNNER_TEMP/signature-verification.txt" 2>&1
+          grep -q 'jar verified' "$RUNNER_TEMP/signature-verification.txt"
+          keytool -printcert -rfc -jarfile "$bundle" > "$RUNNER_TEMP/public-bundle-cert.pem"
+          fingerprint=$(openssl x509 -in "$RUNNER_TEMP/public-bundle-cert.pem" -noout -fingerprint -sha256 | cut -d= -f2 | tr -d ':[:space:]')
+          test "$fingerprint" = '5ADEA5490EB3C2C22547FB49D3CDA7DAA2BF5AD987B35016DC2D4E179DC338FD'
+          mkdir -p "$RUNNER_TEMP/public-release"
+          cp "$bundle" "$RUNNER_TEMP/public-release/$filename"
+          (cd "$RUNNER_TEMP/public-release" && sha256sum "$filename" > SHA256SUMS.txt)
+      - name: Publish AAB and checksum as a GitHub Release
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v${AAB_VERSION}-code${AAB_CODE}"
+          aab="$RUNNER_TEMP/public-release/Delicrunch-${AAB_VERSION}-codigo-${AAB_CODE}.aab"
+          sums="$RUNNER_TEMP/public-release/SHA256SUMS.txt"
+          notes="$RUNNER_TEMP/release-notes.md"
+          printf 'DeliCrunch Android **%s**, código **%s**.\n\nFirma verificada con el certificado de carga actual de Google Play. Se incluye SHA256SUMS.txt para comprobar el archivo.\n\nCódigo fuente: https://github.com/%s/commit/%s\n\nCompilación: https://github.com/%s/actions/runs/%s\n\nEsta publicación ofrece el AAB para descargar; no realiza la carga a Google Play.\n' "$AAB_VERSION" "$AAB_CODE" "$REPO" "$SOURCE_SHA" "$REPO" "$RUN_ID" > "$notes"
+          if gh release view "$tag" --repo "$REPO" > /dev/null 2>&1; then
+            existing=$(gh api "repos/$REPO/git/ref/tags/$tag" --jq .object.sha)
+            test "$existing" = "$SOURCE_SHA"
+            gh release upload "$tag" "$aab" "$sums" --repo "$REPO" --clobber
+          else
+            gh release create "$tag" "$aab" "$sums" --repo "$REPO" --target "$SOURCE_SHA" --title "DeliCrunch $AAB_VERSION · código $AAB_CODE" --notes-file "$notes"
+          fi
+          printf '## Descarga final\nhttps://github.com/%s/releases/tag/%s\n' "$REPO" "$tag" >> "$GITHUB_STEP_SUMMARY"
