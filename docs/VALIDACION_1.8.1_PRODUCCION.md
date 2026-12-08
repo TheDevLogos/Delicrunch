@@ -8,7 +8,7 @@
 - Pre-reservación: eliminada la explicación extensa del modelo de categoría; permanecen ahorro e impacto estimado.
 
 ## Evidencia de pago y límites
-El backend consultado seguía con sandbox=true, split=false, sin cuentas de comercio vinculadas y sin guardado de tarjetas habilitado. La API de Mercado Pago creó el token de tarjeta de prueba (HTTP 201), pero el intento de cobro de $50 respondió con rechazo de credencial del servidor (proveedor 401/403; el detalle exacto no estaba expuesto). Pedido técnico 20 cancelado y stock restaurado, sin pago aprobado. Catálogo QA desactivado al terminar.
+El backend consultado seguía con sandbox=true, split=false, sin cuentas de comercio vinculadas y sin guardado de tarjetas habilitado. La API de Mercado Pago creó el token de tarjeta de prueba (HTTP 201), pero el intento de cobro de $50 respondió con rechazo de credencial del servidor (HTTP 401, código 7, confirmado en los registros del servidor). Pedido técnico 20 cancelado y stock restaurado, sin pago aprobado. Catálogo QA desactivado al terminar.
 
 Esta versión no queda certificada para pagos productivos. No se hizo cargo real ni se validó una liquidación Split.
 
