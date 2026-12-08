@@ -1,19 +1,7 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity,AppFlatList as FlatList} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  StyleSheet,
-  ScrollView,
-  View,
-  Text,
-  TouchableOpacity,
-  ActivityIndicator,
-  Alert,
-  RefreshControl,
-  FlatList,
-  Image,
-  Dimensions,
-  Platform,
-  StatusBar,
-} from 'react-native';
+import { ActivityIndicator, Alert, RefreshControl, Image, Dimensions, Platform, StatusBar } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -79,7 +67,7 @@ const FavoritesScreen = ({ navigation }) => {
 
   // Tarjeta de favorito estilo horizontal
   const FavoriteCard = ({ item }) => (
-    <TouchableOpacity 
+    <TouchableOpacity
       style={styles.favoriteCard}
       onPress={() => navigation.navigate('ProductDetail', { productId: item.id })}
       activeOpacity={0.9}
@@ -100,21 +88,21 @@ const FavoritesScreen = ({ navigation }) => {
               {item.nombre_comercio || 'Tienda'}
             </Text>
           </View>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.removeButton}
             onPress={() => removeFavorite(item.id)}
           >
             <Ionicons name="heart" size={22} color={COLORS.primary} />
           </TouchableOpacity>
         </View>
-        
+
         <Text style={styles.productName} numberOfLines={1}>
           {item.nombre || 'Pack sorpresa'}
         </Text>
         <Text style={styles.pickupTime}>
           {item.hora_recogida_inicio ? `Recoge ${item.hora_recogida_inicio}${item.hora_recogida_fin ? ` – ${item.hora_recogida_fin}` : ''}` : 'Horario de recogida en detalle'}
         </Text>
-        
+
         <View style={styles.cardFooter}>
           <View style={styles.ratingContainer}>
             {formatRating(item.calificacion_promedio) && <><Ionicons name="star" size={14} color={COLORS.star} /><Text style={styles.ratingText}>{formatRating(item.calificacion_promedio)}</Text></>}
@@ -136,8 +124,8 @@ const FavoritesScreen = ({ navigation }) => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
-      
+      <StatusBar barStyle={isAppDark()?"light-content":"dark-content"} backgroundColor={COLORS.background} />
+
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Favoritos</Text>
@@ -150,8 +138,8 @@ const FavoritesScreen = ({ navigation }) => {
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl 
-            refreshing={refreshing} 
+          <RefreshControl
+            refreshing={refreshing}
             onRefresh={onRefresh}
             colors={[COLORS.primary]}
             tintColor={COLORS.primary}
@@ -171,7 +159,7 @@ const FavoritesScreen = ({ navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -182,7 +170,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: COLORS.background,
   },
-  
+
   // Header
   header: {
     paddingHorizontal: SPACING.md,
@@ -316,4 +304,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default FavoritesScreen;
+export default withAppTheme(FavoritesScreen);

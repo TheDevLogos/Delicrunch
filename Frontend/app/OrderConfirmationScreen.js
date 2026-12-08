@@ -1,8 +1,10 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 import React,{useState,useEffect} from 'react';
 import {AppState} from 'react-native';
 import api from '../services/api';
 import CheckoutActions from '../components/CheckoutActions';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+
 import SafeAreaView from '../components/ScreenSafeArea';
 import { Ionicons } from '@expo/vector-icons';
 import { formatPrice } from '../src/utils/format';
@@ -63,7 +65,7 @@ const OrderConfirmationScreen = ({ route, navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: { flex: 1, backgroundColor: COLORS.background },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
   content: { padding: 20, alignItems: 'stretch' },
@@ -82,4 +84,4 @@ const styles = StyleSheet.create({
   link: { color: COLORS.primary, marginTop: 15, fontSize: 16 },
 });
 
-export default OrderConfirmationScreen;
+export default withAppTheme(OrderConfirmationScreen);

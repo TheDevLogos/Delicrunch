@@ -1,18 +1,11 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 /**
  * XPRewardsModal - Modal de Recompensas y Gamificación
  * Se muestra después del modal de código de recogida
  */
 import React, { useEffect, useRef } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Modal,
-  TouchableOpacity,
-  Animated,
-  Dimensions,
-  ScrollView,
-} from 'react-native';
+import { StyleSheet, Modal, Animated, Dimensions } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -21,9 +14,9 @@ import { formatNumber } from '../src/utils/format';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-const XPRewardsModal = ({ 
-  visible, 
-  onClose, 
+const XPRewardsModal = ({
+  visible,
+  onClose,
   xpEarned = 0,
   levelUp = false,
   newLevel = 1,
@@ -106,8 +99,8 @@ const XPRewardsModal = ({
     >
       <View style={styles.overlay}>
         <BlurView intensity={95} style={StyleSheet.absoluteFill} tint="dark" />
-        
-        <Animated.View 
+
+        <Animated.View
           style={[
             styles.modalContainer,
             {
@@ -115,7 +108,7 @@ const XPRewardsModal = ({
             },
           ]}
         >
-          <ScrollView 
+          <ScrollView
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
@@ -128,7 +121,7 @@ const XPRewardsModal = ({
                   end={{ x: 1, y: 1 }}
                   style={styles.levelUpGradient}
                 >
-                  <Animated.View 
+                  <Animated.View
                     style={[
                       styles.confettiIcon,
                       {
@@ -162,7 +155,7 @@ const XPRewardsModal = ({
                   <MaterialCommunityIcons name="star-four-points" size={40} color="#FFF" />
                 </LinearGradient>
               </View>
-              
+
               <Text style={styles.xpTitle}>¡Ganaste XP!</Text>
               <Animated.Text style={styles.xpValue}>
                 +{Math.round(interpolatedXP._value)} XP
@@ -237,8 +230,8 @@ const XPRewardsModal = ({
             <View style={styles.motivationCard}>
               <MaterialCommunityIcons name="heart-outline" size={24} color={COLORS.error} />
               <Text style={styles.motivationText}>
-                {levelUp 
-                  ? '¡Increíble! Sigue salvando comida y el planeta.' 
+                {levelUp
+                  ? '¡Increíble! Sigue salvando comida y el planeta.'
                   : '¡Cada compra cuenta! Sigue acumulando XP.'}
               </Text>
             </View>
@@ -258,7 +251,7 @@ const XPRewardsModal = ({
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   overlay: {
     flex: 1,
     justifyContent: 'center',
@@ -491,4 +484,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default XPRewardsModal;
+export default withAppTheme(XPRewardsModal);

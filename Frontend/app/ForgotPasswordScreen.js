@@ -1,5 +1,7 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Alert, ScrollView, KeyboardAvoidingView, Platform, Image, TouchableOpacity } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Image } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { Ionicons } from '@expo/vector-icons';
 import StyledTextInput from '../components/StyledTextInput';
@@ -77,8 +79,8 @@ const ForgotPasswordScreen = ({ navigation }) => {
 
             {/* Send Link Button */}
             <View style={styles.buttonContainer}>
-              <NeoButton 
-                title={isSubmitting ? "⏳ Enviando..." : "🚀 ENVIAR"} 
+              <NeoButton
+                title={isSubmitting ? "⏳ Enviando..." : "🚀 ENVIAR"}
                 onPress={handleSendLink}
                 style={styles.sendButton}
                 disabled={isSubmitting || emailSent}
@@ -107,7 +109,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -207,4 +209,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default ForgotPasswordScreen;
+export default withAppTheme(ForgotPasswordScreen);

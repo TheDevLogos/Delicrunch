@@ -1,5 +1,9 @@
+import {AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { ActivityIndicator } from 'react-native';
+
+// Definimos nuestra paleta de colores para los botones
 
 // Definimos nuestra paleta de colores para los botones
 const COLORS = {
@@ -45,9 +49,9 @@ const StyledButton = ({
   textStyles.push(textStyle);
 
   return (
-    <TouchableOpacity 
-      style={buttonStyles} 
-      onPress={onPress} 
+    <TouchableOpacity
+      style={buttonStyles}
+      onPress={onPress}
       disabled={disabled || isLoading}
     >
       {isLoading ? (
@@ -59,7 +63,7 @@ const StyledButton = ({
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   button: { width: '100%', height: 50, justifyContent: 'center', alignItems: 'center', borderRadius: 12, marginTop: 10 },
   buttonText: { color: COLORS.white, fontSize: 17, fontWeight: '600' },
   secondaryButton: {
@@ -76,4 +80,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default StyledButton;
+export default withAppTheme(StyledButton);

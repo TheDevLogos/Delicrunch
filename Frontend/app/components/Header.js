@@ -1,5 +1,7 @@
+import {AppView as View} from '../../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../../theme/runtime';
 import React from 'react';
-import { View, Text, Image, StyleSheet } from 'react-native';
+import { Image } from 'react-native';
 import BrandLogo from '../../components/BrandLogo';
 import { COLORS, SPACING } from '../../src/constants/theme';
 
@@ -12,7 +14,7 @@ const Header = ({ title = 'DELICRUNCH', subtitle = 'RESCATA • COME • AHORRA'
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   headerTop: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -45,4 +47,4 @@ const styles = StyleSheet.create({
   inverted: { color: COLORS.white },
 });
 
-export default Header;
+export default withAppTheme(Header);

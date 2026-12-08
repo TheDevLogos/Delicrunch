@@ -1,21 +1,11 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 /**
  * ProductDetailScreen - Pantalla de Detalle de Producto
  * Diseño inspirado en Too Good To Go
  */
 import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  Image,
-  ActivityIndicator,
-  Alert,
-  TouchableOpacity,
-  Dimensions,
-  StatusBar,
-  Platform,
-} from 'react-native';
+import { StyleSheet, Image, ActivityIndicator, Alert, Dimensions, StatusBar, Platform } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import api, { publicApi } from '../services/api';
@@ -51,8 +41,8 @@ const ReviewItem = ({ review }) => (
     {review.respuesta_comercio&&<Text style={styles.reviewComment}>Comercio: {review.respuesta_comercio}</Text>}
     {review.respuesta_admin&&<Text style={styles.reviewComment}>Deli: {review.respuesta_admin}</Text>}
     <Text style={styles.reviewDate}>
-      {new Date(review.created_at).toLocaleDateString('es-MX', { 
-        day: 'numeric', month: 'short', year: 'numeric' 
+      {new Date(review.created_at).toLocaleDateString('es-MX', {
+        day: 'numeric', month: 'short', year: 'numeric'
       })}
     </Text>
   </View>
@@ -153,12 +143,12 @@ const ProductDetailScreen = ({ route, navigation }) => {
     : 0;
   const savings = precioOriginal - precioDescuento;
   const stockLeft = product.cantidad_disponible || 0;
-  
+
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <StatusBar barStyle="light-content" />
-      
+
       {/* Header Image con overlay */}
       <View style={styles.imageContainer}>
         <Image
@@ -166,17 +156,17 @@ const ProductDetailScreen = ({ route, navigation }) => {
           style={styles.heroImage}
         />
         <View style={styles.imageOverlay} />
-        
+
         {/* Navigation buttons */}
         <View style={styles.headerButtons}>
           <TouchableOpacity style={styles.headerBtn} onPress={() => navigation.goBack()}>
             <Ionicons name="arrow-back" size={24} color={COLORS.white} />
           </TouchableOpacity>
           <TouchableOpacity style={styles.headerBtn} onPress={toggleFavorite}>
-            <Ionicons 
-              name={isFavorite ? "heart" : "heart-outline"} 
-              size={24} 
-              color={isFavorite ? COLORS.error : COLORS.white} 
+            <Ionicons
+              name={isFavorite ? "heart" : "heart-outline"}
+              size={24}
+              color={isFavorite ? COLORS.error : COLORS.white}
             />
           </TouchableOpacity>
         </View>
@@ -196,13 +186,13 @@ const ProductDetailScreen = ({ route, navigation }) => {
         )}
       </View>
 
-      <ScrollView 
+      <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
         {/* Store info */}
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.storeRow}
           onPress={() => navigation.navigate('StoreProfile', { storeId: product.store_id })}
         >
@@ -232,8 +222,8 @@ const ProductDetailScreen = ({ route, navigation }) => {
         {/* Info badges */}
         <View style={styles.badgesRow}>
           <InfoBadge icon="leaf" text="Salva comida" color={COLORS.primary} />
-          {(product.hora_recogida_inicio || product.hora_recogida_fin) && <InfoBadge 
-            icon="time-outline" 
+          {(product.hora_recogida_inicio || product.hora_recogida_fin) && <InfoBadge
+            icon="time-outline"
             text={(product.hora_recogida_inicio || 'Consultar') + ' - ' + (product.hora_recogida_fin || 'Consultar')}
             color={COLORS.info}
           />}
@@ -242,7 +232,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
         {/* Pickup details card */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Detalles de recogida</Text>
-          
+
           <View style={styles.cardRow}>
             <Ionicons name="time-outline" size={20} color={COLORS.primary} />
             <View style={styles.cardRowContent}>
@@ -337,7 +327,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
 
         {stockLeft > 1 && (
           <View style={styles.quantitySelector}>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={[styles.qtyBtn, quantity <= 1 && styles.qtyBtnDisabled]}
               onPress={() => handleQuantityChange(-1)}
               disabled={quantity <= 1}
@@ -345,7 +335,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
               <Ionicons name="remove" size={20} color={quantity <= 1 ? COLORS.textTertiary : COLORS.text} />
             </TouchableOpacity>
             <Text style={styles.qtyText}>{quantity}</Text>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={[styles.qtyBtn, quantity >= stockLeft && styles.qtyBtnDisabled]}
               onPress={() => handleQuantityChange(1)}
               disabled={quantity >= stockLeft}
@@ -355,7 +345,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
           </View>
         )}
 
-        <TouchableOpacity 
+        <TouchableOpacity
           style={[styles.purchaseButton, stockLeft === 0 && styles.purchaseButtonDisabled]}
           onPress={handlePurchase}
           disabled={stockLeft === 0}
@@ -370,7 +360,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: { flex: 1, backgroundColor: COLORS.white },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background },
   loadingText: { marginTop: SPACING.md, fontSize: TYPOGRAPHY.fontSize.base, color: COLORS.textSecondary },
@@ -447,21 +437,21 @@ const styles = StyleSheet.create({
   noReviewsText: { marginTop: SPACING.sm, fontSize: TYPOGRAPHY.fontSize.base, color: COLORS.textTertiary, textAlign: 'center' },
 
   // Purchase bar
-  purchaseBar: { 
-    position: 'absolute', 
-    bottom: 0, 
-    left: 0, 
-    right: 0, 
+  purchaseBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
     flexDirection: 'column',
-    backgroundColor: COLORS.surface, 
-    paddingHorizontal: SPACING.md, 
+    backgroundColor: COLORS.surface,
+    paddingHorizontal: SPACING.md,
     paddingTop: SPACING.md,
-    paddingBottom: Platform.OS === 'ios' ? 34 : SPACING.md, 
-    borderTopWidth: 1, 
-    borderTopColor: COLORS.border, 
-    ...SHADOWS.lg 
+    paddingBottom: Platform.OS === 'ios' ? 34 : SPACING.md,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    ...SHADOWS.lg
   },
-  priceSection: { 
+  priceSection: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginBottom: SPACING.md,
@@ -481,15 +471,15 @@ const styles = StyleSheet.create({
     fontWeight: TYPOGRAPHY.fontWeight.semibold,
     marginBottom: 2,
   },
-  originalPrice: { 
-    fontSize: TYPOGRAPHY.fontSize.base, 
-    color: COLORS.textTertiary, 
-    textDecorationLine: 'line-through' 
+  originalPrice: {
+    fontSize: TYPOGRAPHY.fontSize.base,
+    color: COLORS.textTertiary,
+    textDecorationLine: 'line-through'
   },
-  discountPrice: { 
-    fontSize: TYPOGRAPHY.fontSize.xxl, 
-    fontWeight: TYPOGRAPHY.fontWeight.bold, 
-    color: COLORS.primary 
+  discountPrice: {
+    fontSize: TYPOGRAPHY.fontSize.xxl,
+    fontWeight: TYPOGRAPHY.fontWeight.bold,
+    color: COLORS.primary
   },
   discountPriceRow: {
     flexDirection: 'row',
@@ -507,10 +497,10 @@ const styles = StyleSheet.create({
     fontWeight: TYPOGRAPHY.fontWeight.semibold,
     color: COLORS.primaryDark,
   },
-  quantitySelector: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    backgroundColor: COLORS.surfaceSecondary, 
+  quantitySelector: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.surfaceSecondary,
     borderRadius: 15,
     alignSelf: 'flex-start',
     marginBottom: SPACING.md,
@@ -518,13 +508,13 @@ const styles = StyleSheet.create({
   qtyBtn: { width: 36, height: 36, justifyContent: 'center', alignItems: 'center' },
   qtyBtnDisabled: { opacity: 0.5 },
   qtyText: { fontSize: TYPOGRAPHY.fontSize.base, fontWeight: TYPOGRAPHY.fontWeight.semibold, color: COLORS.text, minWidth: 24, textAlign: 'center' },
-  purchaseButton: { 
+  purchaseButton: {
     flexDirection: 'row',
     gap: SPACING.xs,
     width: '100%',
-    backgroundColor: COLORS.primary, 
-    paddingVertical: SPACING.md, 
-    borderRadius: BORDERS.radius.md, 
+    backgroundColor: COLORS.primary,
+    paddingVertical: SPACING.md,
+    borderRadius: BORDERS.radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -532,4 +522,4 @@ const styles = StyleSheet.create({
   purchaseButtonText: { color: COLORS.white, fontSize: TYPOGRAPHY.fontSize.base, fontWeight: TYPOGRAPHY.fontWeight.bold },
 });
 
-export default ProductDetailScreen;
+export default withAppTheme(ProductDetailScreen);

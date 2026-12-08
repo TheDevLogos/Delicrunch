@@ -1,0 +1,4 @@
+import React,{useEffect,useState,useSyncExternalStore} from 'react';import AsyncStorage from '@react-native-async-storage/async-storage';import {applyTheme,getThemeMode,subscribeTheme} from './runtime';
+const KEY='delicrunch.theme.v1';
+export function useAppTheme(){const mode=useSyncExternalStore(subscribeTheme,getThemeMode,getThemeMode);return {mode,isDarkMode:mode==='dark',setIsDarkMode:async v=>{const next=v?'dark':'light';applyTheme(next);await AsyncStorage.setItem(KEY,next);}};}
+export default function AppThemeProvider({children}){const [ready,setReady]=useState(false);useEffect(()=>{let active=true;AsyncStorage.getItem(KEY).then(v=>{if(active)applyTheme(v);}).catch(()=>{if(active)applyTheme('light');}).finally(()=>{if(active)setReady(true);});return()=>{active=false;};},[]);return ready?children:null;}

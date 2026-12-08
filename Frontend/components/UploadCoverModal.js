@@ -1,20 +1,11 @@
+import {AppView as View,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 /**
  * UploadCoverModal - Modal para subir portada/hero de tienda
  * Permite seleccionar imagen 16:9 y subirla a backend
  */
 import React, { useState, useRef, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Modal,
-  TouchableOpacity,
-  Image,
-  ActivityIndicator,
-  Alert,
-  Animated,
-  Dimensions,
-} from 'react-native';
+import { StyleSheet, Modal, Image, ActivityIndicator, Alert, Animated, Dimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import api from '../services/api';
@@ -25,7 +16,7 @@ const { width } = Dimensions.get('window');
 const UploadCoverModal = ({ visible, onClose, onSuccess }) => {
   const slideAnim = useRef(new Animated.Value(600)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
-  
+
   const [selectedImage, setSelectedImage] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -49,9 +40,9 @@ const UploadCoverModal = ({ visible, onClose, onSuccess }) => {
   const pickImage = async () => {
     try {
       setIsLoading(true);
-      
+
       const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      
+
       if (permissionResult.status !== 'granted') {
         Alert.alert('Permiso Requerido', 'Necesitamos permiso para acceder a tus fotos.');
         setIsLoading(false);
@@ -85,12 +76,12 @@ const UploadCoverModal = ({ visible, onClose, onSuccess }) => {
 
     try {
       setIsUploading(true);
-      
+
       const formData = new FormData();
-      
+
       const uriParts = selectedImage.uri.split('.');
       const fileType = uriParts[uriParts.length - 1];
-      
+
       formData.append('cover_url', {
         uri: selectedImage.uri,
         name: `cover_${Date.now()}.${fileType}`,
@@ -240,7 +231,7 @@ const UploadCoverModal = ({ visible, onClose, onSuccess }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   backdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
@@ -354,4 +345,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default UploadCoverModal;
+export default withAppTheme(UploadCoverModal);

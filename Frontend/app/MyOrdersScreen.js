@@ -1,17 +1,7 @@
+import {AppView as View,AppTouchableOpacity as TouchableOpacity,AppFlatList as FlatList} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 import React, { useState, useCallback } from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  FlatList, 
-  ActivityIndicator, 
-  Alert,
-  TouchableOpacity,
-  Platform,
-  StatusBar,
-  RefreshControl,
-  Image,
-} from 'react-native';
+import { ActivityIndicator, Alert, Platform, StatusBar, RefreshControl, Image } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -37,9 +27,9 @@ const OrderItem = ({ item }) => {
   const navigation = useNavigation();
   const statusKey = item.estado?.toLowerCase() || 'pendiente';
   const statusInfo = STATUS_CONFIG[statusKey] || STATUS_CONFIG.pendiente;
-  
+
   return (
-    <TouchableOpacity 
+    <TouchableOpacity
       style={styles.orderCard}
       onPress={() => navigation.navigate('OrderDetail', { orderId: item.id })}
       activeOpacity={0.9}
@@ -72,13 +62,13 @@ const OrderItem = ({ item }) => {
           </Text>
         </View>
       </View>
-      
+
       {/* Contenido del pedido */}
       <View style={styles.orderContent}>
         <Text style={styles.productName} numberOfLines={2}>
           {item.nombre_producto || 'Surprise Bag'}
         </Text>
-        
+
         {item.codigo_recogida && item.estado!=='pendiente' && item.estado!=='cancelado' && (
           <View style={styles.pickupCodeContainer}>
             <Ionicons name="key-outline" size={14} color={COLORS.primary} />
@@ -87,7 +77,7 @@ const OrderItem = ({ item }) => {
           </View>
         )}
       </View>
-      
+
       {/* Footer con precio y acción */}
       <View style={styles.orderFooter}>
         <View style={styles.priceContainer}>
@@ -98,12 +88,12 @@ const OrderItem = ({ item }) => {
             ${formatPrice(item.total || item.precio_total || 0)}
           </Text>
         </View>
-        
+
         {(statusKey === 'entregado' || statusKey === 'recogido') && !item.tiene_resena && (
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.reviewButton}
-            onPress={() => navigation.navigate('LeaveReview', { 
-              orderId: item.id, 
+            onPress={() => navigation.navigate('LeaveReview', {
+              orderId: item.id,
               productId: item.producto_id,
               storeId: item.store_id,
               storeName: item.nombre_comercio,
@@ -114,7 +104,7 @@ const OrderItem = ({ item }) => {
             <Text style={styles.reviewButtonText}>Dejar reseña</Text>
           </TouchableOpacity>
         )}
-        
+
         {statusKey === 'listo' && (
           <View style={styles.readyBadge}>
             <Ionicons name="notifications" size={14} color={COLORS.primary} />
@@ -170,11 +160,11 @@ const MyOrdersScreen = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
-      
+      <StatusBar barStyle={isAppDark()?"light-content":"dark-content"} backgroundColor={COLORS.background} />
+
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.backButton}
           onPress={() => navigation.goBack()}
         >
@@ -205,7 +195,7 @@ const MyOrdersScreen = () => {
             <Text style={styles.emptySubtitle}>
               Cuando hagas tu primer pedido, aparecerá aquí
             </Text>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.exploreButton}
               onPress={() => navigation.navigate('Descubre')}
             >
@@ -218,7 +208,7 @@ const MyOrdersScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -234,7 +224,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: COLORS.textSecondary,
   },
-  
+
   // Header
   header: {
     flexDirection: 'row',
@@ -438,4 +428,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default MyOrdersScreen;
+export default withAppTheme(MyOrdersScreen);

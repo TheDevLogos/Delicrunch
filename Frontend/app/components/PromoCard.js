@@ -1,5 +1,7 @@
+import {AppView as View} from '../../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../../theme/runtime';
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+
 import { SPACING, COLORS } from '../../src/constants/theme';
 
 const PromoCard = ({ title = 'Rescata Packs Deliciosos', subtitle = 'Salva comida de primera, gana puntos y ahorra dinero', exp = '+50' }) => {
@@ -18,7 +20,7 @@ const PromoCard = ({ title = 'Rescata Packs Deliciosos', subtitle = 'Salva comid
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   promoCard: {
     backgroundColor: '#f6fffa',
     borderRadius: 14,
@@ -68,4 +70,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default PromoCard;
+export default withAppTheme(PromoCard);

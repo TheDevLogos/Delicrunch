@@ -1,15 +1,7 @@
+import {AppView as View,AppTouchableOpacity as TouchableOpacity,AppFlatList as FlatList} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  StyleSheet,
-  FlatList,
-  View,
-  Text,
-  TouchableOpacity,
-  ActivityIndicator,
-  RefreshControl,
-  Platform,
-  StatusBar,
-} from 'react-native';
+import { ActivityIndicator, RefreshControl, Platform, StatusBar } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -88,9 +80,9 @@ const MyReviewsScreen = () => {
         </View>
         {renderStars(item.calificacion)}
       </View>
-      
+
       <Text style={styles.reviewComment}>{item.comentario || 'Sin comentario'}</Text>
-      
+
       {item.respuesta_admin && (
         <View style={styles.adminResponseContainer}>
           <View style={styles.adminResponseHeader}>
@@ -114,11 +106,11 @@ const MyReviewsScreen = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
-      
+      <StatusBar barStyle={isAppDark()?"light-content":"dark-content"} backgroundColor={COLORS.background} />
+
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.backButton}
           onPress={() => navigation.goBack()}
         >
@@ -133,8 +125,8 @@ const MyReviewsScreen = () => {
         keyExtractor={(item) => item.id.toString()}
         renderItem={renderReview}
         refreshControl={
-          <RefreshControl 
-            refreshing={refreshing} 
+          <RefreshControl
+            refreshing={refreshing}
             onRefresh={onRefresh}
             colors={[COLORS.primary]}
             tintColor={COLORS.primary}
@@ -156,7 +148,7 @@ const MyReviewsScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -172,7 +164,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: COLORS.textSecondary,
   },
-  
+
   // Header
   header: {
     flexDirection: 'row',
@@ -197,12 +189,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.text,
   },
-  
+
   listContent: {
     paddingHorizontal: SPACING.md,
     paddingBottom: SPACING.lg,
   },
-  
+
   // Review card
   reviewCard: {
     backgroundColor: COLORS.white,
@@ -261,7 +253,7 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     lineHeight: 22,
   },
-  
+
   // Respuesta del admin/comercio
   adminResponseContainer: {
     backgroundColor: COLORS.primarySoft,
@@ -285,7 +277,7 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     lineHeight: 20,
   },
-  
+
   // Empty state
   emptyState: {
     alignItems: 'center',
@@ -308,4 +300,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default MyReviewsScreen;
+export default withAppTheme(MyReviewsScreen);

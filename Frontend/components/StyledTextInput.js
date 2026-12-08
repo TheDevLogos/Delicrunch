@@ -1,5 +1,7 @@
+import {AppView as View} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppTextInput as TextInput,AppText as Text} from '../theme/runtime';
 import React, { useState, useRef } from 'react';
-import { TextInput, StyleSheet, Platform, View, Text, TouchableWithoutFeedback } from 'react-native';
+import { Platform, TouchableWithoutFeedback } from 'react-native';
 import { COLORS, TYPOGRAPHY, BORDERS, SHADOWS, SPACING } from '../src/constants/theme';
 
 // StyledTextInput ahora muestra un helper overlay (placeholder estilizado)
@@ -49,7 +51,7 @@ const StyledTextInput = (props) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: {
     width: '100%',
     position: 'relative',
@@ -90,4 +92,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default StyledTextInput;
+export default withAppTheme(StyledTextInput);

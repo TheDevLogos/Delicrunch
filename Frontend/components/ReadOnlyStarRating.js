@@ -1,5 +1,6 @@
+import {createAppStyles,withAppTheme,isAppDark,AppView as View} from '../theme/runtime';
 import React from 'react';
-import { View } from 'react-native';
+
 import { Ionicons } from '@expo/vector-icons';
 
 const ReadOnlyStarRating = ({ rating, size = 16, color = "#ffc107" }) => (
@@ -15,4 +16,4 @@ const ReadOnlyStarRating = ({ rating, size = 16, color = "#ffc107" }) => (
   </View>
 );
 
-export default ReadOnlyStarRating;
+export default withAppTheme(ReadOnlyStarRating);

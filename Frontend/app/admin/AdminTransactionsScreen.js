@@ -1,20 +1,11 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../../theme/runtime';
 /**
  * AdminTransactionsScreen - Vista de Transacciones
  * Ver transacciones por día, semana, mes y año
  */
 import React, { useState, useCallback } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  RefreshControl,
-  Dimensions,
-  StatusBar,
-  ActivityIndicator,
-  TextInput,
-} from 'react-native';
+import { RefreshControl, Dimensions, StatusBar, ActivityIndicator } from 'react-native';
 import SafeAreaView from '../../components/ScreenSafeArea';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -264,7 +255,7 @@ const AdminTransactionsScreen = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+      <StatusBar barStyle={isAppDark()?"light-content":"dark-content"} backgroundColor="#fff" />
 
       {/* Header */}
       <View style={styles.header}>
@@ -382,7 +373,7 @@ const AdminTransactionsScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: {
     flex: 1,
     backgroundColor: '#f8f9fa',
@@ -637,4 +628,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default AdminTransactionsScreen;
+export default withAppTheme(AdminTransactionsScreen);

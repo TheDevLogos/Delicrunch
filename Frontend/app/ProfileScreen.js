@@ -1,19 +1,9 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import ProfileAvatar from '../components/ProfileAvatar';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
+import {useAppTheme} from '../theme/AppThemeProvider';
 import React, { useState, useCallback } from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  ActivityIndicator, 
-  ScrollView,
-  TouchableOpacity,
-  StatusBar,
-  Image,
-  Switch,
-  Alert,
-  Linking,
-  Modal,
-  Platform,
-} from 'react-native';
+import { ActivityIndicator, StatusBar, Image, Switch, Alert, Linking, Modal, Platform } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -44,11 +34,11 @@ const ProfileScreen = () => {
   const [profile, setProfile] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [showPromoModal, setShowPromoModal] = useState(false);
-  
+
   // Estados para configuración y ayuda
   const [showSettings, setShowSettings] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const {isDarkMode,setIsDarkMode}=useAppTheme();
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [locationEnabled, setLocationEnabled] = useState(true);
   const [expandedFAQ, setExpandedFAQ] = useState(null);
@@ -57,7 +47,7 @@ const ProfileScreen = () => {
     try {
       const response = await api.get('/profiles/me');
       setProfile(response.data);
-      
+
       // Mostrar modal promo solo la primera vez
       const hasSeenPromo = await AsyncStorage.getItem('@promo_modal_seen');
       if (!hasSeenPromo) {
@@ -77,7 +67,7 @@ const ProfileScreen = () => {
       fetchProfile();
     }, [])
   );
-  
+
   // Función para seleccionar logo del comercio
   const pickLogo = async () => {
     try {
@@ -145,7 +135,7 @@ const ProfileScreen = () => {
   // Menú dinámico según rol
   const getMenuOptions = () => {
     const options = [];
-    
+
     // Opciones para COMPRADORES
     if (isComprador) {
       options.push({
@@ -177,7 +167,7 @@ const ProfileScreen = () => {
         color: COLORS.primary,
       });
     }
-    
+
     // Opciones para COMERCIOS
     if (isComercio) {
       options.push({
@@ -223,7 +213,7 @@ const ProfileScreen = () => {
         color: COLORS.primary,
       });
     }
-    
+
     // Opciones para ADMIN
     if (isAdmin) {
       options.push({
@@ -241,7 +231,7 @@ const ProfileScreen = () => {
         color: COLORS.primary,
       });
     }
-    
+
     options.push({icon:'person-circle-outline',label:'Completar mi perfil',subtitle:'Datos y fotografía',onPress:()=>navigation.navigate('AccountSetup'),color:COLORS.primary});
     options.push({icon:'card-outline',label:isComercio?'Cobros, tarjetas y avisos':'Avisos y tarjetas',subtitle:isComercio?'Vincula tu cuenta de ventas y administra tarjetas':'Bandeja, push y Mercado Pago',onPress:()=>navigation.navigate('AccountServices'),color:COLORS.primary});
     // Opciones comunes
@@ -268,7 +258,7 @@ const ProfileScreen = () => {
       onPress: () => setShowHelp(true),
       color: COLORS.primary, // Cambiado a verde activo
     });
-    
+
     return options;
   };
 
@@ -276,32 +266,32 @@ const ProfileScreen = () => {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
+      <StatusBar barStyle={isAppDark()?"light-content":"dark-content"} backgroundColor={COLORS.background} />
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
         {/* Header con avatar - estilo TGTG */}
         <View style={styles.header}>
           <Image pointerEvents="none" accessible={false} source={require('../assets/brand/mascot.png')} resizeMode="contain" style={{position:'absolute',right:-18,bottom:0,width:210,height:210,opacity:0.09}}/>
           <BrandLogo width={176} height={44} style={{marginBottom:12}}/>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.avatarContainer}
             onPress={() => navigation.navigate('EditProfileScreen', { profile })}
           >
             {profile.avatar_icon_id ? (
               (() => {
                 const avatar = getAvatarById(profile.avatar_icon_id);
-                const IconComp = avatar.iconSet === 'material' 
-                  ? MaterialCommunityIcons 
+                const IconComp = avatar.iconSet === 'material'
+                  ? MaterialCommunityIcons
                   : Ionicons;
                 return (
                   <View style={[styles.avatarIconContainer, { backgroundColor: avatar.backgroundColor }]}>
-                    <IconComp name={avatar.icon} size={44} color={avatar.color} />
+                    <ProfileAvatar avatar={avatar} size={80}/>
                   </View>
                 );
               })()
             ) : profile.foto_perfil ? (
-              <Image 
-                source={{ uri: profile.foto_perfil.startsWith('http') ? profile.foto_perfil : (backendBase + profile.foto_perfil) }} 
-                style={styles.avatarImage} 
+              <Image
+                source={{ uri: profile.foto_perfil.startsWith('http') ? profile.foto_perfil : (backendBase + profile.foto_perfil) }}
+                style={styles.avatarImage}
               />
             ) : (
               <View style={styles.avatarPlaceholder}>
@@ -314,28 +304,28 @@ const ProfileScreen = () => {
               <Ionicons name="camera" size={12} color={COLORS.white} />
             </View>
           </TouchableOpacity>
-          
+
           <Text style={styles.userName}>{profile.nombre}</Text>
           <Text style={styles.userEmail}>{profile.email}</Text>
-          
+
           {profile.ciudad && (
             <View style={styles.locationRow}>
               <Ionicons name="location-outline" size={14} color={COLORS.textLight} />
               <Text style={styles.userCity}>{profile.ciudad}</Text>
             </View>
           )}
-          
+
           <View style={[styles.rolBadge, isComercio && styles.rolBadgeComercio]}>
-            <Ionicons 
-              name={isComercio ? 'storefront' : isAdmin ? 'shield' : 'person'} 
-              size={12} 
-              color={COLORS.white} 
+            <Ionicons
+              name={isComercio ? 'storefront' : isAdmin ? 'shield' : 'person'}
+              size={12}
+              color={COLORS.white}
             />
             <Text style={styles.rolText}>
               {isComercio ? 'Comercio' : isAdmin ? 'Admin' : 'Comprador'}
             </Text>
           </View>
-          
+
           {/* Rating para comercios */}
           {isComercio && profile.calificacion_promedio_vendedor && (
             <View style={styles.ratingRow}>
@@ -345,24 +335,24 @@ const ProfileScreen = () => {
               </Text>
             </View>
           )}
-          
+
           {/* Logo del comercio (solo para comercios) */}
           {isComercio && (
             <View style={styles.logoSection}>
               <Text style={styles.logoSectionTitle}>Logo del Comercio</Text>
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={styles.logoContainer}
                 onPress={pickLogo}
                 activeOpacity={0.7}
               >
                 {profile.logo_url ? (
-                  <Image 
-                    source={{ 
+                  <Image
+                    source={{
                       uri: profile.logo_url.startsWith('http')
                         ? profile.logo_url
                         : (backendBase + profile.logo_url)
-                    }} 
-                    style={styles.logoImage} 
+                    }}
+                    style={styles.logoImage}
                   />
                 ) : (
                   <View style={styles.logoPlaceholder}>
@@ -379,7 +369,7 @@ const ProfileScreen = () => {
         </View>
 
         {/* Botón editar perfil */}
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.editProfileButton}
           onPress={() => navigation.navigate('EditProfileScreen', { profile })}
           activeOpacity={0.7}
@@ -414,7 +404,7 @@ const ProfileScreen = () => {
             {isComercio ? 'Gestión de Tienda' : 'Mi Cuenta'}
           </Text>
           {menuOptions.map((option, index) => (
-            <TouchableOpacity 
+            <TouchableOpacity
               key={index}
               style={[
                 styles.menuItem,
@@ -438,7 +428,7 @@ const ProfileScreen = () => {
         </View>
 
         {/* Botón cerrar sesión */}
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.logoutButton}
           onPress={signOut}
           activeOpacity={0.7}
@@ -449,11 +439,11 @@ const ProfileScreen = () => {
 
         <View style={{ height: 20 }} />
       </ScrollView>
-      
+
       {/* Modal de Configuración */}
-      <Modal 
-        visible={showSettings} 
-        animationType="slide" 
+      <Modal
+        visible={showSettings}
+        animationType="slide"
         presentationStyle="formSheet"
         transparent={false}
       >
@@ -467,12 +457,12 @@ const ProfileScreen = () => {
             <Text style={styles.modalTitle}>Configuración</Text>
             <View style={{ width: 24 }} />
           </View>
-          
+
           <ScrollView style={styles.modalContent}>
             {/* Sección Apariencia */}
             <View style={styles.settingsSection}>
               <Text style={styles.settingsSectionTitle}>Apariencia</Text>
-              
+
               <View style={styles.settingItem}>
                 <View style={styles.settingLeft}>
                   <Ionicons name="moon-outline" size={20} color={COLORS.text} />
@@ -486,11 +476,11 @@ const ProfileScreen = () => {
                 />
               </View>
             </View>
-            
+
             {/* Sección Notificaciones */}
             <View style={styles.settingsSection}>
               <Text style={styles.settingsSectionTitle}>Notificaciones</Text>
-              
+
               <View style={styles.settingItem}>
                 <View style={styles.settingLeft}>
                   <Ionicons name="notifications-outline" size={20} color={COLORS.text} />
@@ -503,7 +493,7 @@ const ProfileScreen = () => {
                   thumbColor={notificationsEnabled ? '#FFFFFF' : '#FFFFFF'}
                 />
               </View>
-              
+
               <TouchableOpacity style={styles.settingItem} onPress={() => {
                 Alert.alert(
                   'Horarios de Notificación',
@@ -518,11 +508,11 @@ const ProfileScreen = () => {
                 <Ionicons name="chevron-forward" size={16} color={COLORS.textLight} />
               </TouchableOpacity>
             </View>
-            
+
             {/* Sección Privacidad */}
             <View style={styles.settingsSection}>
               <Text style={styles.settingsSectionTitle}>Privacidad y Permisos</Text>
-              
+
               <View style={styles.settingItem}>
                 <View style={styles.settingLeft}>
                   <Ionicons name="location-outline" size={20} color={COLORS.text} />
@@ -535,7 +525,7 @@ const ProfileScreen = () => {
                   thumbColor={locationEnabled ? '#FFFFFF' : '#FFFFFF'}
                 />
               </View>
-              
+
               <TouchableOpacity style={styles.settingItem} onPress={() => Alert.alert('Permisos', 'Gestiona los permisos de la app desde la configuración de tu dispositivo.')}>
                 <View style={styles.settingLeft}>
                   <Ionicons name="shield-outline" size={20} color={COLORS.text} />
@@ -543,7 +533,7 @@ const ProfileScreen = () => {
                 </View>
                 <Ionicons name="chevron-forward" size={16} color={COLORS.textLight} />
               </TouchableOpacity>
-              
+
               <TouchableOpacity style={styles.settingItem} onPress={() => {
                 Linking.openURL(PRIVACY_POLICY_URL).catch(() => {
                   Alert.alert('No se pudo abrir el enlace', 'Intenta de nuevo más tarde.');
@@ -568,11 +558,11 @@ const ProfileScreen = () => {
                 <Ionicons name="chevron-forward" size={16} color={COLORS.textLight} />
               </TouchableOpacity>
             </View>
-            
+
             {/* Sección General */}
             <View style={styles.settingsSection}>
               <Text style={styles.settingsSectionTitle}>General</Text>
-              
+
               <TouchableOpacity style={styles.settingItem} onPress={() => {
                 Alert.alert(
                   'Seleccionar Idioma',
@@ -593,15 +583,15 @@ const ProfileScreen = () => {
                   <Ionicons name="chevron-forward" size={16} color={COLORS.textLight} />
                 </View>
               </TouchableOpacity>
-              
+
               <TouchableOpacity style={styles.settingItem} onPress={() => {
                 Alert.alert(
                   'Limpiar Caché',
                   '¿Estás seguro de que quieres limpiar la caché? Esto eliminará archivos temporales y puede mejorar el rendimiento.',
                   [
                     { text: 'Cancelar', style: 'cancel' },
-                    { 
-                      text: 'Limpiar', 
+                    {
+                      text: 'Limpiar',
                       style: 'destructive',
                       onPress: () => {
                         // Aquí se implementaría la limpieza de caché
@@ -617,7 +607,7 @@ const ProfileScreen = () => {
                 </View>
                 <Ionicons name="chevron-forward" size={16} color={COLORS.textLight} />
               </TouchableOpacity>
-              
+
               <TouchableOpacity style={styles.settingItem} onPress={() => {
                 Alert.alert(
                   'Acerca de Delicrunch',
@@ -638,11 +628,11 @@ const ProfileScreen = () => {
           </ScrollView>
         </SafeAreaView>
       </Modal>
-      
+
       {/* Modal de Ayuda y Soporte */}
-      <Modal 
-        visible={showHelp} 
-        animationType="slide" 
+      <Modal
+        visible={showHelp}
+        animationType="slide"
         presentationStyle="formSheet"
         transparent={false}
       >
@@ -656,12 +646,12 @@ const ProfileScreen = () => {
             <Text style={styles.modalTitle}>Ayuda y Soporte</Text>
             <View style={{ width: 24 }} />
           </View>
-          
+
           <ScrollView style={styles.modalContent}>
             {/* FAQ */}
             <View style={styles.faqSection}>
               <Text style={styles.faqSectionTitle}>Preguntas Frecuentes</Text>
-              
+
               {[
                 {
                   question: '¿Cómo funciona Delicrunch?',
@@ -724,14 +714,14 @@ const ProfileScreen = () => {
                 </View>
               ))}
             </View>
-            
+
             {/* Contacto */}
             <View style={styles.contactSection}>
               <Text style={styles.contactTitle}>Contáctanos</Text>
               <Text style={styles.contactSubtitle}>
                 ¿No encontraste la respuesta que buscabas? Nuestro equipo está aquí para ayudarte.
               </Text>
-              
+
               <TouchableOpacity
                 style={styles.contactButton}
                 onPress={() => {
@@ -757,12 +747,12 @@ const ProfileScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  safeArea: { 
-    flex: 1, 
+const styles = createAppStyles({
+  safeArea: {
+    flex: 1,
     backgroundColor: COLORS.background,
   },
-  container: { 
+  container: {
     flex: 1,
     paddingBottom: Platform.OS === 'android' ? 12 : 8, // Aumentado margin para Android
   },
@@ -772,7 +762,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: COLORS.background,
   },
-  
+
   // Modal styles
   modalContainer: {
     flex: 1,
@@ -812,7 +802,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: SPACING.md,
   },
-  
+
   // Settings styles
   settingsSection: {
     backgroundColor: COLORS.white,
@@ -862,7 +852,7 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     marginRight: SPACING.xs,
   },
-  
+
   // FAQ styles
   faqSection: {
     marginHorizontal: SPACING.md,
@@ -906,7 +896,7 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     lineHeight: 22,
   },
-  
+
   // Contact styles
   contactSection: {
     backgroundColor: COLORS.white,
@@ -955,9 +945,9 @@ const styles = StyleSheet.create({
     color: COLORS.textTertiary,
     textAlign: 'center',
   },
-  
+
   // Header estilo TGTG
-  header: { 
+  header: {
     alignItems: 'center',
     paddingTop: 12, // Reducido padding top
     paddingBottom: 20, // Reducido padding bottom
@@ -1240,7 +1230,7 @@ const styles = StyleSheet.create({
     color: COLORS.textLight,
     marginTop: 2,
   },
-  
+
   // Logo del comercio
   logoSection: {
     marginTop: SPACING.md,
@@ -1318,12 +1308,12 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
 
-  errorText: { 
-    textAlign: 'center', 
-    marginTop: 50, 
-    fontSize: 16, 
+  errorText: {
+    textAlign: 'center',
+    marginTop: 50,
+    fontSize: 16,
     color: COLORS.error,
   },
 });
 
-export default ProfileScreen;
+export default withAppTheme(ProfileScreen);

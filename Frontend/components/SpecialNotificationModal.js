@@ -1,20 +1,12 @@
+import {AppView as View,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 /**
  * SpecialNotificationModal - Notificaciones emergentes para compradores
  * Muestra productos destacados: recién subidos, hot sale, por cerrar, bien calificados
  * Estilo Neo Brutalism con preguntas atractivas sobre ayudar al planeta
  */
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Modal,
-  TouchableOpacity,
-  Image,
-  Animated,
-  Dimensions,
-  Platform,
-} from 'react-native';
+import { Modal, Image, Animated, Dimensions, Platform } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { COLORS, SPACING, SHADOWS } from '../src/constants/theme';
@@ -76,10 +68,10 @@ const ECO_MESSAGES = [
   '🌿 Pequeñas acciones, gran impacto',
 ];
 
-const SpecialNotificationModal = ({ 
-  visible, 
-  onClose, 
-  product, 
+const SpecialNotificationModal = ({
+  visible,
+  onClose,
+  product,
   notificationType = 'new',
   navigation,
 }) => {
@@ -186,13 +178,13 @@ const SpecialNotificationModal = ({
       onRequestClose={handleDismiss}
     >
       <View style={styles.overlay}>
-        <TouchableOpacity 
-          style={styles.dismissArea} 
-          activeOpacity={1} 
+        <TouchableOpacity
+          style={styles.dismissArea}
+          activeOpacity={1}
           onPress={handleDismiss}
         />
-        
-        <Animated.View 
+
+        <Animated.View
           style={[
             styles.modalContainer,
             {
@@ -250,7 +242,7 @@ const SpecialNotificationModal = ({
               <Text style={styles.productName} numberOfLines={2}>
                 {product.nombre}
               </Text>
-              
+
               {product.nombre_comercio && (
                 <View style={styles.storeRow}>
                   <Ionicons name="storefront-outline" size={14} color={COLORS.textLight} />
@@ -311,7 +303,7 @@ const SpecialNotificationModal = ({
 
           {/* Botón CTA */}
           <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.ctaButton}
               onPress={handlePress}
               activeOpacity={0.8}
@@ -331,7 +323,7 @@ const SpecialNotificationModal = ({
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.6)',
@@ -613,4 +605,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default SpecialNotificationModal;
+export default withAppTheme(SpecialNotificationModal);

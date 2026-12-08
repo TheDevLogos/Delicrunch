@@ -1,5 +1,6 @@
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 import React from 'react';
-import { Text, StyleSheet } from 'react-native';
+
 
 /**
  * Un componente simple para mostrar un mensaje de error en un formulario.
@@ -13,8 +14,8 @@ const FormError = ({ error }) => {
   return <Text style={styles.errorText}>{error}</Text>;
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   errorText: { color: '#ff3b30', fontSize: 14, textAlign: 'center', marginBottom: 15, width: '100%' },
 });
 
-export default FormError;
+export default withAppTheme(FormError);

@@ -1,5 +1,7 @@
+import {AppView as View} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 import React, { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import StyledTextInput from '../components/StyledTextInput';
 import NeoButton from '../components/NeoButton';
@@ -73,7 +75,7 @@ const ResetPasswordScreen = ({ route, navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -102,4 +104,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default ResetPasswordScreen;
+export default withAppTheme(ResetPasswordScreen);

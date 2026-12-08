@@ -216,13 +216,13 @@ export const GamificationProvider = ({ children }) => {
   /**
    * Obtiene datos para el leaderboard comparando usuarios reales de la BD
    */
-  const getLeaderboard = useCallback(async () => {
+  const getLeaderboard = useCallback(async (page=1) => {
     try {
-      const response = await api.get('/profiles/leaderboard');
+      const response = await api.get('/profiles/leaderboard',{params:{page}});
       const data = response.data || {};
       return {
         leaderboard: data.leaderboard || [],
-        userRank: data.userRank || null,
+        userRank: data.userRank || null,total:data.total||0,hasMore:!!data.hasMore,page:data.page||1,
       };
     } catch (e) {
       return {leaderboard:[],userRank:null,error:'No se pudo cargar el ranking.'};

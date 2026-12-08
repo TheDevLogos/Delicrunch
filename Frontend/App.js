@@ -1,4 +1,6 @@
 import React from 'react';
+import AppThemeProvider,{useAppTheme} from './theme/AppThemeProvider';
+import {DefaultTheme,DarkTheme} from '@react-navigation/native';
 import { NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -22,14 +24,15 @@ const linking = {
   },
 };
 
-export default function App() {
+function ThemedApp() {
+  const {isDarkMode}=useAppTheme();
   return (
     <SafeAreaProvider>
       <LaunchIntroGate><AuthProvider>
         <LocationProvider>
           <GamificationProvider>
             <InboxProvider>
-            <NavigationContainer linking={linking} ref={navigationRef}>
+            <NavigationContainer theme={isDarkMode?{...DarkTheme,colors:{...DarkTheme.colors,background:'#171411',card:'#241F1B',text:'#F7EEE5',primary:'#F46A16'}}:DefaultTheme} linking={linking} ref={navigationRef}>
               <AppNavigator />
               <PushBridge />
               <MarketingLocationBridge />
@@ -42,3 +45,5 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
+
+export default function App(){return <AppThemeProvider><ThemedApp/></AppThemeProvider>;}

@@ -1,5 +1,7 @@
+import {AppView as View,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 import React, { useState, useEffect } from 'react';
-import { ActivityIndicator, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Modal } from 'react-native';
 import api from '../services/api';
 import { COLORS } from '../src/constants/theme';
 
@@ -62,7 +64,7 @@ const PickupVerificationModal = ({ orderId, onClose, onVerified, onError }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   overlay: { flex: 1, justifyContent: 'center', padding: 20, backgroundColor: 'rgba(0,0,0,0.5)' },
   card: { backgroundColor: COLORS.white, padding: 22, borderRadius: 20 },
   title: { fontSize: 21, fontWeight: '800', color: COLORS.text },
@@ -74,4 +76,4 @@ const styles = StyleSheet.create({
   buttonText: { color: '#fff', fontWeight: '700' },
 });
 
-export default PickupVerificationModal;
+export default withAppTheme(PickupVerificationModal);

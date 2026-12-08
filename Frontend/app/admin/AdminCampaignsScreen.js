@@ -1,7 +1,9 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../../theme/runtime';
 import React,{useCallback,useState} from 'react';
-import {ScrollView,View,Text,Switch,TextInput,TouchableOpacity,Alert,ActivityIndicator,StyleSheet} from 'react-native';
+import { Switch, Alert, ActivityIndicator } from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';import api from '../../services/api';import {COLORS} from '../../src/constants/theme';
-export default function AdminCampaignsScreen(){
+function AdminCampaignsScreen(){
  const [data,setData]=useState(null),[busy,setBusy]=useState(false),[start,setStart]=useState('2026-12-07');
  const load=useCallback(async()=>{try{const {data}=await api.get('/marketing/admin');setData(data);setStart(data.settings.daily_start||'2026-12-07');}catch(e){Alert.alert('Campañas',e.response?.data?.msg||'No se pudo consultar.');}},[]);
  useFocusEffect(useCallback(()=>{load();},[load]));
@@ -14,4 +16,6 @@ export default function AdminCampaignsScreen(){
  <Text style={s.subtitle}>Publicaciones recientes</Text>{data.campaigns.map(p=><View style={s.card} key={p.id}><Text style={s.label}>{p.nombre}</Text><Text style={s.copy}>{p.nombre_comercio} · {p.state}</Text><Text style={s.copy}>Próximo radio: {p.ring} km · vuelta {p.cycle}</Text></View>)}
  <Text style={s.subtitle}>Calendario · 30 días</Text>{data.messages.map(m=><View key={m.day} style={s.card}><Text style={s.copy}>Día {m.day} · 12:30</Text><Text style={s.label}>{m.title}</Text><Text style={s.copy}>{m.body}</Text></View>)}</ScrollView>;
 }
-const s=StyleSheet.create({page:{padding:20,gap:15,backgroundColor:COLORS.background},title:{fontSize:27,fontWeight:'900',color:COLORS.text},subtitle:{fontSize:21,fontWeight:'800',color:COLORS.text},card:{padding:18,borderRadius:20,backgroundColor:'#fff',gap:10},row:{flexDirection:'row',alignItems:'center',gap:10},label:{flex:1,fontSize:16,fontWeight:'700',color:COLORS.text},copy:{fontSize:15,lineHeight:22,color:COLORS.textSecondary},input:{fontSize:16,padding:14,borderWidth:1,borderColor:'#ddd',borderRadius:12,color:COLORS.text},button:{padding:14,borderRadius:12,backgroundColor:COLORS.primary,minHeight:48,alignItems:'center'},white:{color:'#fff',fontWeight:'800'}});
+const s=createAppStyles({page:{padding:20,gap:15,backgroundColor:COLORS.background},title:{fontSize:27,fontWeight:'900',color:COLORS.text},subtitle:{fontSize:21,fontWeight:'800',color:COLORS.text},card:{padding:18,borderRadius:20,backgroundColor:'#fff',gap:10},row:{flexDirection:'row',alignItems:'center',gap:10},label:{flex:1,fontSize:16,fontWeight:'700',color:COLORS.text},copy:{fontSize:15,lineHeight:22,color:COLORS.textSecondary},input:{fontSize:16,padding:14,borderWidth:1,borderColor:'#ddd',borderRadius:12,color:COLORS.text},button:{padding:14,borderRadius:12,backgroundColor:COLORS.primary,minHeight:48,alignItems:'center'},white:{color:'#fff',fontWeight:'800'}});
+
+export default withAppTheme(AdminCampaignsScreen);

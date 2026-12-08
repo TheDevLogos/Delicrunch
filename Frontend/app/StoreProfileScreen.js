@@ -1,22 +1,11 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity,AppFlatList as FlatList} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 /**
  * StoreProfileScreen - Perfil de Tienda
  * Muestra información completa de la tienda y sus productos disponibles
  */
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  StyleSheet,
-  ScrollView,
-  View,
-  Text,
-  Image,
-  TouchableOpacity,
-  FlatList,
-  ActivityIndicator,
-  Linking,
-  Platform,
-  StatusBar,
-  Dimensions,
-} from 'react-native';
+import { StyleSheet, Image, ActivityIndicator, Linking, Platform, StatusBar, Dimensions } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -86,7 +75,7 @@ const StoreProfileScreen = () => {
   const fetchStoreData = async () => {
     try {
       setIsLoading(true);
-      
+
       // Obtener información de la tienda
       const [storeRes,reviewsRes]=await Promise.all([publicApi.get(`/stores/${storeId}`),publicApi.get(`/reviews/store/${storeId}`)]);
       const storeData=storeRes.data;
@@ -94,8 +83,8 @@ const StoreProfileScreen = () => {
 
       // Calcular rating promedio
       const reviews = reviewsRes.data || [];
-      const avgRating = reviews.length > 0 
-        ? reviews.reduce((sum, r) => sum + r.calificacion, 0) / reviews.length 
+      const avgRating = reviews.length > 0
+        ? reviews.reduce((sum, r) => sum + r.calificacion, 0) / reviews.length
         : 0;
 
       if (storeData) {
@@ -127,8 +116,8 @@ const StoreProfileScreen = () => {
       const raw = await AsyncStorage.getItem('favorites');
       const favs = raw ? JSON.parse(raw) : [];
       const exists = favs.find(p => p.id === product.id);
-      let next = exists 
-        ? favs.filter(p => p.id !== product.id) 
+      let next = exists
+        ? favs.filter(p => p.id !== product.id)
         : [product, ...favs];
       await AsyncStorage.setItem('favorites', JSON.stringify(next));
       setFavoriteIds(next.map(p => p.id));
@@ -137,16 +126,16 @@ const StoreProfileScreen = () => {
 
   const openMaps = () => {
     if (!store?.latitud || !store?.longitud) return;
-    
+
     const lat = parseFloat(store.latitud);
     const lng = parseFloat(store.longitud);
     const label = encodeURIComponent(store.nombre_comercio);
-    
+
     const url = Platform.select({
       ios: `maps:0,0?q=${label}@${lat},${lng}`,
       android: `geo:0,0?q=${lat},${lng}(${label})`,
     });
-    
+
     Linking.openURL(url);
   };
 
@@ -172,7 +161,7 @@ const StoreProfileScreen = () => {
     const isFavorite = favoriteIds.includes(product.id);
 
     return (
-      <TouchableOpacity 
+      <TouchableOpacity
         style={styles.productCard}
         onPress={() => navigation.navigate('ProductDetail', { productId: product.id })}
         activeOpacity={0.9}
@@ -181,21 +170,21 @@ const StoreProfileScreen = () => {
           source={{ uri: product.imagen_url || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400' }}
           style={styles.productImage}
         />
-        
+
         {/* Badge descuento */}
         <View style={styles.discountBadge}>
           <Text style={styles.discountText}>-{discount}%</Text>
         </View>
-        
+
         {/* Favorito */}
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.favoriteBtn}
           onPress={() => toggleFavorite(product)}
         >
-          <Ionicons 
-            name={isFavorite ? 'heart' : 'heart-outline'} 
-            size={20} 
-            color={isFavorite ? COLORS.primary : '#FFFFFF'} 
+          <Ionicons
+            name={isFavorite ? 'heart' : 'heart-outline'}
+            size={20}
+            color={isFavorite ? COLORS.primary : '#FFFFFF'}
           />
         </TouchableOpacity>
 
@@ -206,12 +195,12 @@ const StoreProfileScreen = () => {
           <Text style={styles.productDesc} numberOfLines={1}>
             {product.descripcion}
           </Text>
-          
+
           <View style={styles.priceRow}>
               <Text style={styles.originalPrice}>${formatPrice(product.precio_original)}</Text>
               <Text style={styles.discountPrice}>${formatPrice(product.precio_descuento)}</Text>
           </View>
-          
+
           <View style={styles.stockRow}>
             <View style={styles.stockIndicator}>
               <View style={[styles.stockDot, { backgroundColor: product.cantidad_disponible > 3 ? '#34C759' : '#FF9500' }]} />
@@ -284,7 +273,7 @@ const StoreProfileScreen = () => {
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right']}>
       <StatusBar barStyle="light-content" />
-      
+
       {/* Header con imagen */}
       <View style={styles.headerImageContainer}>
         <Image
@@ -292,22 +281,22 @@ const StoreProfileScreen = () => {
           style={styles.headerImage}
         />
         <View style={styles.headerOverlay} />
-        
+
         {/* Botón para editar portada (solo owner) */}
         {isOwner && (
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.editCoverBtn}
             onPress={() => setShowCoverModal(true)}
           >
             <Ionicons name="camera" size={18} color="#FFFFFF" />
           </TouchableOpacity>
         )}
-        
+
         {/* Botón de regreso */}
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
         </TouchableOpacity>
-        
+
         {/* Info de la tienda */}
         <View style={styles.storeHeaderInfo}>
           <View style={styles.storeLogo}>
@@ -336,7 +325,7 @@ const StoreProfileScreen = () => {
 
       {/* Tabs */}
       <View style={styles.tabsContainer}>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={[styles.tab, activeTab === 'products' && styles.tabActive]}
           onPress={() => setActiveTab('products')}
         >
@@ -344,7 +333,7 @@ const StoreProfileScreen = () => {
             Productos ({products.length})
           </Text>
         </TouchableOpacity>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={[styles.tab, activeTab === 'info' && styles.tabActive]}
           onPress={() => setActiveTab('info')}
         >
@@ -352,7 +341,7 @@ const StoreProfileScreen = () => {
             Información
           </Text>
         </TouchableOpacity>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={[styles.tab, activeTab === 'reviews' && styles.tabActive]}
           onPress={() => setActiveTab('reviews')}
         >
@@ -361,7 +350,7 @@ const StoreProfileScreen = () => {
           </Text>
         </TouchableOpacity>
         {isOwner && (
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[styles.tab, activeTab === 'stats' && styles.tabActive]}
             onPress={() => {
               setActiveTab('stats');
@@ -507,13 +496,13 @@ const StoreProfileScreen = () => {
                     <Text style={styles.kpiLabel}>Ventas Totales</Text>
                     {analytics.summary.ventas_growth != 0 && (
                       <View style={styles.kpiGrowth}>
-                        <Ionicons 
-                          name={analytics.summary.ventas_growth > 0 ? 'trending-up' : 'trending-down'} 
-                          size={14} 
-                          color={analytics.summary.ventas_growth > 0 ? '#4CAF50' : '#F44336'} 
+                        <Ionicons
+                          name={analytics.summary.ventas_growth > 0 ? 'trending-up' : 'trending-down'}
+                          size={14}
+                          color={analytics.summary.ventas_growth > 0 ? '#4CAF50' : '#F44336'}
                         />
-                        <Text style={[styles.kpiGrowthText, { 
-                          color: analytics.summary.ventas_growth > 0 ? '#4CAF50' : '#F44336' 
+                        <Text style={[styles.kpiGrowthText, {
+                          color: analytics.summary.ventas_growth > 0 ? '#4CAF50' : '#F44336'
                         }]}>
                           {analytics.summary.ventas_growth}%
                         </Text>
@@ -538,13 +527,13 @@ const StoreProfileScreen = () => {
                     <Text style={styles.kpiLabel}>Total Pedidos</Text>
                     {analytics.summary.pedidos_growth != 0 && (
                       <View style={styles.kpiGrowth}>
-                        <Ionicons 
-                          name={analytics.summary.pedidos_growth > 0 ? 'trending-up' : 'trending-down'} 
-                          size={14} 
-                          color={analytics.summary.pedidos_growth > 0 ? '#4CAF50' : '#F44336'} 
+                        <Ionicons
+                          name={analytics.summary.pedidos_growth > 0 ? 'trending-up' : 'trending-down'}
+                          size={14}
+                          color={analytics.summary.pedidos_growth > 0 ? '#4CAF50' : '#F44336'}
                         />
-                        <Text style={[styles.kpiGrowthText, { 
-                          color: analytics.summary.pedidos_growth > 0 ? '#4CAF50' : '#F44336' 
+                        <Text style={[styles.kpiGrowthText, {
+                          color: analytics.summary.pedidos_growth > 0 ? '#4CAF50' : '#F44336'
                         }]}>
                           {analytics.summary.pedidos_growth}%
                         </Text>
@@ -632,7 +621,7 @@ const StoreProfileScreen = () => {
                       'cancelado': '#F44336'
                     };
                     const color = statusColors[status.estado] || '#757575';
-                    
+
                     return (
                       <View key={index} style={styles.statusDistItem}>
                         <View style={styles.statusDistLeft}>
@@ -660,18 +649,18 @@ const StoreProfileScreen = () => {
                     {analytics.peakHours.slice(0, 6).map((hour, index) => {
                       const maxPedidos = Math.max(...analytics.peakHours.map(h => h.pedidos));
                       const heightPercentage = (hour.pedidos / maxPedidos) * 100;
-                      
+
                       return (
                         <View key={index} style={styles.peakHourBar}>
                           <View style={styles.peakHourValue}>
                             <Text style={styles.peakHourText}>{hour.pedidos}</Text>
                           </View>
                           <View style={styles.peakHourBarContainer}>
-                            <View 
+                            <View
                               style={[
-                                styles.peakHourBarFill, 
+                                styles.peakHourBarFill,
                                 { height: `${heightPercentage}%` }
-                              ]} 
+                              ]}
                             />
                           </View>
                           <Text style={styles.peakHourLabel}>
@@ -693,21 +682,21 @@ const StoreProfileScreen = () => {
                     {analytics.dailyTrend.slice(0, 7).reverse().map((day, index) => {
                       const maxVentas = Math.max(...analytics.dailyTrend.slice(0, 7).map(d => parseFloat(d.ventas)));
                       const widthPercentage = maxVentas > 0 ? (parseFloat(day.ventas) / maxVentas) * 100 : 0;
-                      
+
                       return (
                         <View key={index} style={styles.trendItem}>
                           <Text style={styles.trendDate}>
-                            {new Date(day.fecha).toLocaleDateString('es-MX', { 
-                              weekday: 'short', 
-                              day: 'numeric' 
+                            {new Date(day.fecha).toLocaleDateString('es-MX', {
+                              weekday: 'short',
+                              day: 'numeric'
                             })}
                           </Text>
                           <View style={styles.trendBarContainer}>
-                            <View 
+                            <View
                               style={[
-                                styles.trendBar, 
+                                styles.trendBar,
                                 { width: `${widthPercentage}%` }
-                              ]} 
+                              ]}
                             />
                           </View>
                           <Text style={styles.trendValue}>
@@ -745,7 +734,7 @@ const StoreProfileScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -1433,4 +1422,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default StoreProfileScreen;
+export default withAppTheme(StoreProfileScreen);

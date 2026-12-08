@@ -1,5 +1,7 @@
+import {AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet } from 'react-native';
+
 import { COLORS } from '../src/constants/theme';
 
 const NeoButton = ({ title, onPress, variant = 'primary', disabled = false, style, textStyle }) => {
@@ -17,7 +19,7 @@ const NeoButton = ({ title, onPress, variant = 'primary', disabled = false, styl
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   button: { minHeight: 52, backgroundColor: COLORS.primary, borderRadius: 15, paddingHorizontal: 20, paddingVertical: 14, alignItems: 'center', justifyContent: 'center' },
   secondary: { backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border },
   disabled: { opacity: 0.55 },
@@ -25,4 +27,4 @@ const styles = StyleSheet.create({
   secondaryText: { color: COLORS.primaryDark },
 });
 
-export default NeoButton;
+export default withAppTheme(NeoButton);

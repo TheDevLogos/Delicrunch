@@ -1,11 +1,13 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 import React, { useState } from 'react';
-import { Modal, View, Text, TextInput, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
+import { Modal, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { publicApi } from '../services/api';
 import { COLORS, COMMON_STYLES } from '../src/constants/theme';
 const fields = [['business_name','Nombre del negocio',120],['contact_name','Persona de contacto',100],['phone','Teléfono',30],['email','Correo (opcional)',160],['address','Dirección del local',250],['city','Ciudad',80],['preferred_time','Días y horario para contactarte (opcional)',160],['notes','Cuéntanos sobre tu negocio (opcional)',1000]];
-export default function BusinessVisitModal({ visible, onClose }) {
+function BusinessVisitModal({ visible, onClose }) {
  const [form,setForm]=useState({}); const [consent,setConsent]=useState(false); const [busy,setBusy]=useState(false); const [message,setMessage]=useState(''); const [sent,setSent]=useState(false);
  const close=()=>{if(!busy){onClose(); if(sent){setForm({});setConsent(false);setSent(false);} setMessage('');}};
  const submit=async()=>{
@@ -22,4 +24,6 @@ export default function BusinessVisitModal({ visible, onClose }) {
  <TouchableOpacity style={styles.button} disabled={busy} onPress={sent?close:submit}>{busy?<ActivityIndicator color={COLORS.white}/>:<Text style={styles.buttonText}>{sent?'Listo':'Solicitar visita'}</Text>}</TouchableOpacity>
  </ScrollView></KeyboardAvoidingView></SafeAreaView></Modal>;
 }
-const styles=StyleSheet.create({safe:{flex:1,backgroundColor:COLORS.background},header:{padding:20,flexDirection:'row',alignItems:'center',gap:12},title:{flex:1,fontSize:22,fontWeight:'800',color:COLORS.text},content:{padding:20,paddingBottom:40,width:'100%',maxWidth:600,alignSelf:'center'},copy:{fontSize:14,lineHeight:21,color:COLORS.textSecondary,marginBottom:16},label:{fontSize:14,fontWeight:'600',color:COLORS.text,marginBottom:7},consent:{flexDirection:'row',gap:10},feedback:{color:COLORS.text,fontSize:15,marginBottom:15},button:{backgroundColor:COLORS.primary,padding:16,borderRadius:16,alignItems:'center'},buttonText:{color:COLORS.white,fontWeight:'700',fontSize:16}});
+const styles=createAppStyles({safe:{flex:1,backgroundColor:COLORS.background},header:{padding:20,flexDirection:'row',alignItems:'center',gap:12},title:{flex:1,fontSize:22,fontWeight:'800',color:COLORS.text},content:{padding:20,paddingBottom:40,width:'100%',maxWidth:600,alignSelf:'center'},copy:{fontSize:14,lineHeight:21,color:COLORS.textSecondary,marginBottom:16},label:{fontSize:14,fontWeight:'600',color:COLORS.text,marginBottom:7},consent:{flexDirection:'row',gap:10},feedback:{color:COLORS.text,fontSize:15,marginBottom:15},button:{backgroundColor:COLORS.primary,padding:16,borderRadius:16,alignItems:'center'},buttonText:{color:COLORS.white,fontWeight:'700',fontSize:16}});
+
+export default withAppTheme(BusinessVisitModal);

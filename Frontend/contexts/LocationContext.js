@@ -77,7 +77,7 @@ export const LocationProvider = ({ children }) => {
       if (geocode && geocode[0]) {
         const geo = geocode[0];
         const newLocation = {
-          source:'gps',
+          source:'gps',accuracy:position.coords.accuracy,capturedAt:new Date(position.timestamp||Date.now()).toISOString(),
           city: geo.city || geo.subregion || 'Mi ubicación',
           region: geo.region || '',
           fullAddress: [geo.city, geo.region].filter(Boolean).join(', ') || 'Mi ubicación',
@@ -95,7 +95,7 @@ export const LocationProvider = ({ children }) => {
       
       // Si no hay geocode, al menos guardamos las coordenadas
       const fallbackLocation = {
-        source:'gps',
+        source:'gps',accuracy:position.coords.accuracy,capturedAt:new Date(position.timestamp||Date.now()).toISOString(),
         city: 'Mi ubicación',
         region: '',
         fullAddress: 'Mi ubicación',

@@ -1,23 +1,11 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../../theme/runtime';
 /**
  * AdminReviewsScreen - Gestión de Reviews y Quejas
  * Ver y responder a comentarios, gestionar quejas de usuarios
  */
 import React, { useState, useCallback } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  RefreshControl,
-  Dimensions,
-  StatusBar,
-  ActivityIndicator,
-  TextInput,
-  Modal,
-  Alert,
-  Image,
-} from 'react-native';
+import { RefreshControl, Dimensions, StatusBar, ActivityIndicator, Modal, Alert, Image } from 'react-native';
 import SafeAreaView from '../../components/ScreenSafeArea';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -43,7 +31,7 @@ const AdminReviewsScreen = () => {
   const loadReviews = async (nextPage=1) => {
     try {
       setIsLoading(true);
-      
+
       // Cargar todas las reviews del sistema usando el endpoint de admin
       const response = await api.get('/reviews/admin/all',{params:{page:nextPage,limit:50}});
       const allReviews = response.data.reviews || [];
@@ -127,7 +115,7 @@ const AdminReviewsScreen = () => {
 
     try {
       setActionLoading(true);
-      
+
       // Usar el endpoint correcto de admin para responder
       await api.post(`/reviews/admin/${selectedReview.id}/respond`, {
         respuesta: responseText.trim(),
@@ -139,7 +127,7 @@ const AdminReviewsScreen = () => {
       );
       setReviews(updatedReviews);
       applyFilters(updatedReviews, activeFilter);
-      
+
       setModalVisible(false);
       Alert.alert('Éxito', 'Respuesta enviada correctamente');
     } catch (error) {
@@ -219,7 +207,7 @@ const AdminReviewsScreen = () => {
 
   const renderReviewCard = (review) => {
     const badge = getReviewBadge(review);
-    
+
     return (
       <TouchableOpacity
         key={review.id}
@@ -243,7 +231,7 @@ const AdminReviewsScreen = () => {
               </Text>
             </View>
           </View>
-          
+
           <View style={[styles.reviewBadge, { backgroundColor: badge.bg }]}>
             <Ionicons name={badge.icon} size={12} color={badge.color} />
             <Text style={[styles.reviewBadgeText, { color: badge.color }]}>{badge.label}</Text>
@@ -292,8 +280,8 @@ const AdminReviewsScreen = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor="#fff" />
-      
+      <StatusBar barStyle={isAppDark()?"light-content":"dark-content"} backgroundColor="#fff" />
+
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Gestión de Reviews</Text>
@@ -305,7 +293,7 @@ const AdminReviewsScreen = () => {
         <View style={styles.statCard}>
           <Ionicons name="star" size={20} color="#FFD700" />
           <Text style={styles.statValue}>
-            {reviews.length > 0 
+            {reviews.length > 0
                 ? formatNumber((reviews.reduce((sum, r) => sum + (r.calificacion || r.rating || 0), 0) / reviews.length), 1)
                 : '---'
               }
@@ -329,8 +317,8 @@ const AdminReviewsScreen = () => {
       </View>
 
       {/* Filter Tabs */}
-      <ScrollView 
-        horizontal 
+      <ScrollView
+        horizontal
         showsHorizontalScrollIndicator={false}
         style={styles.filterContainer}
         contentContainerStyle={styles.filterContent}
@@ -344,10 +332,10 @@ const AdminReviewsScreen = () => {
             ]}
             onPress={() => handleFilterChange(tab.id)}
           >
-            <Ionicons 
-              name={tab.icon} 
-              size={16} 
-              color={activeFilter === tab.id ? '#fff' : '#666'} 
+            <Ionicons
+              name={tab.icon}
+              size={16}
+              color={activeFilter === tab.id ? '#fff' : '#666'}
             />
             <Text style={[
               styles.filterTabText,
@@ -440,7 +428,7 @@ const AdminReviewsScreen = () => {
                     <Text style={styles.modalSectionTitle}>
                       {selectedReview.respuesta_admin ? 'Respuesta enviada' : 'Responder al usuario'}
                     </Text>
-                    
+
                     <TextInput
                       style={styles.responseInput}
                       placeholder="Escribe tu respuesta aquí..."
@@ -482,7 +470,7 @@ const AdminReviewsScreen = () => {
                   >
                     <Ionicons name="trash-outline" size={20} color="#FF3B30" />
                   </TouchableOpacity>
-                  
+
                   <TouchableOpacity
                     style={[styles.sendButton, !responseText.trim() && styles.sendButtonDisabled]}
                     onPress={handleSendResponse}
@@ -507,7 +495,7 @@ const AdminReviewsScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: {
     flex: 1,
     backgroundColor: '#f8f9fa',
@@ -878,4 +866,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default AdminReviewsScreen;
+export default withAppTheme(AdminReviewsScreen);

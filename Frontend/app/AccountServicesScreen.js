@@ -1,12 +1,14 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 import MarketingPreferences from '../components/MarketingPreferences';
 import React,{useCallback,useState} from 'react';
-import {ActivityIndicator,Alert,AppState,Linking,Platform,ScrollView,StyleSheet,Switch,Text,TouchableOpacity,View} from 'react-native';
+import { ActivityIndicator, Alert, AppState, Linking, Platform, Switch } from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import api from '../services/api';
 import {registerDevice,disableDevice} from '../services/devicePush';
 import {emitNewOrder} from '../services/orderEvents';
 import {COLORS} from '../src/constants/theme';
-export default function AccountServicesScreen({navigation}){
+function AccountServicesScreen({navigation}){
  const [prefs,setPrefs]=useState(null),[cards,setCards]=useState([]),[enabled,setEnabled]=useState(false),[busy,setBusy]=useState(false),[account,setAccount]=useState(null),[cardError,setCardError]=useState(''),[error,setError]=useState('');
  const [seller,setSeller]=useState(null),[sellerError,setSellerError]=useState(''),[stores,setStores]=useState([]),[storeId,setStoreId]=useState(null),[splitMode,setSplitMode]=useState(false);
  const load=useCallback(async()=>{
@@ -32,4 +34,6 @@ export default function AccountServicesScreen({navigation}){
  <View style={s.card}><Text style={s.heading}>Tarjetas guardadas en DeliCrunch</Text>{splitMode&&<View><Text style={s.copy}>Selecciona el comercio. Tus tarjetas guardadas se administran por cuenta de cobro.</Text>{stores.map(store=><TouchableOpacity key={store.id} disabled={busy} style={s.button} accessibilityRole="radio" accessibilityState={{selected:String(storeId)===String(store.id)}} onPress={()=>{setCards([]);setEnabled(false);setStoreId(store.id);}}><Text style={s.action}>{String(storeId)===String(store.id)?"● ":"○ "}{store.nombre_comercio}</Text></TouchableOpacity>)}{!stores.length&&<Text style={s.copy}>Aún no hay comercios vinculados.</Text>}</View>}{Boolean(cardError)&&<Text style={{color:COLORS.error}}>{cardError}</Text>}<Text style={s.copy}>Mercado Pago guarda tu tarjeta. Para pagar se solicitará el código de seguridad.</Text>{cards.map(c=><View key={c.id} style={s.row}><Text style={s.label}>{c.payment_method?.name} •••• {c.last_four_digits}\n{c.expiration_month}/{c.expiration_year}</Text><TouchableOpacity disabled={busy} onPress={()=>remove(c.id)}><Text style={s.action}>Eliminar</Text></TouchableOpacity></View>)}{!cards.length&&<Text style={s.copy}>{enabled?'Aún no tienes tarjetas guardadas.':'Guardar tarjetas requiere autorización de Mercado Pago para esta cuenta.'}</Text>}<TouchableOpacity disabled={busy||!enabled} style={[s.button,{opacity:enabled?1:0.5}]} onPress={add}><Text style={s.action}>Agregar tarjeta con Mercado Pago</Text></TouchableOpacity><TouchableOpacity style={s.button} onPress={load}><Text style={s.action}>Actualizar tarjetas</Text></TouchableOpacity></View>
  </ScrollView>;
 }
-const s=StyleSheet.create({root:{padding:20,gap:20,backgroundColor:COLORS.background},title:{fontSize:28,fontWeight:'900',color:COLORS.text},copy:{fontSize:15,lineHeight:22,color:COLORS.textSecondary,marginVertical:8},card:{backgroundColor:'#fff',padding:20,borderRadius:24},heading:{fontSize:20,fontWeight:'800',color:COLORS.text},row:{flexDirection:'row',gap:12,alignItems:'center',paddingVertical:14},label:{flex:1,fontSize:16,color:COLORS.text},button:{minHeight:48,justifyContent:'center',paddingVertical:12},action:{color:COLORS.primary,fontWeight:'700',fontSize:16}});
+const s=createAppStyles({root:{padding:20,gap:20,backgroundColor:COLORS.background},title:{fontSize:28,fontWeight:'900',color:COLORS.text},copy:{fontSize:15,lineHeight:22,color:COLORS.textSecondary,marginVertical:8},card:{backgroundColor:'#fff',padding:20,borderRadius:24},heading:{fontSize:20,fontWeight:'800',color:COLORS.text},row:{flexDirection:'row',gap:12,alignItems:'center',paddingVertical:14},label:{flex:1,fontSize:16,color:COLORS.text},button:{minHeight:48,justifyContent:'center',paddingVertical:12},action:{color:COLORS.primary,fontWeight:'700',fontSize:16}});
+
+export default withAppTheme(AccountServicesScreen);

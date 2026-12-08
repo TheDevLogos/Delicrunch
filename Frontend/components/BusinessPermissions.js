@@ -1,10 +1,12 @@
+import {AppView as View} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 import React,{useEffect,useState} from 'react';
-import {AppState,View,Text,Switch,NativeModules,Platform,Linking,Alert} from 'react-native';
+import { AppState, Switch, NativeModules, Platform, Linking, Alert } from 'react-native';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import {registerDevice} from '../services/devicePush';
 import {COLORS} from '../src/constants/theme';
-export default function BusinessPermissions({profile,onChange}){
+function BusinessPermissions({profile,onChange}){
  const [overlay,setOverlay]=useState(false),[busy,setBusy]=useState(false),[gps,setGPS]=useState(false),[push,setPush]=useState(false);
  const refresh=async()=>{const [l,n]=await Promise.all([Location.getForegroundPermissionsAsync(),Notifications.getPermissionsAsync()]);setGPS(l.status==='granted');setPush(n.granted);if(NativeModules.DeliPermissions)setOverlay(await NativeModules.DeliPermissions.canDrawOverlays());};
  useEffect(()=>{refresh().catch(()=>{});const sub=AppState.addEventListener('change',s=>{if(s==='active')refresh().catch(()=>{});});return()=>sub.remove();},[]);
@@ -16,3 +18,5 @@ export default function BusinessPermissions({profile,onChange}){
  {row('Mostrar sobre otras apps',overlay,async()=>{await NativeModules.DeliPermissions.openOverlaySettings();},Platform.OS==='android'?'Opcional. Android gestiona este permiso: el interruptor refleja su estado al volver. No es necesario para recibir push.':'Este permiso especial solo existe en Android.',Platform.OS!=='android'||!NativeModules.DeliPermissions)}
  <Text onPress={()=>Linking.openSettings()} style={{color:COLORS.primary,fontWeight:'700',paddingVertical:18}}>Abrir ajustes del dispositivo</Text></View>;
 }
+
+export default withAppTheme(BusinessPermissions);

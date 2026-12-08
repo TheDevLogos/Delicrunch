@@ -1,3 +1,4 @@
+import {DARK_COLORS,isAppDark} from '../../theme/runtime';
 /**
  * Delicrunch Design System - orange marketplace
  * Sistema de diseño unificado para toda la aplicación
@@ -7,7 +8,7 @@
 // ============================================================
 // COLORES - Paleta Delicrunch
 // ============================================================
-export const COLORS = {
+const LIGHT_COLORS = {
   // Marca
   primary: '#F46A16',
   primaryLight: '#FF8A3D',
@@ -75,6 +76,8 @@ export const COLORS = {
   star: '#FFB800',
   starEmpty: '#E5E5EA',
 };
+
+export const COLORS=new Proxy(LIGHT_COLORS,{get:(target,key)=>isAppDark()&&key in DARK_COLORS?DARK_COLORS[key]:target[key]});
 
 // ============================================================
 // TIPOGRAFÍA - Sistema TGTG

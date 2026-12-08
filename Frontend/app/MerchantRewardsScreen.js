@@ -1,19 +1,7 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Animated,
-  RefreshControl,
-  ActivityIndicator,
-  Dimensions,
-  Modal,
-  Platform,
-  StatusBar,
-  Alert,
-} from 'react-native';
+import { Animated, RefreshControl, ActivityIndicator, Dimensions, Modal, Platform, StatusBar, Alert } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -40,7 +28,7 @@ const MerchantRewardsScreen = ({ navigation }) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
-  
+
   // Merchant data
   const [merchantXP, setMerchantXP] = useState(0);
   const [currentLevel, setCurrentLevel] = useState(MERCHANT_LEVELS[0]);
@@ -48,12 +36,12 @@ const MerchantRewardsScreen = ({ navigation }) => {
   const [progress, setProgress] = useState(0);
   const [claimedRewards, setClaimedRewards] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState('all');
-  
+
   // Modal para información de recompensas
   const [infoModalVisible, setInfoModalVisible] = useState(false);
   const [selectedReward, setSelectedReward] = useState(null);
   const [selectedRewardLevel, setSelectedRewardLevel] = useState(null);
-  
+
   // Animations
   const progressAnim = useState(new Animated.Value(0))[0];
   const fadeAnim = useState(new Animated.Value(0))[0];
@@ -128,10 +116,10 @@ const MerchantRewardsScreen = ({ navigation }) => {
     const xpRequired = levelInfo?.xpRequired || 0;
     const isUnlocked = currentLevel.level >= levelRequired;
     const isClaimed = claimedRewards.includes(reward.id);
-    
+
     let howToUnlock = '';
     let benefit = '';
-    
+
     switch(reward.type) {
       case 'badge':
         howToUnlock = `Alcanza el nivel ${levelRequired} (${xpRequired.toLocaleString()} XP)`;
@@ -172,10 +160,10 @@ const MerchantRewardsScreen = ({ navigation }) => {
   // Renderizar modal de información
   const renderInfoModal = () => {
     if (!selectedReward) return null;
-    
+
     const details = getRewardDetailDescription(selectedReward, selectedRewardLevel);
     const tierInfo = getTierInfo(currentLevel.tier);
-    
+
     return (
       <Modal
         visible={infoModalVisible}
@@ -188,37 +176,37 @@ const MerchantRewardsScreen = ({ navigation }) => {
             {/* Header del modal */}
             <View style={[styles.modalHeader, { backgroundColor: details.categoryColor + '20' }]}>
               <View style={[styles.modalIconContainer, { backgroundColor: details.categoryColor }]}>
-                <Ionicons 
-                  name={selectedReward.icon} 
-                  size={24} 
-                  color="#fff" 
+                <Ionicons
+                  name={selectedReward.icon}
+                  size={24}
+                  color="#fff"
                 />
               </View>
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={styles.modalCloseButton}
                 onPress={() => setInfoModalVisible(false)}
               >
                 <Ionicons name="close" size={18} color="#666" />
               </TouchableOpacity>
             </View>
-            
+
             {/* Contenido */}
             <View style={styles.modalBody}>
               <Text style={styles.modalTitle}>{selectedReward.name}</Text>
-              
+
               <View style={[styles.modalCategoryBadge, { backgroundColor: details.categoryColor + '20' }]}>
                 <Ionicons name={REWARD_CATEGORIES[selectedReward.type]?.icon || 'star'} size={10} color={details.categoryColor} />
                 <Text style={[styles.modalCategoryText, { color: details.categoryColor }]}>
                   {details.categoryName}
                 </Text>
               </View>
-              
+
               {selectedReward.description && (
                 <Text style={styles.modalDescription}>
                   {selectedReward.description}
                 </Text>
               )}
-              
+
               {/* Estado */}
               <View style={styles.modalStatusContainer}>
                 {details.isClaimed ? (
@@ -238,28 +226,28 @@ const MerchantRewardsScreen = ({ navigation }) => {
                   </View>
                 )}
               </View>
-              
+
               {/* Información de desbloqueo */}
               <View style={styles.modalSection}>
                 <Text style={styles.modalSectionTitle}>
                   <Ionicons name="key-outline" size={12} color="#666" /> Cómo Desbloquear
                 </Text>
                 <Text style={styles.modalSectionText}>{details.howToUnlock}</Text>
-                
+
                 {!details.isUnlocked && (
                   <View style={styles.modalProgressInfo}>
                     <Text style={styles.modalProgressText}>
                       Tu progreso: {merchantXP.toLocaleString()} / {details.xpRequired.toLocaleString()} XP
                     </Text>
                     <View style={styles.modalProgressBar}>
-                      <View 
+                      <View
                         style={[
-                          styles.modalProgressFill, 
-                          { 
+                          styles.modalProgressFill,
+                          {
                             width: `${Math.min(100, (merchantXP / details.xpRequired) * 100)}%`,
-                            backgroundColor: details.categoryColor 
+                            backgroundColor: details.categoryColor
                           }
-                        ]} 
+                        ]}
                       />
                     </View>
                     <Text style={styles.modalProgressPercent}>
@@ -268,7 +256,7 @@ const MerchantRewardsScreen = ({ navigation }) => {
                   </View>
                 )}
               </View>
-              
+
               {/* Beneficio */}
               <View style={styles.modalSection}>
                 <Text style={styles.modalSectionTitle}>
@@ -276,10 +264,10 @@ const MerchantRewardsScreen = ({ navigation }) => {
                 </Text>
                 <Text style={styles.modalSectionText}>{details.benefit}</Text>
               </View>
-              
+
               {/* Botón de acción */}
               {details.isUnlocked && !details.isClaimed && selectedReward.type !== 'badge' && (
-                <TouchableOpacity 
+                <TouchableOpacity
                   style={[styles.modalClaimButton, { backgroundColor: details.categoryColor }]}
                   onPress={() => {
                     setInfoModalVisible(false);
@@ -328,17 +316,17 @@ const MerchantRewardsScreen = ({ navigation }) => {
               <Text style={styles.progressPercent}>{progress}%</Text>
             </View>
             <View style={styles.progressBarBg}>
-              <Animated.View 
+              <Animated.View
                 style={[
-                  styles.progressBarFill, 
-                  { 
+                  styles.progressBarFill,
+                  {
                     backgroundColor: nextTierInfo?.color || tierInfo.color,
                     width: progressAnim.interpolate({
                       inputRange: [0, 1],
                       outputRange: ['0%', '100%'],
                     }),
                   }
-                ]} 
+                ]}
               />
             </View>
             <View style={styles.progressFooter}>
@@ -368,8 +356,8 @@ const MerchantRewardsScreen = ({ navigation }) => {
     ];
 
     return (
-      <ScrollView 
-        horizontal 
+      <ScrollView
+        horizontal
         showsHorizontalScrollIndicator={false}
         style={styles.categoryScroll}
         contentContainerStyle={styles.categoryContainer}
@@ -383,10 +371,10 @@ const MerchantRewardsScreen = ({ navigation }) => {
             ]}
             onPress={() => setSelectedCategory(cat.key)}
           >
-            <Ionicons 
-              name={cat.icon} 
-              size={18} 
-              color={selectedCategory === cat.key ? '#fff' : '#666'} 
+            <Ionicons
+              name={cat.icon}
+              size={18}
+              color={selectedCategory === cat.key ? '#fff' : '#666'}
             />
             <Text style={[
               styles.categoryText,
@@ -406,8 +394,8 @@ const MerchantRewardsScreen = ({ navigation }) => {
     const category = REWARD_CATEGORIES[reward.type];
 
     return (
-      <TouchableOpacity 
-        key={reward.id} 
+      <TouchableOpacity
+        key={reward.id}
         activeOpacity={0.8}
         onPress={() => showRewardInfo(reward, levelRequired)}
         style={[
@@ -421,16 +409,16 @@ const MerchantRewardsScreen = ({ navigation }) => {
           { backgroundColor: isUnlocked ? (category?.color || '#007AFF') + '20' : '#f0f0f0' },
         ]}>
           {isUnlocked ? (
-            <Ionicons 
-              name={reward.icon} 
-              size={24} 
-              color={category?.color || '#007AFF'} 
+            <Ionicons
+              name={reward.icon}
+              size={24}
+              color={category?.color || '#007AFF'}
             />
           ) : (
             <Ionicons name="lock-closed" size={24} color="#ccc" />
           )}
         </View>
-        
+
         <View style={styles.rewardContent}>
           <View style={styles.rewardHeader}>
             <Text style={[styles.rewardName, !isUnlocked && styles.rewardNameLocked]}>
@@ -443,33 +431,33 @@ const MerchantRewardsScreen = ({ navigation }) => {
               </View>
             )}
           </View>
-          
+
           {reward.description && (
             <Text style={[styles.rewardDescription, !isUnlocked && styles.rewardDescLocked]} numberOfLines={2}>
               {reward.description}
             </Text>
           )}
-          
+
           <View style={styles.rewardFooter}>
             <View style={[styles.categoryBadge, { backgroundColor: (category?.color || '#007AFF') + '20' }]}>
               <Text style={[styles.categoryBadgeText, { color: category?.color || '#007AFF' }]}>
                 {category?.name || 'Premio'}
               </Text>
             </View>
-            
+
             {!isUnlocked && (
               <Text style={styles.levelRequired}>Nivel {levelRequired}</Text>
             )}
-            
+
             {/* Indicador de info */}
             <View style={styles.infoIndicator}>
               <Ionicons name="information-circle-outline" size={18} color="#999" />
             </View>
           </View>
         </View>
-        
+
         {isUnlocked && !isClaimed && reward.type !== 'badge' && (
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.claimButton}
             onPress={(e) => {
               e.stopPropagation();
@@ -487,8 +475,8 @@ const MerchantRewardsScreen = ({ navigation }) => {
     // Filter rewards by category
     const filteredRewards = MERCHANT_REWARDS.map(levelGroup => ({
       ...levelGroup,
-      rewards: selectedCategory === 'all' 
-        ? levelGroup.rewards 
+      rewards: selectedCategory === 'all'
+        ? levelGroup.rewards
         : levelGroup.rewards.filter(r => r.type === selectedCategory),
     })).filter(levelGroup => levelGroup.rewards.length > 0);
 
@@ -501,13 +489,13 @@ const MerchantRewardsScreen = ({ navigation }) => {
         <View key={levelGroup.level} style={styles.levelGroup}>
           <View style={styles.levelGroupHeader}>
             <View style={[
-              styles.levelGroupBadge, 
+              styles.levelGroupBadge,
               { backgroundColor: isUnlocked ? tierInfo.color : '#ccc' }
             ]}>
-              <Ionicons 
-                name={isUnlocked ? tierInfo.icon : 'lock-closed'} 
-                size={16} 
-                color="#fff" 
+              <Ionicons
+                name={isUnlocked ? tierInfo.icon : 'lock-closed'}
+                size={16}
+                color="#fff"
               />
             </View>
             <Text style={[
@@ -522,7 +510,7 @@ const MerchantRewardsScreen = ({ navigation }) => {
               </Text>
             )}
           </View>
-          
+
           {levelGroup.rewards.map(reward => renderRewardItem(reward, levelGroup.level))}
         </View>
       );
@@ -603,21 +591,21 @@ const MerchantRewardsScreen = ({ navigation }) => {
           {renderLevelCard()}
           {renderHowItWorks()}
           {renderCategoryTabs()}
-          
+
           <View style={styles.rewardsSection}>
             <Text style={styles.rewardsSectionTitle}>Premios por Nivel</Text>
             {renderRewardsByLevel()}
           </View>
         </Animated.View>
       </ScrollView>
-      
+
       {/* Modal de información */}
       {renderInfoModal()}
     </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: {
     flex: 1,
     backgroundColor: '#FFF9F4',
@@ -674,7 +662,7 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontWeight: '600',
   },
-  
+
   // Level Card
   levelCard: {
     margin: 16,
@@ -992,7 +980,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
-  
+
   // Modal styles
   modalOverlay: {
     flex: 1,
@@ -1136,4 +1124,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default MerchantRewardsScreen;
+export default withAppTheme(MerchantRewardsScreen);

@@ -1,18 +1,11 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 /**
  * MerchantTipsModal - Modal con tips aleatorios para comercios
  * Se muestra cada vez que el comercio entra a la app
  */
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Modal,
-  TouchableOpacity,
-  Animated,
-  Dimensions,
-  ScrollView,
-} from 'react-native';
+import { Modal, Animated, Dimensions } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { COLORS, SPACING, SHADOWS } from '../src/constants/theme';
 
@@ -194,7 +187,7 @@ const MerchantTipsModal = ({ visible, onClose }) => {
       const shuffled = [...ALL_TIPS].sort(() => Math.random() - 0.5);
       setTips(shuffled.slice(0, 3));
       setCurrentIndex(0);
-      
+
       // Animación de entrada
       Animated.parallel([
         Animated.timing(fadeAnim, {
@@ -231,7 +224,7 @@ const MerchantTipsModal = ({ visible, onClose }) => {
           useNativeDriver: true,
         }),
       ]).start();
-      
+
       setCurrentIndex(prev => prev + 1);
     } else {
       handleClose();
@@ -261,7 +254,7 @@ const MerchantTipsModal = ({ visible, onClose }) => {
       onRequestClose={handleClose}
     >
       <Animated.View style={[styles.overlay, { opacity: fadeAnim }]}>
-        <Animated.View 
+        <Animated.View
           style={[
             styles.container,
             { transform: [{ translateY: slideAnim }] },
@@ -284,10 +277,10 @@ const MerchantTipsModal = ({ visible, onClose }) => {
             <View style={styles.iconContainer}>
               <Ionicons name={currentTip.icon} size={40} color={COLORS.primary} />
             </View>
-            
+
             <Text style={styles.title}>{currentTip.title}</Text>
             <Text style={styles.text}>{currentTip.text}</Text>
-            
+
             <View style={styles.categoryBadge}>
               <Text style={styles.categoryText}>{currentTip.category}</Text>
             </View>
@@ -312,15 +305,15 @@ const MerchantTipsModal = ({ visible, onClose }) => {
             <TouchableOpacity style={styles.skipButton} onPress={handleClose}>
               <Text style={styles.skipText}>Saltar todos</Text>
             </TouchableOpacity>
-            
+
             <TouchableOpacity style={styles.nextButton} onPress={handleNext}>
               <Text style={styles.nextText}>
                 {isLast ? '¡Empezar!' : 'Siguiente'}
               </Text>
-              <Ionicons 
-                name={isLast ? 'rocket' : 'arrow-forward'} 
-                size={18} 
-                color={COLORS.white} 
+              <Ionicons
+                name={isLast ? 'rocket' : 'arrow-forward'}
+                size={18}
+                color={COLORS.white}
               />
             </TouchableOpacity>
           </View>
@@ -330,7 +323,7 @@ const MerchantTipsModal = ({ visible, onClose }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.6)',
@@ -464,4 +457,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default MerchantTipsModal;
+export default withAppTheme(MerchantTipsModal);

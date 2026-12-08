@@ -1,17 +1,8 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import ProfileAvatar from '../components/ProfileAvatar';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 import React, { useState } from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  Alert, 
-  ScrollView, 
-  Image, 
-  TouchableOpacity,
-  TextInput,
-  Platform,
-  StatusBar,
-  ActivityIndicator 
-} from 'react-native';
+import { Alert, Image, Platform, StatusBar, ActivityIndicator } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import AvatarIconPicker from '../components/AvatarIconPicker';
@@ -96,7 +87,7 @@ const EditProfileScreen = ({ route, navigation }) => {
       if (telefono) form.append('telefono', telefono);
       if (direccion) form.append('direccion', direccion);
       if (ciudad) form.append('ciudad', ciudad);
-      if (selectedAvatarId) form.append('avatar_icon_id', selectedAvatarId);
+      form.append('avatar_icon_id', selectedAvatarId||'');
       if (fotoPerfil) {
         const filename = fotoPerfil.split('/').pop();
         const ext = filename?.split('.').pop();
@@ -138,7 +129,7 @@ const EditProfileScreen = ({ route, navigation }) => {
       quality: 0.8,
     });
     if (!result.canceled) {
-      setFotoPerfil(result.assets[0].uri);
+      setFotoPerfil(result.assets[0].uri);setSelectedAvatarId(null);
     }
   };
 
@@ -174,11 +165,11 @@ const EditProfileScreen = ({ route, navigation }) => {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
-      
+      <StatusBar barStyle={isAppDark()?"light-content":"dark-content"} backgroundColor={COLORS.background} />
+
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.backButton}
           onPress={() => navigation.goBack()}
         >
@@ -188,7 +179,7 @@ const EditProfileScreen = ({ route, navigation }) => {
         <View style={styles.headerRight} />
       </View>
 
-      <ScrollView 
+      <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -200,17 +191,17 @@ const EditProfileScreen = ({ route, navigation }) => {
             {selectedAvatarId ? (
               (() => {
                 const avatar = getAvatarById(selectedAvatarId);
-                const IconComp = avatar.iconSet === 'material' 
-                  ? MaterialCommunityIcons 
+                const IconComp = avatar.iconSet === 'material'
+                  ? MaterialCommunityIcons
                   : Ionicons;
                 return (
                   <View style={[styles.avatarIcon, { backgroundColor: avatar.backgroundColor }]}>
-                    <IconComp name={avatar.icon} size={48} color={avatar.color} />
+                    <ProfileAvatar avatar={avatar} size={80}/>
                   </View>
                 );
               })()
-            ) : fotoPerfil ? (
-              <Image source={{ uri: fotoPerfil }} style={styles.avatarImage} />
+            ) : (fotoPerfil||profile.foto_perfil) ? (
+              <Image source={{ uri: fotoPerfil||(profile.foto_perfil?.startsWith('http')?profile.foto_perfil:(api.defaults.baseURL.replace(/\/?api$/,'')+profile.foto_perfil)) }} style={styles.avatarImage} />
             ) : (
               <View style={styles.avatarPlaceholder}>
                 <Text style={styles.avatarInitial}>
@@ -218,7 +209,7 @@ const EditProfileScreen = ({ route, navigation }) => {
                 </Text>
               </View>
             )}
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.editAvatarButton}
               onPress={() => setShowAvatarPicker(true)}
             >
@@ -231,7 +222,7 @@ const EditProfileScreen = ({ route, navigation }) => {
         {/* Información Personal */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Información Personal</Text>
-          
+
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>Nombre Completo</Text>
             <View style={styles.inputContainer}>
@@ -278,7 +269,7 @@ const EditProfileScreen = ({ route, navigation }) => {
         {/* Ubicación */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Ubicación</Text>
-          
+
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>Dirección</Text>
             <View style={styles.inputContainer}>
@@ -311,13 +302,13 @@ const EditProfileScreen = ({ route, navigation }) => {
         {/* Foto de Perfil */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Foto de Perfil</Text>
-          
-          <TouchableOpacity 
+
+          <TouchableOpacity
             style={styles.photoPickerCard}
             onPress={handlePickImage}
           >
             {fotoPerfil ? (
-              <Image source={{ uri: fotoPerfil }} style={styles.photoPreview} />
+              <Image source={{ uri: fotoPerfil||(profile.foto_perfil?.startsWith('http')?profile.foto_perfil:(api.defaults.baseURL.replace(/\/?api$/,'')+profile.foto_perfil)) }} style={styles.photoPreview} />
             ) : (
               <View style={styles.photoPlaceholder}>
                 <Ionicons name="camera-outline" size={32} color={COLORS.textLight} />
@@ -359,7 +350,7 @@ const EditProfileScreen = ({ route, navigation }) => {
             </View>
             <Text style={styles.sectionTitle}>Cambiar Contraseña</Text>
           </View>
-          
+
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>Contraseña Actual</Text>
             <View style={styles.inputContainer}>
@@ -426,7 +417,7 @@ const EditProfileScreen = ({ route, navigation }) => {
           visible={showAvatarPicker}
           onClose={() => setShowAvatarPicker(false)}
           onSelect={(avatarId) => {
-            setSelectedAvatarId(avatarId);
+            setSelectedAvatarId(avatarId);setFotoPerfil(null);
             setShowAvatarPicker(false);
           }}
           currentAvatarId={selectedAvatarId}
@@ -436,7 +427,7 @@ const EditProfileScreen = ({ route, navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -670,4 +661,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default EditProfileScreen;
+export default withAppTheme(EditProfileScreen);

@@ -1,5 +1,7 @@
+import {AppView as View,AppFlatList as FlatList} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, StatusBar } from 'react-native';
+import { ActivityIndicator, StatusBar } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import api from '../services/api'; // El interceptor se encarga del token
@@ -48,7 +50,7 @@ const StoreProductsScreen = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+      <StatusBar barStyle={isAppDark()?"light-content":"dark-content"} backgroundColor="#FFFFFF" />
       <FlatList
         data={products}
         keyExtractor={(item) => item.id.toString()}
@@ -56,8 +58,8 @@ const StoreProductsScreen = () => {
         ListHeaderComponent={
           <>
             <Text style={styles.title}>Mis Productos</Text>
-            <StyledButton 
-              title="Añadir Nuevo Producto" 
+            <StyledButton
+              title="Añadir Nuevo Producto"
               onPress={() => navigation.navigate('AddProduct')}
               style={{ marginHorizontal: 20, marginBottom: 20 }}
             />
@@ -70,7 +72,7 @@ const StoreProductsScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: { flex: 1, backgroundColor: '#f8f9fa' },
   title: { fontSize: 28, fontWeight: 'bold', textAlign: 'center', marginBottom: 20 },
   productItem: { backgroundColor: '#fff', padding: 15, marginBottom: 15, marginHorizontal: 20, borderRadius: 8, elevation: 2 },
@@ -80,4 +82,4 @@ const styles = StyleSheet.create({
   emptyText: { textAlign: 'center', marginTop: 50, fontSize: 16, color: 'gray' },
 });
 
-export default StoreProductsScreen;
+export default withAppTheme(StoreProductsScreen);

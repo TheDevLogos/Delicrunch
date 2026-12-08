@@ -1,12 +1,14 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../../theme/runtime';
 import React, { useState, useCallback } from 'react';
-import { View,Text,ScrollView,TouchableOpacity,ActivityIndicator,StyleSheet,RefreshControl,Linking,Alert } from 'react-native';
+import { ActivityIndicator, RefreshControl, Linking, Alert } from 'react-native';
 import SafeAreaView from '../../components/ScreenSafeArea';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../../services/api';
 import { COLORS,COMMON_STYLES } from '../../src/constants/theme';
 const statuses={pending:'Nueva',contacted:'Contactado',scheduled:'Visita acordada',closed:'Cerrada'};
-export default function AdminVisitsScreen({navigation}) {
+function AdminVisitsScreen({navigation}) {
  const [items,setItems]=useState([]);const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [busy,setBusy]=useState(null);const [filter,setFilter]=useState('pending');
  const load=useCallback(async()=>{setLoading(true);try{const r=await api.get('/business-visits');setItems(r.data.requests);setError('');}catch{setError('No se pudo cargar el buzón. Desliza para reintentar.');}finally{setLoading(false);}},[]);
  useFocusEffect(useCallback(()=>{load();},[load]));
@@ -18,4 +20,6 @@ export default function AdminVisitsScreen({navigation}) {
  {items.filter(i=>filter==='all'||i.status==='pending').map(item=><View style={s.card} key={item.id}><Text style={s.badge}>{statuses[item.status]} · {new Date(item.created_at).toLocaleDateString('es-MX')}</Text><Text style={s.business}>{item.business_name}</Text><Text style={s.copy}>{item.contact_name} · {item.phone}</Text>{!!item.email&&<Text style={s.copy}>{item.email}</Text>}<Text style={s.copy}>{item.address}, {item.city}</Text>{!!item.preferred_time&&<Text style={s.copy}>Horario: {item.preferred_time}</Text>}{!!item.notes&&<Text style={s.copy}>{item.notes}</Text>}<TouchableOpacity onPress={()=>call(item.phone)} style={s.call}><Ionicons name="call-outline" size={18} color={COLORS.primary}/><Text style={{color:COLORS.primary,fontWeight:'700'}}>Contactar al negocio</Text></TouchableOpacity><View style={s.filters}>{Object.entries(statuses).filter(([status])=>status!==item.status).map(([status,label])=><TouchableOpacity key={status} disabled={busy===item.id} onPress={()=>update(item.id,status)} style={s.chip}><Text style={{color:COLORS.text,fontSize:12}}>{label}</Text></TouchableOpacity>)}</View>{busy===item.id&&<ActivityIndicator color={COLORS.primary}/>}</View>)}
  </ScrollView></SafeAreaView>;
 }
-const s=StyleSheet.create({root:{flex:1,backgroundColor:COLORS.background},header:{flexDirection:'row',alignItems:'center',gap:15,padding:20},title:{flex:1,fontSize:23,fontWeight:'800',color:COLORS.text},content:{padding:16,paddingBottom:35},card:{...COMMON_STYLES.card,marginBottom:14},filters:{flexDirection:'row',flexWrap:'wrap',gap:8,paddingHorizontal:16,paddingVertical:10},chip:{paddingHorizontal:13,paddingVertical:10,borderRadius:20,backgroundColor:COLORS.primarySoft},badge:{color:COLORS.primary,fontSize:12,fontWeight:'700',marginBottom:8},business:{fontSize:19,fontWeight:'800',color:COLORS.text,marginBottom:8},copy:{fontSize:14,lineHeight:21,color:COLORS.textSecondary,marginBottom:6},call:{flexDirection:'row',gap:8,alignItems:'center',paddingVertical:12}});
+const s=createAppStyles({root:{flex:1,backgroundColor:COLORS.background},header:{flexDirection:'row',alignItems:'center',gap:15,padding:20},title:{flex:1,fontSize:23,fontWeight:'800',color:COLORS.text},content:{padding:16,paddingBottom:35},card:{...COMMON_STYLES.card,marginBottom:14},filters:{flexDirection:'row',flexWrap:'wrap',gap:8,paddingHorizontal:16,paddingVertical:10},chip:{paddingHorizontal:13,paddingVertical:10,borderRadius:20,backgroundColor:COLORS.primarySoft},badge:{color:COLORS.primary,fontSize:12,fontWeight:'700',marginBottom:8},business:{fontSize:19,fontWeight:'800',color:COLORS.text,marginBottom:8},copy:{fontSize:14,lineHeight:21,color:COLORS.textSecondary,marginBottom:6},call:{flexDirection:'row',gap:8,alignItems:'center',paddingVertical:12}});
+
+export default withAppTheme(AdminVisitsScreen);

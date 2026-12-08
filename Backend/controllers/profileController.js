@@ -57,7 +57,7 @@ exports.getLoggedInUserProfile = asyncHandler(async (req, res, next) => {
             p.telefono,
             p.direccion,
             p.ciudad,
-            p.foto_perfil,
+            p.foto_perfil,p.avatar_icon_id,
             p.preferencias_alimentarias,
             p.total_pedidos,
             p.total_ahorrado,
@@ -91,6 +91,8 @@ exports.updateLoggedInUserProfile = asyncHandler(async (req, res, next) => {
 
     const { nombre, telefono, direccion, ciudad } = req.body;
     const fotoFile = req.file;
+    const avatarId=req.body.avatar_icon_id;
+    if(avatarId!=null&&avatarId!==''&&!/^(deli_(food|drinks|kitchen|animals|eco|fun)_[1-5]|[a-z_]{2,40})$/.test(String(avatarId)))return res.status(400).json({msg:'Avatar inválido.'});
 
     const client=await pool.connect();
     await client.query('BEGIN');
@@ -127,6 +129,7 @@ exports.updateLoggedInUserProfile = asyncHandler(async (req, res, next) => {
             [userId, telefono || null, direccion || null, ciudad || null, foto_perfil]
         );
 
+        if(avatarId!=null||fotoFile){await client.query('UPDATE profiles SET avatar_icon_id=$2 WHERE user_id=$1',[userId,fotoFile?null:(avatarId||null)]);upsertResult.rows[0].avatar_icon_id=fotoFile?null:(avatarId||null);}
         await client.query('COMMIT');
 
         res.json({ msg: 'Perfil actualizado correctamente', profile: upsertResult.rows[0] });
@@ -293,58 +296,14 @@ exports.getLeaderboard = asyncHandler(async (req, res, next) => {
     };
     const calcTier = (level) => LEVEL_TIER[Math.min(level - 1, LEVEL_TIER.length - 1)] || 'BRONZE';
 
-    // Top 20 compradores por XP (incluye compradores, clientes y roles nulos)
-    const topResult = await pool.query(`
-        SELECT
-            u.id,
-            SPLIT_PART(u.nombre, ' ', 1) AS nickname,
-            COALESCE(p.total_xp, 0) AS xp
-        FROM users u
-        LEFT JOIN profiles p ON u.id = p.user_id
-        WHERE u.rol IN ('comprador', 'buyer', 'cliente') OR u.rol IS NULL
-        ORDER BY COALESCE(p.total_xp, 0) DESC
-        LIMIT 20
-    `);
+    const page=Number(req.query.page||1),limit=20;
+    if(!Number.isSafeInteger(page)||page<1||page>100000)return res.status(400).json({msg:'Página de ranking inválida.'});
+    const result=await pool.query(require('../domain/leaderboard').rankingSql,[userId,(page-1)*limit,limit]);
+    const data=result.rows[0],convert=row=>{const xp=Number(row.xp)||0,level=calcLevel(xp);return {...row,xp,level,tier:calcTier(level)};};
+    const leaderboard=(data.leaderboard||[]).map(convert);
+    const userRank=data.user_rank?convert(data.user_rank):null;
 
-    const leaderboard = topResult.rows.map((row, idx) => {
-        const xp = parseInt(row.xp) || 0;
-        const level = calcLevel(xp);
-        return {
-            id: row.id,
-            nickname: row.nickname || 'Usuario',
-            xp,
-            level,
-            tier: calcTier(level),
-            rank: idx + 1,
-        };
-    });
-
-    // Posición global del usuario actual
-    const rankResult = await pool.query(`
-        SELECT COUNT(*) + 1 AS user_rank
-        FROM users u
-        LEFT JOIN profiles p ON u.id = p.user_id
-        WHERE (u.rol IN ('comprador', 'buyer', 'cliente') OR u.rol IS NULL)
-          AND COALESCE(p.total_xp, 0) > (
-              SELECT COALESCE(p2.total_xp, 0) FROM profiles p2 WHERE p2.user_id = $1
-          )
-    `, [userId]);
-
-    const userProfileRes = await pool.query(
-        'SELECT COALESCE(total_xp, 0) AS xp FROM profiles WHERE user_id = $1',
-        [userId]
-    );
-    const userXP = parseInt((userProfileRes.rows[0] || {}).xp) || 0;
-    const userLevel = calcLevel(userXP);
-
-    const userRank = {
-        rank: parseInt(rankResult.rows[0].user_rank) || null,
-        xp: userXP,
-        level: userLevel,
-        tier: calcTier(userLevel),
-    };
-
-    res.json({ leaderboard, userRank });
+    res.json({leaderboard,userRank,total:Number(data.total),page,hasMore:page*limit<Number(data.total)});
 });
 
 exports.uploadImageBuffer=uploadToSupabase;

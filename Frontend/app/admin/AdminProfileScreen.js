@@ -1,16 +1,8 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../../theme/runtime';
+import ProfileAvatar from '../../components/ProfileAvatar';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../../theme/runtime';
 import React, { useState, useCallback } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ActivityIndicator,
-  ScrollView,
-  TouchableOpacity,
-  Platform,
-  StatusBar,
-  Image,
-  Alert,
-} from 'react-native';
+import { ActivityIndicator, Platform, StatusBar, Image, Alert } from 'react-native';
 import SafeAreaView from '../../components/ScreenSafeArea';
 import { useFocusEffect, useNavigation, CommonActions } from '@react-navigation/native';
 import { Ionicons, MaterialCommunityIcons, FontAwesome5 } from '@expo/vector-icons';
@@ -161,7 +153,7 @@ const AdminProfileScreen = () => {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
+      <StatusBar barStyle={isAppDark()?"light-content":"dark-content"} backgroundColor={COLORS.background} />
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
 
         {/* Header con badge de SuperAdmin */}
@@ -180,7 +172,7 @@ const AdminProfileScreen = () => {
                   : Ionicons;
                 return (
                   <View style={[styles.avatarIconContainer, { backgroundColor: avatar.backgroundColor }]}>
-                    <IconComp name={avatar.icon} size={44} color={avatar.color} />
+                    <ProfileAvatar avatar={avatar} size={80}/>
                   </View>
                 );
               })()
@@ -323,7 +315,7 @@ const AdminProfileScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -611,4 +603,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default AdminProfileScreen;
+export default withAppTheme(AdminProfileScreen);

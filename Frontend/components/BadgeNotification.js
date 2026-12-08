@@ -1,16 +1,10 @@
+import {AppView as View,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 /**
  * BadgeNotification - Notificación animada al desbloquear una insignia
  */
 import React, { useEffect, useRef } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Animated,
-  TouchableOpacity,
-  Dimensions,
-  Platform,
-} from 'react-native';
+import { Animated, Dimensions, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { COLORS, TYPOGRAPHY, SPACING, BORDERS } from '../src/constants/theme';
@@ -94,7 +88,7 @@ const BadgeNotification = ({ badge, visible, onDismiss }) => {
   });
 
   return (
-    <Animated.View 
+    <Animated.View
       style={[
         styles.container,
         {
@@ -103,7 +97,7 @@ const BadgeNotification = ({ badge, visible, onDismiss }) => {
         },
       ]}
     >
-      <TouchableOpacity 
+      <TouchableOpacity
         style={styles.card}
         activeOpacity={0.95}
         onPress={handleDismiss}
@@ -111,16 +105,16 @@ const BadgeNotification = ({ badge, visible, onDismiss }) => {
         {/* Confetti effect placeholder */}
         <View style={styles.confettiContainer}>
           {[...Array(8)].map((_, i) => (
-            <View 
-              key={i} 
+            <View
+              key={i}
               style={[
-                styles.confetti, 
-                { 
+                styles.confetti,
+                {
                   backgroundColor: ['#FFD700', '#FF6B35', '#34C759', '#007AFF', '#AF52DE'][i % 5],
                   left: `${10 + (i * 11)}%`,
                   transform: [{ rotate: `${i * 45}deg` }],
                 }
-              ]} 
+              ]}
             />
           ))}
         </View>
@@ -131,13 +125,13 @@ const BadgeNotification = ({ badge, visible, onDismiss }) => {
         </View>
 
         {/* Badge Icon */}
-        <Animated.View 
+        <Animated.View
           style={[
-            styles.badgeContainer, 
+            styles.badgeContainer,
             { borderColor: tierColor },
           ]}
         >
-          <Animated.View 
+          <Animated.View
             style={[
               styles.shineOverlay,
               { opacity: shineOpacity },
@@ -162,7 +156,7 @@ const BadgeNotification = ({ badge, visible, onDismiss }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: {
     position: 'absolute',
     top: 0,
@@ -261,4 +255,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default BadgeNotification;
+export default withAppTheme(BadgeNotification);

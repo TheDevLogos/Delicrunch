@@ -1,17 +1,7 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 import React, { useState, useEffect } from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  Alert, 
-  TextInput, 
-  TouchableOpacity,
-  ScrollView,
-  ActivityIndicator,
-  Platform,
-  StatusBar,
-  Image 
-} from 'react-native';
+import { Alert, ActivityIndicator, Platform, StatusBar, Image } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -66,8 +56,8 @@ const StarRating = ({ rating, setRating, size = 48, disabled = false }) => {
   return (
     <View style={styles.starContainer}>
       {[1, 2, 3, 4, 5].map((star) => (
-        <TouchableOpacity 
-          key={star} 
+        <TouchableOpacity
+          key={star}
           onPress={() => !disabled && setRating(star)}
           style={styles.starButton}
           disabled={disabled}
@@ -128,7 +118,7 @@ const LeaveReviewScreen = ({ route, navigation }) => {
     try {
       // Solicitar permisos
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      
+
       if (status !== 'granted') {
         Alert.alert(
           'Permisos requeridos',
@@ -149,7 +139,7 @@ const LeaveReviewScreen = ({ route, navigation }) => {
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const selectedImage = result.assets[0];
-        
+
         // Limitar a 3 imágenes máximo
         if (images.length >= 3) {
           Alert.alert(
@@ -172,7 +162,7 @@ const LeaveReviewScreen = ({ route, navigation }) => {
   const takePhoto = async () => {
     try {
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
-      
+
       if (status !== 'granted') {
         Alert.alert(
           'Permisos requeridos',
@@ -190,7 +180,7 @@ const LeaveReviewScreen = ({ route, navigation }) => {
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const photo = result.assets[0];
-        
+
         if (images.length >= 3) {
           Alert.alert(
             'Límite alcanzado',
@@ -230,7 +220,7 @@ const LeaveReviewScreen = ({ route, navigation }) => {
   const handleSubmitReview = async () => {
     if (rating === 0) {
       Alert.alert(
-        'Calificación Requerida', 
+        'Calificación Requerida',
         'Por favor, selecciona al menos una estrella para continuar.',
         [{ text: 'Entendido', style: 'default' }]
       );
@@ -251,7 +241,7 @@ const LeaveReviewScreen = ({ route, navigation }) => {
         images.forEach((image, index) => {
           const uriParts = image.uri.split('.');
           const fileType = uriParts[uriParts.length - 1];
-          
+
           formData.append('images', {
             uri: Platform.OS === 'ios' ? image.uri.replace('file://', '') : image.uri,
             name: `review_${Date.now()}_${index}.${fileType}`,
@@ -268,17 +258,17 @@ const LeaveReviewScreen = ({ route, navigation }) => {
       });
 
       Alert.alert(
-        '¡Gracias por tu opinión!', 
+        '¡Gracias por tu opinión!',
         'Tu reseña ayuda a otros usuarios a tomar mejores decisiones.',
-        [{ 
-          text: 'Continuar', 
-          onPress: () => navigation.goBack() 
+        [{
+          text: 'Continuar',
+          onPress: () => navigation.goBack()
         }]
       );
 
     } catch (error) {
       logger.error(error, 'handleSubmitReview');
-      const errorMessage = error.response?.data?.msg || 
+      const errorMessage = error.response?.data?.msg ||
         'No se pudo enviar tu reseña. Es posible que ya hayas dejado una para este pedido.';
       Alert.alert('Error', errorMessage);
     } finally {
@@ -291,11 +281,11 @@ const LeaveReviewScreen = ({ route, navigation }) => {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
-      
+      <StatusBar barStyle={isAppDark()?"light-content":"dark-content"} backgroundColor={COLORS.background} />
+
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.backButton}
           onPress={() => navigation.goBack()}
         >
@@ -305,7 +295,7 @@ const LeaveReviewScreen = ({ route, navigation }) => {
         <View style={styles.headerRight} />
       </View>
 
-      <ScrollView 
+      <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -373,7 +363,7 @@ const LeaveReviewScreen = ({ route, navigation }) => {
               <Text style={styles.sectionSubtitle}>
                 Las fotos ayudan a otros usuarios a ver el producto
               </Text>
-              
+
               <View style={styles.imagesContainer}>
                 {images.map((image, index) => (
                   <View key={index} style={styles.imageWrapper}>
@@ -386,7 +376,7 @@ const LeaveReviewScreen = ({ route, navigation }) => {
                     </TouchableOpacity>
                   </View>
                 ))}
-                
+
                 {images.length < 3 && (
                   <TouchableOpacity
                     style={styles.addPhotoButton}
@@ -404,7 +394,7 @@ const LeaveReviewScreen = ({ route, navigation }) => {
                   </TouchableOpacity>
                 )}
               </View>
-              
+
               {images.length > 0 && (
                 <Text style={styles.photoHint}>
                   {images.length}/3 fotos • Puedes agregar hasta 3 fotos
@@ -461,7 +451,7 @@ const LeaveReviewScreen = ({ route, navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -718,4 +708,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default LeaveReviewScreen;
+export default withAppTheme(LeaveReviewScreen);

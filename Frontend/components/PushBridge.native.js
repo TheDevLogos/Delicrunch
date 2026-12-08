@@ -1,7 +1,9 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 import {useLaunchIntro} from './LaunchIntroContext';
 import {registerDevice} from '../services/devicePush';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View, Platform, AppState } from 'react-native';
+import { ActivityIndicator, Modal, Platform, AppState } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { useAuth } from '../contexts/AuthContext';
 import { navigationRef } from '../navigation/navigationRef';
@@ -17,7 +19,7 @@ Notifications.setNotificationHandler({
 });
 
 
-export default function PushBridge() {
+function PushBridge() {
   const { user } = useAuth();
   const introVisible=useLaunchIntro();
   const [order, setOrder] = useState(null);
@@ -134,7 +136,7 @@ export default function PushBridge() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   backdrop: { flex: 1, backgroundColor: 'rgba(24,16,12,0.74)' }, center: { flexGrow: 1, justifyContent: 'center', padding: 20 },
   card: { width: '100%', maxWidth: 520, alignSelf: 'center', backgroundColor: '#fff', padding: 24, borderRadius: 24 },
   eyebrow: { color: COLORS.primary, fontSize: 12, fontWeight: '800', letterSpacing: 2 },
@@ -145,3 +147,5 @@ const styles = StyleSheet.create({
   button: { backgroundColor: COLORS.primary, borderRadius: 14, minHeight: 52, alignItems: 'center', justifyContent: 'center', marginTop: 20 },
   buttonText: { color: '#fff', fontWeight: '800', fontSize: 16 }, close: { alignItems: 'center', padding: 15 }, closeText: { color: COLORS.textSecondary, fontWeight: '700' },
 });
+
+export default withAppTheme(PushBridge);

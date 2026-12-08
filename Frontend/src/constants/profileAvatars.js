@@ -495,6 +495,12 @@ export const PROFILE_AVATARS = [
   },
 ];
 
+// Five Deli templates for each category; legacy IDs remain readable.
+const DELI_TEMPLATES={food:[['pizza','Pizzero'],['fast-food','Taquero'],['nutrition','Panadero'],['ice-cream','Dulcero'],['restaurant','Gourmet']],drinks:[['cafe','Cafetero'],['water','Refrescante'],['wine','Brindis'],['sunny','Jugo'],['snow','Frappé']],kitchen:[['restaurant','Chef'],['flame','Parrillero'],['timer','Repostero'],['sparkles','Creativo'],['basket','Cocinero']],animals:[['paw','Huellitas'],['bug','Abejita'],['fish','Marino'],['leaf','Bosque'],['heart','Amigable']],eco:[['leaf','Guardián'],['earth','Planeta'],['flower','Jardinero'],['water','Océano'],['sunny','Solar']],fun:[['rocket','Explorador'],['star','Estrella'],['musical-notes','Musical'],['happy','Alegre'],['trophy','Campeón']]};
+const palettes=[['#C95414','#FFE0BB'],['#6948AA','#E9DDFB'],['#207351','#D3F3DD'],['#156489','#DAF0FF'],['#AC3663','#FFE0ED']];
+export const DELI_AVATARS=Object.entries(DELI_TEMPLATES).flatMap(([category,items])=>items.map(([icon,label],i)=>({id:`deli_${category}_${i+1}`,mascot:true,icon,iconSet:'ionicons',color:palettes[i][0],backgroundColor:palettes[i][1],label:`Deli ${label}`,category,tilt:(i-2)*4})));
+PROFILE_AVATARS.unshift(...DELI_AVATARS);
+
 // Categorías de iconos actualizadas
 export const AVATAR_CATEGORIES = [
   { id: 'all', label: 'Todos', icon: 'apps' },
@@ -513,8 +519,8 @@ export const getAvatarById = (id) => {
 
 // Filtrar avatares por categoría
 export const getAvatarsByCategory = (category) => {
-  if (category === 'all') return PROFILE_AVATARS;
-  return PROFILE_AVATARS.filter(a => a.category === category);
+  if (category === 'all') return DELI_AVATARS;
+  return DELI_AVATARS.filter(a => a.category === category);
 };
 
 // Avatar por defecto (pizza divertida)

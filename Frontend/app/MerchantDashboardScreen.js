@@ -1,23 +1,12 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 /**
  * MerchantDashboardScreen - Panel Principal para Comercios
  * Muestra métricas, pedidos pendientes, ganancias y acciones rápidas
  */
 import React, { useState, useCallback, useEffect } from 'react';
 import { subscribeNewOrders } from '../services/orderEvents';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  RefreshControl,
-  Dimensions,
-  Platform,
-  StatusBar,
-  ActivityIndicator,
-  Image,
-  ImageBackground,
-} from 'react-native';
+import { RefreshControl, Dimensions, Platform, StatusBar, ActivityIndicator, Image, ImageBackground } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -88,7 +77,7 @@ const MerchantDashboardScreen = () => {
       const lastShown = await AsyncStorage.getItem('@merchant_tips_shown');
       const localDay=value=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chihuahua',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
         const today = localDay(new Date());
-      
+
       // Mostrar tips si no se han mostrado hoy
       if (lastShown !== today) {
         setShowTips(true);
@@ -101,19 +90,19 @@ const MerchantDashboardScreen = () => {
 
   const loadDashboardData = async () => {
     try {
-      
+
       // Cargar info de tienda
       const profileRes = await api.get('/profiles/me');
       setStoreInfo(profileRes.data);
 
-      // Cargar 
+      // Cargar
       // Cargar métricas de productos
       try {
         const productsRes = await api.get('/products/mystore');
         const products = productsRes.data || [];
         const activeProducts = products.filter(p => p.activo);
         const lowStock = products.filter(p => p.cantidad_disponible <= 3);
-        
+
         setMetrics(prev => ({
           ...prev,
           productosActivos: activeProducts.length,
@@ -132,7 +121,7 @@ const MerchantDashboardScreen = () => {
       try {
         const ordersRes = await api.get('/orders/mystoreorders');
         const orders = ordersRes.data || [];
-        
+
         const localDay=value=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chihuahua',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
         const today = localDay(new Date());
         const todayOrders = orders.filter(o =>
@@ -142,13 +131,13 @@ const MerchantDashboardScreen = () => {
           ['confirmado', 'en_preparacion', 'listo'].includes(o.estado)
         );
         const completed = orders.filter(o => o.estado === 'recogido'&&(o.metodo_pago==='efectivo'||o.dc_payment_state==='paid'));
-        
+
         // Calcular ventas
         const totalVentas = completed.reduce((sum, o) => sum + parseFloat(o.total || 0), 0);
         const ventasHoy = completed
           .filter(o => localDay(o.fecha_recogida_real||o.created_at)===today)
           .reduce((sum, o) => sum + parseFloat(o.total || 0), 0);
-        
+
         setMetrics(prev => ({
           ...prev,
           totalVentas,
@@ -157,7 +146,7 @@ const MerchantDashboardScreen = () => {
           pedidosHoy: todayOrders.length,
           pedidosCompletados: completed.length,
         }));
-        
+
         setRecentOrders(pending.slice(0, 5));
       } catch (e) {
         // Silenciar error 403 (usuario sin permisos de comercio)
@@ -219,21 +208,21 @@ const MerchantDashboardScreen = () => {
   }
 
   // Obtener imagen de fondo basada en categoría del comercio
-  const backgroundImage = storeInfo?.categoria 
+  const backgroundImage = storeInfo?.categoria
     ? getCategoryBackground(storeInfo.categoria)
     : DEFAULT_BACKGROUNDS[0]; // Fallback si no hay categoría
-    
+
   // Logo del comercio
   const storeLogo = storeInfo?.foto_perfil;
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-      
+
       {/* Modal de Tips */}
-      <MerchantTipsModal 
-        visible={showTips} 
-        onClose={() => setShowTips(false)} 
+      <MerchantTipsModal
+        visible={showTips}
+        onClose={() => setShowTips(false)}
       />
 
       {/* Modal para editar portada */}
@@ -259,7 +248,7 @@ const MerchantDashboardScreen = () => {
       >
         {/* Hero Header con imagen de fondo */}
         <View style={styles.heroContainer}>
-          <ImageBackground 
+          <ImageBackground
             source={{ uri: backgroundImage }}
             style={styles.heroBackground}
             imageStyle={styles.heroBackgroundImage}
@@ -281,7 +270,7 @@ const MerchantDashboardScreen = () => {
                     </View>
                   )}
                 </View>
-                
+
                 <View style={styles.heroTextContainer}>
                   <Text style={styles.heroGreeting}>¡Bienvenido! 👋</Text>
                   <Text style={styles.heroStoreName}>{storeInfo?.nombre_comercio || 'Mi Tienda'}</Text>
@@ -293,14 +282,14 @@ const MerchantDashboardScreen = () => {
                   </View>}
                 </View>
 
-                <TouchableOpacity 
+                <TouchableOpacity
                   style={styles.heroTipsButton}
                   onPress={() => setShowTips(true)}
                 >
                   <Ionicons name="bulb" size={22} color="#FFD700" />
                 </TouchableOpacity>
 
-                <TouchableOpacity 
+                <TouchableOpacity
                   style={styles.heroCoverButton}
                   onPress={() => setShowCoverModal(true)}
                 >
@@ -333,7 +322,7 @@ const MerchantDashboardScreen = () => {
         {/* Métricas Principales */}
         <View style={styles.metricsContainer}>
           <Text style={styles.metricsTitle}>Métricas de Rendimiento</Text>
-          
+
           {/* Fila 1: Métricas financieras principales */}
           <View style={styles.metricsRowPrimary}>
             <View style={[styles.metricCard, styles.metricCardRevenue]}>
@@ -407,7 +396,7 @@ const MerchantDashboardScreen = () => {
 
         {/* Alertas */}
         {metrics.productosBajoStock > 0 && (
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.alertCard}
             onPress={() => navigation.navigate('MisProductos')}
           >
@@ -440,8 +429,8 @@ const MerchantDashboardScreen = () => {
             </View>
           ) : (
             recentOrders.map((order) => (
-              <TouchableOpacity 
-                key={order.id} 
+              <TouchableOpacity
+                key={order.id}
                 style={styles.orderCard}
                 onPress={() => navigation.navigate('Pedidos')}
               >
@@ -475,7 +464,7 @@ const MerchantDashboardScreen = () => {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Acciones Rápidas</Text>
           <View style={styles.quickActions}>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.quickAction}
               onPress={() => navigation.navigate('AddProduct')}
             >
@@ -485,7 +474,7 @@ const MerchantDashboardScreen = () => {
               <Text style={styles.quickActionText}>Nuevo Pack</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.quickAction}
               onPress={() => navigation.navigate('MisProductos')}
             >
@@ -495,7 +484,7 @@ const MerchantDashboardScreen = () => {
               <Text style={styles.quickActionText}>Productos</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.quickAction}
               onPress={() => navigation.navigate('StoreReviews')}
             >
@@ -513,7 +502,7 @@ const MerchantDashboardScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: { flex: 1, backgroundColor: COLORS.background },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background },
   loadingText: { marginTop: 12, fontSize: 16, color: COLORS.textSecondary },
@@ -785,25 +774,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 8,
   },
-  metricValue: { 
-    fontSize: 24, 
-    fontWeight: '800', 
+  metricValue: {
+    fontSize: 24,
+    fontWeight: '800',
     color: COLORS.text,
     marginBottom: 2,
   },
-  metricLabel: { 
-    fontSize: 12, 
-    color: COLORS.textSecondary, 
+  metricLabel: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
     fontWeight: '600',
     marginBottom: 4,
   },
-  metricSubRow: { 
+  metricSubRow: {
     width: '100%',
     gap: 4,
   },
-  metricSub: { 
-    fontSize: 11, 
-    color: COLORS.textSecondary, 
+  metricSub: {
+    fontSize: 11,
+    color: COLORS.textSecondary,
     fontWeight: '500',
   },
 
@@ -870,4 +859,4 @@ const styles = StyleSheet.create({
   quickActionText: { fontSize: 11, color: COLORS.text, fontWeight: '600', textAlign: 'center' },
 });
 
-export default MerchantDashboardScreen;
+export default withAppTheme(MerchantDashboardScreen);

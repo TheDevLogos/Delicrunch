@@ -1,21 +1,9 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity,AppFlatList as FlatList} from '../theme/runtime';
+import {updateMarketingGPS} from '../services/marketingLocation';
+import ProfileAvatar from '../components/ProfileAvatar';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import {
-  StyleSheet,
-  ScrollView,
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  FlatList,
-  Image,
-  ActivityIndicator,
-  RefreshControl,
-  Dimensions,
-  Platform,
-  StatusBar,
-  Alert,
-  Modal,
-} from 'react-native';
+import { Image, ActivityIndicator, RefreshControl, Dimensions, Platform, StatusBar, Alert, Modal } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -36,18 +24,18 @@ const CATEGORY_ICONS = { Todos: 'grid-outline', Tacos: 'restaurant-outline', Piz
 const DiscoverScreen = () => {
   const navigation = useNavigation();
   const { user } = useAuth();
-  const { 
-    userLocation, 
-    isLoadingLocation, 
+  const {
+    userLocation,
+    isLoadingLocation,
     detectLocation,
     nearbyRadius,
     calculateDistance,
   } = useLocation();
-  
+
   // Estado del perfil
   const [userProfile, setUserProfile] = useState(null);
   const backendBase = (api.defaults?.baseURL || '').replace(/\/?api$/, '');
-  
+
   // Estados
   const [products, setProducts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -77,14 +65,14 @@ const DiscoverScreen = () => {
     try {
       const response = await publicApi.get('/products');
       const data = response.data || [];
-      
+
       // Agregar distancia calculada a cada producto
       if (userLocation?.latitude && userLocation?.longitude) {
         const productsWithDistance = data.map(product => {
           // Buscar coordenadas del producto (puede venir de la tienda)
           const lat = parseFloat(product.latitud);
           const lng = parseFloat(product.longitud);
-          
+
           if (!isNaN(lat) && !isNaN(lng)) {
             const distance = calculateDistance(
               userLocation.latitude,
@@ -150,21 +138,20 @@ const DiscoverScreen = () => {
 
   // Handler para detectar ubicación por GPS
   const handleDetectLocation = async () => {
-    const result = await detectLocation();
-    if (result.success) {
-      Alert.alert(
-        '📍 Ubicación actualizada',
-        `Tu ubicación es: ${result.location.fullAddress}`,
-        [{ text: 'OK' }]
-      );
-      fetchProducts();
-    } else {
-      Alert.alert(
-        'Error de ubicación',
-        result.error || 'No se pudo detectar tu ubicación. Verifica los permisos.',
-        [{ text: 'OK' }]
-      );
-    }
+    const result=await detectLocation();
+    if(!result.success){Alert.alert('Ubicación',result.error||'No se pudo detectar tu ubicación.');return;}
+    fetchProducts();
+    if(user?.rol==='comprador'){
+      try{
+        const {data}=await api.get('/marketing/preferences');
+        if(data.preferences.nearby_packs_enabled&&data.preferences.promotions_enabled){
+          await updateMarketingGPS(false,result.location);
+          Alert.alert('GPS y avisos actualizados','Descubre y las ofertas cercanas usarán la misma ubicación.');
+        }else{
+          Alert.alert('GPS actualizado','Para recibir ofertas cercanas activa los avisos en tu perfil.',[{text:'Después'},{text:'Configurar avisos',onPress:()=>navigation.navigate('AccountServices')}]);
+        }
+      }catch(e){Alert.alert('GPS actualizado en Descubre',e.response?.data?.msg||'No se pudo sincronizar con los avisos cercanos. Inténtalo otra vez.');}
+    }else Alert.alert('Ubicación actualizada',result.location.fullAddress);
   };
 
   const filteredProducts = useMemo(() => {
@@ -177,7 +164,7 @@ const DiscoverScreen = () => {
         return productCity.includes(userCity) || userCity.includes(productCity) || productCity === '';
       });
     }
-    
+
     // Luego filtrar por búsqueda
     const term = searchQuery.toLowerCase();
     base = base.filter(p =>
@@ -269,17 +256,17 @@ const DiscoverScreen = () => {
   // Componente de tarjeta de producto horizontal
   const ProductCardHorizontal = ({ product }) => {
     if (!product) return null;
-    
-    const discount = product.precio_original && product.precio_descuento 
+
+    const discount = product.precio_original && product.precio_descuento
       ? Math.round(((product.precio_original - product.precio_descuento) / product.precio_original) * 100)
       : 0;
     const stockLeft = product.cantidad_disponible || 0;
     const rating = typeof product.calificacion_promedio === 'number'
       ? formatNumber(product.calificacion_promedio, 1)
       : null;
-    
+
     return (
-      <TouchableOpacity 
+      <TouchableOpacity
         style={styles.productCard}
         onPress={() => navigation.navigate('ProductDetail', { productId: product.id })}
         activeOpacity={0.9}
@@ -295,7 +282,7 @@ const DiscoverScreen = () => {
           <TouchableOpacity style={styles.favoriteButton} onPress={() => toggleFavorite(product)}>
             <Ionicons name={favoriteIds.includes(product.id) ? 'heart' : 'heart-outline'} size={20} color="#FFFFFF" />
           </TouchableOpacity>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.storeLogoContainer}
             onPress={() => navigation.navigate('StoreProfile', { storeId: product.store_id })}
           >
@@ -366,7 +353,7 @@ const DiscoverScreen = () => {
   const featuredOffer = [...filteredProducts]
     .filter(p => Number(p.cantidad_disponible) > 0 && discountPct(p) > 0)
     .sort((a, b) => discountPct(b) - discountPct(a))[0];
-  
+
   // Renderizar avatar del usuario
   const renderUserAvatar = () => {
     if (userProfile?.avatar_icon_id) {
@@ -374,7 +361,7 @@ const DiscoverScreen = () => {
       const IconComp = avatar.iconSet === 'material' ? MaterialCommunityIcons : Ionicons;
       return (
         <View style={[styles.greetingAvatar, { backgroundColor: avatar.backgroundColor }]}>
-          <IconComp name={avatar.icon} size={22} color={avatar.color} />
+          <ProfileAvatar avatar={avatar} size={46}/>
         </View>
       );
     } else if (userProfile?.foto_perfil) {
@@ -394,11 +381,11 @@ const DiscoverScreen = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
-      
+      <StatusBar barStyle={isAppDark()?"light-content":"dark-content"} backgroundColor={COLORS.background} />
+
       {/* Saludo personalizado */}
       {userProfile && (
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.greetingContainer}
           onPress={() => navigation.navigate('Perfil')}
           activeOpacity={0.7}
@@ -408,15 +395,15 @@ const DiscoverScreen = () => {
             <Text style={styles.greetingText}>
               Hola, <Text style={styles.greetingName}>{firstName}</Text> 👋
             </Text>
-            <Text style={styles.greetingSubtext}>¿Qué vas a rescatar hoy?</Text>
+            <TouchableOpacity accessibilityLabel="Actualizar GPS y DeliPacks cercanos" disabled={isLoadingLocation} onPress={e=>{e.stopPropagation();handleDetectLocation();}} style={{minHeight:44,flexDirection:'row',alignItems:'center',gap:7}}>{isLoadingLocation?<ActivityIndicator color={COLORS.primary}/>:<Ionicons name="locate-outline" size={20} color={COLORS.primary}/>}<Text style={{color:COLORS.primary,fontSize:12,fontWeight:'700'}}>Actualizar GPS</Text></TouchableOpacity><Text style={styles.greetingSubtext}>¿Qué vas a rescatar hoy?</Text>
           </View>
         </TouchableOpacity>
       )}
-      
+
       {/* Header con ubicación */}
       <View style={[styles.header, !userProfile && styles.headerNoGreeting]}>
-        <TouchableOpacity 
-          style={styles.locationContainer} 
+        <TouchableOpacity
+          style={styles.locationContainer}
           onPress={handleDetectLocation}
           disabled={isLoadingLocation}
         >
@@ -435,8 +422,8 @@ const DiscoverScreen = () => {
           </View>
           <Ionicons name="chevron-down" size={16} color={COLORS.text} />
         </TouchableOpacity>
-        
-        <TouchableOpacity 
+
+        <TouchableOpacity
           style={styles.localHaulsButton}
           onPress={() => navigation.navigate('Buscar', { viewMode: 'map' })}
         >
@@ -510,8 +497,8 @@ const DiscoverScreen = () => {
         )}
         <View style={styles.categoryHeading}><Text style={styles.sectionTitle}>Categorías</Text><TouchableOpacity onPress={() => navigation.navigate('Buscar', { viewMode: 'list' })}><Text style={styles.seeAllText}>Explorar todo</Text></TouchableOpacity></View>
         {/* Categorías rápidas */}
-        <ScrollView 
-          horizontal 
+        <ScrollView
+          horizontal
           showsHorizontalScrollIndicator={false}
           style={styles.categoriesScroll}
           contentContainerStyle={styles.categoriesContainer}
@@ -519,7 +506,7 @@ const DiscoverScreen = () => {
             {categoryList.map((cat) => {
               const isActive = selectedCategory === cat;
               return (
-                <TouchableOpacity 
+                <TouchableOpacity
                   key={cat}
                   style={[styles.categoryChip, isActive && styles.categoryChipActive]}
                   onPress={() => setSelectedCategory(cat)}
@@ -533,8 +520,8 @@ const DiscoverScreen = () => {
             })}
         </ScrollView>
 
-        <ProductSection 
-          title="Recomendados para ti" 
+        <ProductSection
+          title="Recomendados para ti"
             products={sections.recommended}
           onSeeAll={() => navigation.navigate('Buscar', { viewMode: 'list' })}
         />
@@ -548,14 +535,14 @@ const DiscoverScreen = () => {
           </View>
         )}
 
-        <ProductSection 
-          title="Ahorra antes de que sea tarde" 
+        <ProductSection
+          title="Ahorra antes de que sea tarde"
             products={sections.saving}
           onSeeAll={() => navigation.navigate('Buscar', { viewMode: 'list' })}
         />
 
-        <ProductSection 
-          title="Nuevos packs" 
+        <ProductSection
+          title="Nuevos packs"
             products={sections.surprise}
           onSeeAll={() => navigation.navigate('Buscar', { viewMode: 'list' })}
         />
@@ -568,9 +555,9 @@ const DiscoverScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: { 
-    flex: 1, 
+const styles = createAppStyles({
+  container: {
+    flex: 1,
     width: '100%',
     maxWidth: 760,
     alignSelf: 'center',
@@ -639,55 +626,55 @@ const styles = StyleSheet.create({
   distanceText: { fontSize: 12, color: '#8E8E93' },
   priceText: { fontSize: 16, fontWeight: '700', color: COLORS.primary },
   // Estilos del saludo personalizado
-  greetingContainer: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    paddingHorizontal: SPACING.md, 
+  greetingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.md,
     paddingTop: 6,
     paddingBottom: Platform.OS === 'android' ? 8 : 8,
     backgroundColor: COLORS.background,
   },
-  greetingAvatar: { 
-    width: 40, 
-    height: 40, 
-    borderRadius: 20, 
-    justifyContent: 'center', 
+  greetingAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
     alignItems: 'center',
     marginRight: 10,
   },
-  greetingAvatarImage: { 
-    width: 40, 
-    height: 40, 
+  greetingAvatarImage: {
+    width: 40,
+    height: 40,
     borderRadius: 20,
     marginRight: 10,
   },
-  greetingAvatarPlaceholder: { 
-    width: 40, 
-    height: 40, 
-    borderRadius: 20, 
-    backgroundColor: COLORS.primary, 
-    justifyContent: 'center', 
+  greetingAvatarPlaceholder: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.primary,
+    justifyContent: 'center',
     alignItems: 'center',
     marginRight: 10,
   },
-  greetingAvatarInitial: { 
-    fontSize: 18, 
-    fontWeight: '700', 
+  greetingAvatarInitial: {
+    fontSize: 18,
+    fontWeight: '700',
     color: '#FFFFFF',
   },
-  greetingTextContainer: { 
+  greetingTextContainer: {
     flex: 1,
   },
-  greetingText: { 
-    fontSize: 15, 
+  greetingText: {
+    fontSize: 15,
     color: COLORS.text,
   },
-  greetingName: { 
-    fontWeight: '700', 
+  greetingName: {
+    fontWeight: '700',
     color: COLORS.primary,
   },
-  greetingSubtext: { 
-    fontSize: 12, 
+  greetingSubtext: {
+    fontSize: 12,
     color: '#8E8E93',
     marginTop: 1,
   },
@@ -720,4 +707,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default DiscoverScreen;
+export default withAppTheme(DiscoverScreen);

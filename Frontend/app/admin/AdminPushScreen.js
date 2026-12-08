@@ -1,12 +1,14 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../../theme/runtime';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, RefreshControl } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import api from '../../services/api';
 import { COLORS } from '../../src/constants/theme';
 
 const audienceLabel = { comprador: 'Clientes', comercio: 'Comercios' };
 
-export default function AdminPushScreen({navigation}) {
+function AdminPushScreen({navigation}) {
   const [purpose,setPurpose]=useState('promotion');
   const [audience, setAudience] = useState('comprador');
   const [title, setTitle] = useState('');
@@ -80,7 +82,7 @@ export default function AdminPushScreen({navigation}) {
   </ScrollView>;
 }
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   page: { flex: 1, backgroundColor: '#FFF9F4' }, content: { padding: 20, paddingBottom: 40 },
   heading: { color: '#261A14', fontSize: 22, fontWeight: '800' }, description: { color: '#6D625B', fontSize: 13, lineHeight: 19, marginTop: 7, marginBottom: 16 },
   segment: { flexDirection: 'row', backgroundColor: '#F2E8DF', borderRadius: 14, padding: 4, marginBottom: 20 }, segmentButton: { flex: 1, paddingVertical: 12, alignItems: 'center', borderRadius: 11 }, segmentSelected: { backgroundColor: COLORS.primary }, segmentText: { color: '#6D625B', fontWeight: '700' }, segmentTextSelected: { color: '#fff' },
@@ -89,3 +91,5 @@ const styles = StyleSheet.create({
   historyHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 32 }, refresh: { color: COLORS.primary, fontWeight: '800' }, empty: { color: '#6D625B', paddingVertical: 20 },
   card: { backgroundColor: '#fff', borderRadius: 16, padding: 16, marginBottom: 10, borderWidth: 1, borderColor: '#F1E7DE' }, cardTitle: { color: '#261A14', fontSize: 16, fontWeight: '800' }, meta: { color: '#81736B', fontSize: 12, marginTop: 5 }, body: { color: '#50443D', marginTop: 10 }, stats: { color: COLORS.primary, fontWeight: '700', fontSize: 12, marginTop: 12 },
 });
+
+export default withAppTheme(AdminPushScreen);

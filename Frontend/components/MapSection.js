@@ -1,11 +1,13 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 
 
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, ScrollView, TouchableOpacity } from 'react-native';
+import { ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SPACING } from '../src/constants/theme';
 
-export default function MapSection({ stores, loading = false }) {
+function MapSection({ stores, loading = false }) {
   const [hasPermission, setHasPermission] = useState(false);
 
   useEffect(() => {
@@ -34,8 +36,8 @@ export default function MapSection({ stores, loading = false }) {
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>🗺️ Tiendas Cercanas</Text>
-      <ScrollView 
-        horizontal 
+      <ScrollView
+        horizontal
         showsHorizontalScrollIndicator={false}
         style={styles.scrollView}
       >
@@ -59,7 +61,7 @@ export default function MapSection({ stores, loading = false }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   section: {
     marginVertical: SPACING.md,
     marginHorizontal: SPACING.md,
@@ -146,3 +148,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 });
+
+export default withAppTheme(MapSection);

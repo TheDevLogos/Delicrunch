@@ -1,25 +1,11 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity,AppFlatList as FlatList} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 /**
  * BrowseScreen - Pantalla de Búsqueda con Mapa y Filtros
  * Muestra tiendas en mapa con marcadores interactivos y sistema de filtros
  */
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import {
-  StyleSheet,
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  FlatList,
-  Image,
-  ActivityIndicator,
-  Dimensions,
-  Platform,
-  StatusBar,
-  Modal,
-  ScrollView,
-  Linking,
-  Alert,
-} from 'react-native';
+import { StyleSheet, Image, ActivityIndicator, Dimensions, Platform, StatusBar, Modal, Linking, Alert } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { useNavigation, useFocusEffect, useRoute } from '@react-navigation/native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -74,16 +60,16 @@ const BrowseScreen = () => {
   const route = useRoute();
   const mapRef = useRef(null);
   const webViewRef = useRef(null);
-  
-  const { 
-    userLocation, 
+
+  const {
+    userLocation,
     isLoadingLocation,
     detectLocation,
     calculateDistance,
     nearbyRadius,
     setNearbyRadius,
   } = useLocation();
-  
+
   // Estados
   const [viewMode, setViewMode] = useState('list');
   const [stores, setStores] = useState([]);
@@ -95,14 +81,14 @@ const BrowseScreen = () => {
   const [favoriteIds, setFavoriteIds] = useState([]);
   const [selectedStore, setSelectedStore] = useState(null);
   const [selectedStoreDetails, setSelectedStoreDetails] = useState(null);
-  
+
   // Filtros
   const [showFilters, setShowFilters] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedPriceRange, setSelectedPriceRange] = useState('all');
   const [selectedDistance, setSelectedDistance] = useState(0);
   const [pickupWindow,setPickupWindow]=useState('all');
-  
+
   // Region del mapa
   const [region, setRegion] = useState({
     latitude: userLocation?.latitude || 28.1910,
@@ -118,7 +104,7 @@ const BrowseScreen = () => {
         publicApi.get('/stores/with-products'),
         publicApi.get('/products'),
       ]);
-      
+
       const storesData = storesRes.data || [];
       const productsData = productsRes.data || [];
 
@@ -130,7 +116,7 @@ const BrowseScreen = () => {
         seen.add(p.id);
         uniqueProducts.push(p);
       }
-      
+
       // Agregar distancia a las tiendas
       const storesWithDistance = storesData.map(store => {
         const lat = parseFloat(store.latitud);
@@ -146,13 +132,13 @@ const BrowseScreen = () => {
         }
         return { ...store, distancia: 999 };
       });
-      
+
       // Agregar distancia a productos
       const productsWithDistance = uniqueProducts.map(product => {
         const store = storesWithDistance.find(s => s.id === product.store_id);
         return { ...product, distancia: store?.distancia || 999 };
       });
-      
+
       setStores(storesWithDistance);
       setProducts(productsWithDistance);
       setFilteredStores(storesWithDistance);
@@ -184,7 +170,7 @@ const BrowseScreen = () => {
       );
 
     }
-    
+
     // Filtrar por categoría
     if (selectedCategory !== 'all') {
       const catQuery = CATEGORIES.find(c=>c.id===selectedCategory)?.name.toLowerCase()||selectedCategory;
@@ -194,7 +180,7 @@ const BrowseScreen = () => {
       );
 
     }
-    
+
     // Filtrar por precio
     if (selectedPriceRange !== 'all') {
       const range = PRICE_RANGES.find(r => r.id === selectedPriceRange);
@@ -205,7 +191,7 @@ const BrowseScreen = () => {
         });
       }
     }
-    
+
     if(pickupWindow!=='all')filtered=filtered.filter(p=>{const start=Number(String(p.hora_recogida_inicio||'14:00').slice(0,2));return pickupWindow==='morning'?start<12:pickupWindow==='afternoon'?start>=12&&start<18:start>=18;});
     // Filtrar por distancia
     if (selectedDistance && userLocation?.latitude) {
@@ -216,11 +202,11 @@ const BrowseScreen = () => {
     // Los marcadores deben representar comercios con packs que pasaron los filtros.
     const visibleStoreIds = new Set(filtered.map(p => String(p.store_id)));
     filteredS = filteredS.filter(s => visibleStoreIds.has(String(s.id)) || (selectedPriceRange==='all'&&pickupWindow==='all'&&!products.some(p=>String(p.store_id)===String(s.id))&&(!searchQuery.trim()||[s.nombre_comercio,...(s.etiquetas||[])].some(t=>String(t||'').toLowerCase().includes(searchQuery.trim().toLowerCase())))&&(selectedCategory==='all'||(s.etiquetas||[]).some(t=>t.toLowerCase().includes(CATEGORIES.find(c=>c.id===selectedCategory)?.name.toLowerCase()||selectedCategory)))));
-    
+
     // Ordenar por distancia
     filtered.sort((a, b) => (a.distancia ?? Infinity) - (b.distancia ?? Infinity));
     filteredS.sort((a, b) => (a.distancia ?? Infinity) - (b.distancia ?? Infinity));
-    
+
     setFilteredProducts(filtered);
     setFilteredStores(filteredS);
   }, [products, stores, searchQuery, selectedCategory, selectedPriceRange, selectedDistance, pickupWindow, userLocation]);
@@ -233,11 +219,11 @@ const BrowseScreen = () => {
     useCallback(() => {
       setIsLoading(true);
       fetchData().finally(() => setIsLoading(false));
-      
+
       // Inicializar desde params
       if (route?.params?.viewMode) setViewMode(route.params.viewMode);
       if (route?.params?.initialSearch) setSearchQuery(route.params.initialSearch);
-      
+
       // Cargar favoritos
       (async () => {
         try {
@@ -246,7 +232,7 @@ const BrowseScreen = () => {
           setFavoriteIds(favs.map(p => p.id));
         } catch (e) {}
       })();
-      
+
       // Actualizar región del mapa
       if (userLocation?.latitude && userLocation?.longitude) {
         const newRegion = {
@@ -324,7 +310,7 @@ const BrowseScreen = () => {
               <Ionicons name="close" size={24} color={COLORS.text} />
             </TouchableOpacity>
           </View>
-          
+
           <ScrollView showsVerticalScrollIndicator={false}>
             {/* Categorías */}
             <Text style={styles.filterSectionTitle}>Tipo de comercio</Text>
@@ -335,10 +321,10 @@ const BrowseScreen = () => {
                   style={[styles.filterChip, selectedCategory === cat.id && styles.filterChipActive]}
                   onPress={() => setSelectedCategory(cat.id)}
                 >
-                  <Ionicons 
-                    name={cat.icon} 
-                    size={16} 
-                    color={selectedCategory === cat.id ? '#FFFFFF' : COLORS.text} 
+                  <Ionicons
+                    name={cat.icon}
+                    size={16}
+                    color={selectedCategory === cat.id ? '#FFFFFF' : COLORS.text}
                   />
                   <Text style={[styles.filterChipText, selectedCategory === cat.id && styles.filterChipTextActive]}>
                     {cat.name}
@@ -346,7 +332,7 @@ const BrowseScreen = () => {
                 </TouchableOpacity>
               ))}
             </View>
-            
+
             {/* Rango de precios */}
             <Text style={styles.filterSectionTitle}>Rango de precios</Text>
             <View style={styles.filterChipsContainer}>
@@ -362,7 +348,7 @@ const BrowseScreen = () => {
                 </TouchableOpacity>
               ))}
             </View>
-            
+
             <Text style={styles.filterSectionTitle}>Horario de recogida</Text><View style={styles.filterChipsContainer}>{[['all','Cualquier horario'],['morning','Mañana · antes de 12'],['afternoon','Tarde · 12 a 18'],['evening','Noche · desde 18']].map(([id,label])=><TouchableOpacity key={id} style={[styles.filterChip,pickupWindow===id&&styles.filterChipActive]} onPress={()=>setPickupWindow(id)}><Text style={{color:pickupWindow===id?'#fff':COLORS.text}}>{label}</Text></TouchableOpacity>)}</View>
             {/* Distancia */}
             <Text style={styles.filterSectionTitle}>Distancia máxima</Text>
@@ -383,10 +369,10 @@ const BrowseScreen = () => {
               ))}
             </View>
           </ScrollView>
-          
+
           {/* Botones de acción */}
           <View style={styles.modalActions}>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.clearFiltersBtn}
               onPress={() => {
                 setSelectedCategory('all');
@@ -398,7 +384,7 @@ const BrowseScreen = () => {
             >
               <Text style={styles.clearFiltersText}>Limpiar filtros</Text>
             </TouchableOpacity>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.applyFiltersBtn}
               onPress={async()=>{setShowFilters(false);await centerOnUser();setViewMode('map');}}
             >
@@ -413,9 +399,9 @@ const BrowseScreen = () => {
   // Card de producto para lista
   const ProductListCard = ({ product }) => {
     const discount = Math.round(((product.precio_original - product.precio_descuento) / product.precio_original) * 100);
-    
+
     return (
-      <TouchableOpacity 
+      <TouchableOpacity
         style={styles.listCard}
         onPress={() => navigation.navigate('ProductDetail', { productId: product.id })}
         activeOpacity={0.9}
@@ -431,7 +417,7 @@ const BrowseScreen = () => {
         </View>
         <View style={styles.listCardContent}>
           <View style={styles.listCardHeader}>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.storeInfo}
               onPress={() => navigation.navigate('StoreProfile', { storeId: product.store_id })}
             >
@@ -445,21 +431,21 @@ const BrowseScreen = () => {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.listFavoriteBtn} onPress={() => toggleFavorite(product)}>
-              <Ionicons 
-                name={favoriteIds.includes(product.id) ? 'heart' : 'heart-outline'} 
-                size={22} 
-                color={favoriteIds.includes(product.id) ? COLORS.primary : '#8E8E93'} 
+              <Ionicons
+                name={favoriteIds.includes(product.id) ? 'heart' : 'heart-outline'}
+                size={22}
+                color={favoriteIds.includes(product.id) ? COLORS.primary : '#8E8E93'}
               />
             </TouchableOpacity>
           </View>
-          
+
           <Text style={styles.listProductName} numberOfLines={1}>
             {product.nombre || 'Pack sorpresa'}
           </Text>
           <Text style={styles.listPickupTime}>
             {product.hora_recogida_inicio ? `Recoge ${product.hora_recogida_inicio}${product.hora_recogida_fin ? ` – ${product.hora_recogida_fin}` : ''}` : 'Horario de recogida en detalle'}
           </Text>
-          
+
           <View style={styles.listCardFooter}>
             <View style={styles.ratingContainer}>
               {formatRating(product.calificacion_promedio) && <><Ionicons name="star" size={14} color={COLORS.star} /><Text style={styles.ratingText}>{formatRating(product.calificacion_promedio)}</Text></>}
@@ -478,15 +464,15 @@ const BrowseScreen = () => {
   // Preview card al seleccionar tienda en mapa
   const StorePreviewCard = ({ store, details }) => {
     if (!store) return null;
-    
+
     const storeProducts = details?.productos?.length ? details.productos : products.filter(p => String(p.store_id) === String(store.id));
     const mainProduct = storeProducts[0];
     const ratings = storeProducts.map(p => Number(p.calificacion_promedio)).filter(r => Number.isFinite(r) && r > 0);
     const avgRating = details?.calificacion_promedio || (ratings.length ? ratings.reduce((sum, r) => sum + r, 0) / ratings.length : null);
     const minPrice = storeProducts.length ? Math.min(...storeProducts.map(p => parseFloat(p.precio_descuento) || 0)) : 0;
-    
+
     return (
-      <TouchableOpacity 
+      <TouchableOpacity
         style={styles.previewCard}
         onPress={() => navigation.navigate('StoreProfile', { storeId: store.id })}
         activeOpacity={0.9}
@@ -679,9 +665,9 @@ const BrowseScreen = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
+      <StatusBar barStyle={isAppDark()?"light-content":"dark-content"} backgroundColor={COLORS.background} />
       <FilterModal />
-      
+
       {/* Header con ubicación */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.locationContainer} onPress={detectLocation}>
@@ -715,7 +701,7 @@ const BrowseScreen = () => {
             </TouchableOpacity>
           )}
         </View>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={[styles.filterButton, activeFiltersCount > 0 && styles.filterButtonActive]}
           onPress={() => setShowFilters(true)}
         >
@@ -730,7 +716,7 @@ const BrowseScreen = () => {
 
       {/* Toggle List / Map */}
       <View style={styles.toggleContainer}>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={[styles.toggleButton, viewMode === 'list' && styles.toggleActive]}
           onPress={() => setViewMode('list')}
         >
@@ -739,7 +725,7 @@ const BrowseScreen = () => {
             Lista
           </Text>
         </TouchableOpacity>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={[styles.toggleButton, viewMode === 'map' && styles.toggleActive]}
           onPress={async()=>{await centerOnUser();setViewMode('map');}}
         >
@@ -756,7 +742,7 @@ const BrowseScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: { flex: 1, backgroundColor: COLORS.background },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background },
   loadingText: { marginTop: 12, fontSize: 16, color: COLORS.text },
@@ -867,4 +853,4 @@ const styles = StyleSheet.create({
   switchToListText: { color: '#FFFFFF', fontWeight: '600', fontSize: 14 },
 });
 
-export default BrowseScreen;
+export default withAppTheme(BrowseScreen);

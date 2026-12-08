@@ -1,18 +1,7 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 import React, { useState } from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  Alert, 
-  ScrollView, 
-  Image,
-  TouchableOpacity,
-  Platform,
-  StatusBar,
-  KeyboardAvoidingView,
-  TextInput,
-  Modal,
-} from 'react-native';
+import { Alert, Image, Platform, StatusBar, KeyboardAvoidingView, Modal } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -36,7 +25,7 @@ const AddProductScreen = ({ navigation }) => {
   const [productoListo, setProductoListo] = useState(false);
   const [pesoKg,setPesoKg]=useState('');
   const [categoria, setCategoria] = useState('Otros');
-  
+
   // Estados para modales
   const [showStartTimePicker, setShowStartTimePicker] = useState(false);
   const [showEndTimePicker, setShowEndTimePicker] = useState(false);
@@ -47,14 +36,14 @@ const AddProductScreen = ({ navigation }) => {
     '14:00', '14:30', '15:00', '15:30', '16:00', '16:30',
     '17:00', '17:30', '18:00', '18:30', '19:00', '19:30',
     '20:00', '20:30', '21:00', '21:30', '22:00', '22:30',
-    '23:00', '23:30', '00:00', 
+    '23:00', '23:30', '00:00',
   ];
 
   const selectStartTime = (time) => {
     setHoraInicio(time);
     setShowStartTimePicker(false);
   };
-  
+
   const selectEndTime = (time) => {
     setHoraFin(time);
     setShowEndTimePicker(false);
@@ -106,7 +95,7 @@ const AddProductScreen = ({ navigation }) => {
       Alert.alert('Error en Precios', 'El precio con descuento debe ser menor que el precio original.');
       return;
     }
-    
+
     setIsSubmitting(true);
     try {
       const formData = new FormData();
@@ -145,11 +134,11 @@ const AddProductScreen = ({ navigation }) => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
-      
+      <StatusBar barStyle={isAppDark()?"light-content":"dark-content"} backgroundColor={COLORS.background} />
+
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.backButton}
           onPress={() => navigation.goBack()}
         >
@@ -159,17 +148,17 @@ const AddProductScreen = ({ navigation }) => {
         <View style={{ width: 44 }} />
       </View>
 
-      <KeyboardAvoidingView 
+      <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
       >
-        <ScrollView 
+        <ScrollView
           style={styles.scrollView}
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
           {/* Selector de imagen - estilo TGTG */}
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.imageSelector}
             onPress={pickImage}
             activeOpacity={0.8}
@@ -203,7 +192,7 @@ const AddProductScreen = ({ navigation }) => {
           {/* Formulario */}
           <View style={styles.formSection}>
             <Text style={styles.sectionTitle}>Información del Pack</Text>
-            
+
             <View style={styles.inputContainer}>
               <Text style={styles.inputLabel}>Nombre</Text>
               <TextInput
@@ -231,7 +220,7 @@ const AddProductScreen = ({ navigation }) => {
             {/* Selector de Categoría */}
             <View style={styles.inputContainer}>
               <Text style={styles.inputLabel}>Categoría del Producto</Text>
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={styles.timeSelector}
                 onPress={() => setShowCategoryPicker(true)}
               >
@@ -257,7 +246,7 @@ const AddProductScreen = ({ navigation }) => {
 
           <View style={styles.formSection}>
             <Text style={styles.sectionTitle}>Precios</Text>
-            
+
             <View style={styles.priceRow}>
               <View style={[styles.inputContainer, { flex: 1, marginRight: 8 }]}>
                 <Text style={styles.inputLabel}>Precio Original</Text>
@@ -273,7 +262,7 @@ const AddProductScreen = ({ navigation }) => {
                   />
                 </View>
               </View>
-              
+
               <View style={[styles.inputContainer, { flex: 1, marginLeft: 8 }]}>
                 <Text style={styles.inputLabel}>Precio Pack</Text>
                 <View style={[styles.priceInputWrapper, styles.discountPriceWrapper]}>
@@ -302,7 +291,7 @@ const AddProductScreen = ({ navigation }) => {
 
           <View style={styles.formSection}>
             <Text style={styles.sectionTitle}>Disponibilidad</Text>
-            
+
             <View style={styles.inputContainer}>
               <Text style={styles.inputLabel}>Cantidad de Packs</Text>
               <TextInput
@@ -318,7 +307,7 @@ const AddProductScreen = ({ navigation }) => {
             <View style={styles.priceRow}>
               <View style={[styles.inputContainer, { flex: 1, marginRight: 8 }]}>
                 <Text style={styles.inputLabel}>Desde</Text>
-                <TouchableOpacity 
+                <TouchableOpacity
                   style={styles.timeSelector}
                   onPress={() => setShowStartTimePicker(true)}
                 >
@@ -329,10 +318,10 @@ const AddProductScreen = ({ navigation }) => {
                   <Ionicons name="chevron-down" size={16} color={COLORS.textLight} />
                 </TouchableOpacity>
               </View>
-              
+
               <View style={[styles.inputContainer, { flex: 1, marginLeft: 8 }]}>
                 <Text style={styles.inputLabel}>Hasta</Text>
-                <TouchableOpacity 
+                <TouchableOpacity
                   style={styles.timeSelector}
                   onPress={() => setShowEndTimePicker(true)}
                 >
@@ -348,7 +337,7 @@ const AddProductScreen = ({ navigation }) => {
 
           {/* Producto Listo */}
           <View style={styles.formSection}>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.checkboxContainer}
               onPress={() => setProductoListo(!productoListo)}
               activeOpacity={0.7}
@@ -359,7 +348,7 @@ const AddProductScreen = ({ navigation }) => {
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <Text style={styles.checkboxLabel}>Producto ya Listo</Text>
                 <Text style={styles.checkboxDescription}>
-                  Marca esto si el pack ya está preparado y listo para recoger. 
+                  Marca esto si el pack ya está preparado y listo para recoger.
                   Aparecerá en la sección "Ahorra antes de que sea tarde"
                 </Text>
               </View>
@@ -367,7 +356,7 @@ const AddProductScreen = ({ navigation }) => {
           </View>
 
           {/* Botón publicar */}
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[
               styles.publishButton,
               isSubmitting && styles.publishButtonDisabled
@@ -389,7 +378,7 @@ const AddProductScreen = ({ navigation }) => {
           <View style={{ height: 40 }} />
         </ScrollView>
       </KeyboardAvoidingView>
-      
+
       {/* Modal selector de hora inicio */}
       <Modal
         visible={showStartTimePicker}
@@ -422,7 +411,7 @@ const AddProductScreen = ({ navigation }) => {
           </View>
         </View>
       </Modal>
-      
+
       {/* Modal selector de hora fin */}
       <Modal
         visible={showEndTimePicker}
@@ -455,7 +444,7 @@ const AddProductScreen = ({ navigation }) => {
           </View>
         </View>
       </Modal>
-      
+
       {/* Modal selector de categoría */}
       <Modal
         visible={showCategoryPicker}
@@ -495,12 +484,12 @@ const AddProductScreen = ({ navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: { 
-    flex: 1, 
+const styles = createAppStyles({
+  container: {
+    flex: 1,
     backgroundColor: COLORS.background,
   },
-  
+
   // Header
   header: {
     flexDirection: 'row',
@@ -523,14 +512,14 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.text,
   },
-  
+
   scrollView: {
     flex: 1,
   },
-  content: { 
+  content: {
     padding: SPACING.md,
   },
-  
+
   // Image selector
   imageSelector: {
     width: '100%',
@@ -621,7 +610,7 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     marginBottom: SPACING.md,
   },
-  
+
   // Inputs
   inputContainer: {
     marginBottom: SPACING.md,
@@ -646,7 +635,7 @@ const styles = StyleSheet.create({
     height: 80,
     textAlignVertical: 'top',
   },
-  
+
   // Price inputs
   priceRow: {
     flexDirection: 'row',
@@ -677,7 +666,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.text,
   },
-  
+
   discountPreview: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -729,7 +718,7 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     marginLeft: 8,
   },
-  
+
   // Modal styles
   modalOverlay: {
     flex: 1,
@@ -837,4 +826,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default AddProductScreen;
+export default withAppTheme(AddProductScreen);

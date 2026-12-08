@@ -1,5 +1,7 @@
+import {AppView as View,AppTouchableOpacity as TouchableOpacity} from '../../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../../theme/runtime';
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet, View } from 'react-native';
+
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../src/constants/theme';
@@ -19,7 +21,7 @@ const GradientButton = ({ title, onPress, style, disabled, iconName }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   gradient: {
     borderRadius: 15,
     paddingVertical: 16,
@@ -37,4 +39,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default GradientButton;
+export default withAppTheme(GradientButton);

@@ -1,14 +1,7 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity,AppFlatList as FlatList} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Switch,
-  TouchableOpacity,
-  ScrollView,
-  Alert,
-  FlatList,
-} from 'react-native';
+import { Switch, Alert } from 'react-native';
 import { useNotifications } from '../contexts/NotificationContext';
 import {
   getAllScheduledNotifications,
@@ -16,9 +9,9 @@ import {
   sendImmediateNotification,
 } from '../services/notificationService';
 
-export default function NotificationSettingsScreen() {
-  const { 
-    dailyNotificationsEnabled, 
+function NotificationSettingsScreen() {
+  const {
+    dailyNotificationsEnabled,
     toggleDailyNotifications,
     sendNotification,
   } = useNotifications();
@@ -173,7 +166,7 @@ export default function NotificationSettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: {
     flex: 1,
     backgroundColor: '#F8F9FA',
@@ -319,3 +312,5 @@ const styles = StyleSheet.create({
     height: 32,
   },
 });
+
+export default withAppTheme(NotificationSettingsScreen);

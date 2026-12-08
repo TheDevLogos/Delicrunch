@@ -1,21 +1,10 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 import OrderConversation from '../components/OrderConversation';
 import {subscribeNewOrders,emitNewOrder} from '../services/orderEvents';
 import CheckoutActions from '../components/CheckoutActions';
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  ActivityIndicator,
-  Image,
-  Alert,
-  TextInput,
-  Platform,
-  StatusBar,
-  Linking,
-} from 'react-native';
+import { ActivityIndicator, Image, Alert, Platform, StatusBar, Linking } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -102,7 +91,7 @@ const OrderDetailScreen = () => {
       const orderRes = await api.get(`/orders/${orderId}${merchant ? '/merchant' : ''}`);
       const orderData = orderRes.data;
       setOrder(orderData);
-      
+
       console.log('📦 Order Details:', {
         orderId,
         estado: orderData.estado,
@@ -115,14 +104,14 @@ const OrderDetailScreen = () => {
         const reviewsRes = await api.get('/reviews/my');
         const reviews = reviewsRes.data || [];
         console.log('📝 My Reviews:', reviews.length, 'reviews found');
-        
+
         // Buscar review de este pedido específico
         const orderReview = reviews.find(r => {
           const matchesOrderId = r.order_id === orderId || r.order_id === parseInt(orderId);
           console.log(`Checking review ${r.id}: order_id=${r.order_id}, matches=${matchesOrderId}`);
           return matchesOrderId;
         });
-        
+
         if (orderReview) {
           console.log('✅ Found existing review:', orderReview.id);
           setHasReview(true);
@@ -162,7 +151,7 @@ const OrderDetailScreen = () => {
         calificacion: rating,
         comentario: comment.trim()
       });
-      
+
       const response = await api.post('/reviews', {
         order_id: orderId,
         product_id: order?.product_id,
@@ -178,8 +167,8 @@ const OrderDetailScreen = () => {
         [{ text: 'OK', onPress: () => {
           // Actualizar estado local inmediatamente
           setHasReview(true);
-          setExistingReview({ 
-            calificacion: rating, 
+          setExistingReview({
+            calificacion: rating,
             comentario: comment.trim(),
             id: response.data.id,
             created_at: response.data.created_at
@@ -203,7 +192,7 @@ const OrderDetailScreen = () => {
     const lat = parseFloat(order.latitud);
     const lng = parseFloat(order.longitud);
     const label = encodeURIComponent(order.nombre_comercio || 'Tienda');
-    
+
     const url = Platform.select({
       ios: `maps:0,0?q=${label}@${lat},${lng}`,
       android: `geo:0,0?q=${lat},${lng}(${label})`,
@@ -258,12 +247,12 @@ const OrderDetailScreen = () => {
 
   const statusKey = order.estado?.toLowerCase() || 'pendiente';
   const statusInfo = STATUS_CONFIG[statusKey] || STATUS_CONFIG.pendiente;
-  
+
   // Verificar si el pedido está en estado que permite reseñar
   const isDeliveredStatus = ['recogido', 'entregado'].includes(statusKey);
   const canReview = !merchant && isDeliveredStatus && !hasReview;
   const showExistingReview = hasReview && existingReview;
-  
+
   console.log('🔍 Review Status:', {
     orderId,
     estado: order.estado,
@@ -276,7 +265,7 @@ const OrderDetailScreen = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
+      <StatusBar barStyle={isAppDark()?"light-content":"dark-content"} backgroundColor={COLORS.background} />
 
       {/* Header */}
       <View style={styles.header}>
@@ -412,7 +401,7 @@ const OrderDetailScreen = () => {
             <Text style={styles.sectionTitle}>
               {showExistingReview ? 'Tu Reseña' : '¿Cómo estuvo tu experiencia?'}
             </Text>
-            
+
             <View style={styles.reviewCard}>
               {showExistingReview ? (
                 // Mostrar reseña existente
@@ -503,7 +492,7 @@ const OrderDetailScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -888,4 +877,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default OrderDetailScreen;
+export default withAppTheme(OrderDetailScreen);

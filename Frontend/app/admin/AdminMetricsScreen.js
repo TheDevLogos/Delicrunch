@@ -1,20 +1,11 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../../theme/runtime';
 /**
  * AdminMetricsScreen - Panel de Métricas y Estadísticas
  * Métricas de ventas, operaciones, por ciudad y por comercio
  */
 import React, { useState, useCallback } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  RefreshControl,
-  Dimensions,
-  StatusBar,
-  ActivityIndicator,
-  Alert,
-} from 'react-native';
+import { RefreshControl, Dimensions, StatusBar, ActivityIndicator, Alert } from 'react-native';
 import SafeAreaView from '../../components/ScreenSafeArea';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -452,7 +443,7 @@ const AdminMetricsScreen = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+      <StatusBar barStyle={isAppDark()?"light-content":"dark-content"} backgroundColor="#fff" />
 
       {/* Header */}
       <View style={styles.header}>
@@ -497,7 +488,7 @@ const AdminMetricsScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: {
     flex: 1,
     backgroundColor: '#f8f9fa',
@@ -913,4 +904,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default AdminMetricsScreen;
+export default withAppTheme(AdminMetricsScreen);

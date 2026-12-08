@@ -1,5 +1,7 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 import React,{useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Alert,Image,Platform,ScrollView,Text,TextInput,TouchableOpacity,View,StyleSheet,Animated,AccessibilityInfo} from 'react-native';
+import { ActivityIndicator, Alert, Image, Platform, Animated, AccessibilityInfo } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
@@ -12,7 +14,7 @@ import MarketingMap from '../components/MarketingMap';
 import BusinessPermissions from '../components/BusinessPermissions';
 import {BUSINESS_CATEGORIES} from '../src/constants/categories';
 const tips=['Tu próximo rescate empieza aquí','Un perfil listo, recogidas más sencillas','Tus datos se guardan para la próxima vez'];
-export default function AccountSetupScreen({navigation}){
+function AccountSetupScreen({navigation}){
  const {user}=useAuth();const merchant=user.rol==='comercio';const [profile,setProfile]=useState(null),[step,setStep]=useState(0),[tip,setTip]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState('');const fade=useRef(new Animated.Value(1)).current;
  const [map,setMap]=useState(false),[newTag,setNewTag]=useState('');const total=merchant?5:3;
  useEffect(()=>{let active=true;api.get('/account-setup').then(({data})=>{if(active)setProfile(data.profile);}).catch(()=>{if(active)setError('No pudimos cargar tu perfil. Vuelve a abrir el asistente.');});return()=>{active=false;};},[user.id]);
@@ -38,4 +40,6 @@ export default function AccountSetupScreen({navigation}){
  <TouchableOpacity style={s.button} disabled={busy} onPress={next}>{busy?<ActivityIndicator color="#fff"/>:<Text style={s.buttonText}>{step===total-1?'Guardar y terminar':'Guardar y continuar'}</Text>}</TouchableOpacity>{step>0&&<TouchableOpacity style={s.secondary} disabled={busy} onPress={()=>setStep(x=>x-1)}><Text style={s.link}>Anterior</Text></TouchableOpacity>}
  </ScrollView></SafeAreaView>;
 }
-const s=StyleSheet.create({root:{flex:1,backgroundColor:'#fff8ef'},content:{padding:24,maxWidth:620,width:'100%',alignSelf:'center'},top:{flexDirection:'row',justifyContent:'space-between',gap:16},brand:{color:COLORS.primary,fontSize:12,fontWeight:'900',flex:1},progress:{flexDirection:'row',gap:8,marginVertical:24},segment:{height:5,borderRadius:4,flex:1},title:{fontSize:30,fontWeight:'900',color:COLORS.text,lineHeight:36},help:{fontSize:15,lineHeight:23,color:COLORS.textSecondary,marginVertical:14},label:{fontSize:15,fontWeight:'600',marginTop:18,marginBottom:8},input:{backgroundColor:'#fff',borderWidth:1,borderColor:'#e5d7c9',borderRadius:16,padding:16,fontSize:16,minHeight:52},button:{backgroundColor:COLORS.primary,borderRadius:18,padding:18,alignItems:'center',marginTop:24},buttonText:{fontSize:16,fontWeight:'800',color:'#fff'},link:{color:COLORS.primary,fontWeight:'700',fontSize:15},secondary:{padding:16,minHeight:48,alignItems:'center'},photo:{alignItems:'center',padding:16,backgroundColor:'#fff',borderRadius:24,marginTop:18},error:{color:COLORS.error,marginTop:16}});
+const s=createAppStyles({root:{flex:1,backgroundColor:'#fff8ef'},content:{padding:24,maxWidth:620,width:'100%',alignSelf:'center'},top:{flexDirection:'row',justifyContent:'space-between',gap:16},brand:{color:COLORS.primary,fontSize:12,fontWeight:'900',flex:1},progress:{flexDirection:'row',gap:8,marginVertical:24},segment:{height:5,borderRadius:4,flex:1},title:{fontSize:30,fontWeight:'900',color:COLORS.text,lineHeight:36},help:{fontSize:15,lineHeight:23,color:COLORS.textSecondary,marginVertical:14},label:{fontSize:15,fontWeight:'600',marginTop:18,marginBottom:8},input:{backgroundColor:'#fff',borderWidth:1,borderColor:'#e5d7c9',borderRadius:16,padding:16,fontSize:16,minHeight:52},button:{backgroundColor:COLORS.primary,borderRadius:18,padding:18,alignItems:'center',marginTop:24},buttonText:{fontSize:16,fontWeight:'800',color:'#fff'},link:{color:COLORS.primary,fontWeight:'700',fontSize:15},secondary:{padding:16,minHeight:48,alignItems:'center'},photo:{alignItems:'center',padding:16,backgroundColor:'#fff',borderRadius:24,marginTop:18},error:{color:COLORS.error,marginTop:16}});
+
+export default withAppTheme(AccountSetupScreen);

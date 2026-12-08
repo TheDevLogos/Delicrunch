@@ -1,3 +1,6 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import BadgeDetail from '../components/BadgeDetail';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 /**
  * RewardsScreen - Pantalla de Recompensas y Gamificación
  * Sistema completo de niveles, insignias, leaderboard, logros y CUPONES
@@ -5,20 +8,7 @@
 import ReferralCard from '../components/ReferralCard';
 import FlashDealModal from '../components/FlashDealModal';
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  StyleSheet,
-  ScrollView,
-  View,
-  Text,
-  TouchableOpacity,
-  Animated,
-  Dimensions,
-  Platform,
-  StatusBar,
-  RefreshControl,
-  ActivityIndicator,
-  Alert,
-} from 'react-native';
+import { Animated, Dimensions, Platform, StatusBar, RefreshControl, ActivityIndicator, Alert } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useGamification } from '../contexts/GamificationContext';
@@ -61,11 +51,11 @@ const RewardsScreen = ({navigation}) => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
   const [leaderboard, setLeaderboard] = useState([]);
-  const [userRank, setUserRank] = useState(null);
+  const [userRank, setUserRank] = useState(null);const [rankPage,setRankPage]=useState(1),[rankMore,setRankMore]=useState(false),[rankBusy,setRankBusy]=useState(false),[badgeDetail,setBadgeDetail]=useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [allBadges, setAllBadges] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState('ALL');
-  
+
   // Estado para cupones
   const [coupons, setCoupons] = useState({ active: [], used: [], expired: [] });
   const [couponsLoading, setCouponsLoading] = useState(false);
@@ -102,11 +92,11 @@ const RewardsScreen = ({navigation}) => {
   const loadData = async () => {
     const badges = getAllBadgesProgress();
     setAllBadges(badges);
-    
+
     const result = await getLeaderboard();
     setLeaderboard(result.leaderboard || result || []);
-    setUserRank(result.userRank || null);
-    
+    setUserRank(result.userRank || null);setRankPage(result.page||1);setRankMore(!!result.hasMore);
+
     // Cargar cupones
     await loadCoupons();
     await loadLevelDefinitions();
@@ -207,14 +197,14 @@ const RewardsScreen = ({navigation}) => {
       <View style={styles.levelInfo}>
         <Text style={styles.levelTitle}>{currentLevel?.title || 'Bronce III'}</Text>
         <Text style={styles.xpText}>{stats.totalXP.toLocaleString()} XP</Text>
-        
+
         {nextLevel && (
           <View style={styles.progressContainer}>
             <View style={styles.progressBar}>
-              <Animated.View 
+              <Animated.View
                 style={[
                   styles.progressFill,
-                  { 
+                  {
                     backgroundColor: tierColor,
                     width: progressAnim.interpolate({
                       inputRange: [0, 100],
@@ -274,10 +264,10 @@ const RewardsScreen = ({navigation}) => {
           style={[styles.tab, activeTab === tab.id && styles.tabActive]}
           onPress={() => setActiveTab(tab.id)}
         >
-          <Ionicons 
-            name={tab.icon} 
-            size={18} 
-            color={activeTab === tab.id ? COLORS.primary : COLORS.textTertiary} 
+          <Ionicons
+            name={tab.icon}
+            size={18}
+            color={activeTab === tab.id ? COLORS.primary : COLORS.textTertiary}
           />
           <Text style={[styles.tabText, activeTab === tab.id && styles.tabTextActive]}>
             {tab.label}
@@ -310,23 +300,23 @@ const RewardsScreen = ({navigation}) => {
       const title = `${badge.name} ${isUnlocked ? '(Desbloqueada)' : ''}`;
       const message = `${badge.description}\n\nCómo desbloquear:\n${how}` + (isUnlocked && badge.unlockedAt ? `\n\nDesbloqueada: ${new Date(badge.unlockedAt).toLocaleDateString()}` : '');
 
-      Alert.alert(title, message, [{ text: 'Cerrar' }], { cancelable: true });
+      setBadgeDetail({...badge,how});
     };
-    
+
     return (
       <TouchableOpacity onPress={handlePress} activeOpacity={0.8}>
         <View style={[styles.badgeCard, !isUnlocked && styles.badgeCardLocked]}>
         <View style={[
           styles.badgeIconContainer,
-          { 
-            backgroundColor: isUnlocked ? tierInfo.bgColor : '#F2F2F7',
-            borderColor: isUnlocked ? tierInfo.color : '#E5E5EA',
+          {
+            backgroundColor: isAppDark()?'#34291E':tierInfo.bgColor,
+            borderColor: tierInfo.color,
           },
         ]}>
-          <Ionicons 
-            name={badge.icon} 
-            size={28} 
-            color={isUnlocked ? tierInfo.color : '#C7C7CC'} 
+          <Ionicons
+            name={badge.icon}
+            size={28}
+            color={tierInfo.color}
           />
           {!isUnlocked && (
             <View style={styles.lockOverlay}>
@@ -334,21 +324,21 @@ const RewardsScreen = ({navigation}) => {
             </View>
           )}
         </View>
-        
+
         <Text style={[styles.badgeName, !isUnlocked && styles.badgeNameLocked]}>
           {badge.name}
         </Text>
-        
-        <View style={[styles.tierPill, { backgroundColor: isUnlocked ? tierInfo.bgColor : '#F2F2F7' }]}>
+
+        <View style={[styles.tierPill, { backgroundColor: isAppDark()?'#34291E':tierInfo.bgColor }]}>
           <Text style={[styles.tierPillText, { color: isUnlocked ? tierInfo.color : '#8E8E93' }]}>
             {tierInfo.name}
           </Text>
         </View>
-        
+
         {!isUnlocked && (
           <View style={styles.badgeProgress}>
             <View style={styles.badgeProgressBar}>
-              <View 
+              <View
                 style={[
                   styles.badgeProgressFill,
                   { width: `${badge.progress}%`, backgroundColor: categoryInfo.color },
@@ -367,8 +357,8 @@ const RewardsScreen = ({navigation}) => {
   const BadgesView = () => (
     <View style={styles.badgesContainer}>
       {/* Filtros de categoría */}
-      <ScrollView 
-        horizontal 
+      <ScrollView
+        horizontal
         showsHorizontalScrollIndicator={false}
         style={styles.categoryScroll}
         contentContainerStyle={styles.categoryContainer}
@@ -387,10 +377,10 @@ const RewardsScreen = ({navigation}) => {
             style={[styles.categoryChip, selectedCategory === key && styles.categoryChipActive]}
             onPress={() => setSelectedCategory(key)}
           >
-            <Ionicons 
-              name={cat.icon} 
-              size={14} 
-              color={selectedCategory === key ? '#FFFFFF' : cat.color} 
+            <Ionicons
+              name={cat.icon}
+              size={14}
+              color={selectedCategory === key ? '#FFFFFF' : cat.color}
             />
             <Text style={[styles.categoryText, selectedCategory === key && styles.categoryTextActive]}>
               {cat.name}
@@ -416,17 +406,17 @@ const RewardsScreen = ({navigation}) => {
   // ============================================================
   // VISTA DE CUPONES
   // ============================================================
-  
+
   // Card de cupón individual
   const CouponCard = ({ coupon, showUseButton = false }) => {
-    const categoryInfo = COUPON_CATEGORIES?.[coupon.category] || COUPON_CATEGORIES?.ALL || { 
-      name: 'General', 
-      icon: 'gift', 
-      color: '#34C759' 
+    const categoryInfo = COUPON_CATEGORIES?.[coupon.category] || COUPON_CATEGORIES?.ALL || {
+      name: 'General',
+      icon: 'gift',
+      color: '#34C759'
     };
     const isExpired = coupon.status === 'expired' || new Date(coupon.expires_at) < new Date();
     const isUsed = coupon.status === 'used';
-    
+
     const getTypeLabel = () => {
       switch(coupon.type) {
         case 'percentage': return `${coupon.value}% OFF`;
@@ -436,7 +426,7 @@ const RewardsScreen = ({navigation}) => {
         default: return 'Descuento';
       }
     };
-    
+
     const getDaysRemaining = () => {
       if (isUsed || isExpired) return null;
       const days = Math.ceil((new Date(coupon.expires_at) - new Date()) / (1000 * 60 * 60 * 24));
@@ -444,7 +434,7 @@ const RewardsScreen = ({navigation}) => {
       if (days === 1) return '1 día restante';
       return `${days} días restantes`;
     };
-    
+
     return (
       <View style={[
         styles.couponCard,
@@ -457,40 +447,40 @@ const RewardsScreen = ({navigation}) => {
           { backgroundColor: isExpired || isUsed ? '#E5E5EA' : (coupon.color || categoryInfo.color) }
         ]}>
           <Text style={styles.couponValue}>{getTypeLabel()}</Text>
-          <Ionicons 
-            name={coupon.icon || categoryInfo.icon} 
-            size={24} 
-            color="#FFFFFF" 
+          <Ionicons
+            name={coupon.icon || categoryInfo.icon}
+            size={24}
+            color="#FFFFFF"
           />
         </View>
-        
+
         {/* Perforación decorativa */}
         <View style={styles.couponPerf}>
           {[...Array(6)].map((_, i) => (
             <View key={i} style={styles.couponPerfDot} />
           ))}
         </View>
-        
+
         {/* Lado derecho - información */}
         <View style={styles.couponRight}>
           <Text style={[styles.couponName, (isExpired || isUsed) && styles.couponNameDisabled]} numberOfLines={1}>
             {coupon.name}
           </Text>
-          
+
           <View style={styles.couponMeta}>
             <View style={[styles.couponCategoryPill, { backgroundColor: categoryInfo.color + '20' }]}>
               <Text style={[styles.couponCategoryText, { color: categoryInfo.color }]}>
                 {categoryInfo.name}
               </Text>
             </View>
-            
+
             {coupon.min_purchase > 0 && (
               <Text style={styles.couponMinPurchase}>
                 Min. ${formatPrice(coupon.min_purchase)}
               </Text>
             )}
           </View>
-          
+
           {/* Estado / Tiempo restante */}
           <View style={styles.couponStatus}>
             {isUsed ? (
@@ -522,9 +512,9 @@ const RewardsScreen = ({navigation}) => {
       { id: 'used', label: 'Usados', count: coupons.used?.length || 0 },
       { id: 'expired', label: 'Expirados', count: coupons.expired?.length || 0 },
     ];
-    
+
     const currentCoupons = coupons[couponFilter] || [];
-    
+
     return (
       <View style={styles.couponsContainer}>
         {/* Header con stats */}
@@ -541,7 +531,7 @@ const RewardsScreen = ({navigation}) => {
             <Text style={styles.couponsStatLabel}>Usados</Text>
           </View>
         </View>
-        
+
         {/* Filtros */}
         <View style={styles.couponsFilters}>
           {filterOptions.map(filter => (
@@ -562,7 +552,7 @@ const RewardsScreen = ({navigation}) => {
             </TouchableOpacity>
           ))}
         </View>
-        
+
         {/* Info sobre cómo obtener cupones */}
         {coupons.active?.length === 0 && couponFilter === 'active' && (
           <View style={styles.emptyCoupons}>
@@ -593,20 +583,20 @@ const RewardsScreen = ({navigation}) => {
             </View>
           </View>
         )}
-        
+
         {/* Lista de cupones */}
         {couponsLoading ? (
           <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 40 }} />
         ) : (
           <View style={styles.couponsList}>
             {currentCoupons.map(coupon => (
-              <CouponCard 
-                key={coupon.id} 
-                coupon={coupon} 
+              <CouponCard
+                key={coupon.id}
+                coupon={coupon}
                 showUseButton={couponFilter === 'active'}
               />
             ))}
-            
+
             {currentCoupons.length === 0 && couponFilter !== 'active' && (
               <Text style={styles.noCouponsText}>
                 No tienes cupones {couponFilter === 'used' ? 'usados' : 'expirados'} aún.
@@ -614,7 +604,7 @@ const RewardsScreen = ({navigation}) => {
             )}
           </View>
         )}
-        
+
         {/* Cupones desbloqueables por nivel */}
         <View style={styles.levelCouponsSection}>
           <Text style={styles.levelCouponsTitle}>Cupones por Nivel</Text>
@@ -642,7 +632,7 @@ const RewardsScreen = ({navigation}) => {
                         !isUnlocked && styles.levelCouponMiniLocked,
                       ]}
                     >
-                      <View style={[styles.miniIcon, { backgroundColor: def.color || '#34C759' }]}> 
+                      <View style={[styles.miniIcon, { backgroundColor: def.color || '#34C759' }]}>
                         <Ionicons name={def.icon || 'gift'} size={20} color="#fff" />
                       </View>
                       <Text style={[styles.miniName, !isUnlocked && { color: '#999' }]} numberOfLines={1}>{def.name}</Text>
@@ -668,7 +658,7 @@ const RewardsScreen = ({navigation}) => {
                       !isUnlocked && styles.levelCouponMiniLocked,
                     ]}
                   >
-                    <View style={[styles.miniIcon, { backgroundColor: c.color || '#34C759' }]}> 
+                    <View style={[styles.miniIcon, { backgroundColor: c.color || '#34C759' }]}>
                       <Ionicons name={c.icon || 'gift'} size={20} color="#fff" />
                     </View>
                     <Text style={[styles.miniName, !isUnlocked && { color: '#999' }]} numberOfLines={1}>{c.name}</Text>
@@ -706,9 +696,9 @@ const RewardsScreen = ({navigation}) => {
         const isCurrentLevel = level.level === currentLevel?.level;
         const isUnlocked = stats.totalXP >= level.xpRequired;
         const tierInfo = LEVEL_TIERS[level.tier];
-        
+
         return (
-          <View 
+          <View
             key={level.level}
             style={[
               styles.levelRow,
@@ -718,15 +708,15 @@ const RewardsScreen = ({navigation}) => {
           >
             <View style={[
               styles.levelRowIcon,
-              { backgroundColor: isUnlocked ? tierInfo.color : '#E5E5EA' },
+              { backgroundColor: tierInfo.color },
             ]}>
-              <Ionicons 
-                name={tierInfo.icon} 
-                size={20} 
-                color={isUnlocked ? '#FFFFFF' : '#8E8E93'} 
+              <Ionicons
+                name={tierInfo.icon}
+                size={20}
+                color={isUnlocked ? '#FFFFFF' : '#8E8E93'}
               />
             </View>
-            
+
             <View style={styles.levelRowInfo}>
               <Text style={[styles.levelRowTitle, !isUnlocked && styles.levelRowTitleLocked]}>
                 {level.title}
@@ -735,17 +725,17 @@ const RewardsScreen = ({navigation}) => {
                 {level.xpRequired.toLocaleString()} XP
               </Text>
             </View>
-            
+
             {isCurrentLevel && (
               <View style={styles.currentBadge}>
                 <Text style={styles.currentBadgeText}>Actual</Text>
               </View>
             )}
-            
+
             {isUnlocked && !isCurrentLevel && (
               <Ionicons name="checkmark-circle" size={24} color="#34C759" />
             )}
-            
+
             {!isUnlocked && (
               <Ionicons name="lock-closed" size={20} color="#C7C7CC" />
             )}
@@ -759,27 +749,27 @@ const RewardsScreen = ({navigation}) => {
   const LeaderboardView = () => (
     <View style={styles.leaderboardContainer}>
       <Text style={styles.leaderboardTitle}>🏆 Top Salvadores</Text>
-      <Text style={styles.leaderboardSubtitle}>Los 5 próximos a ascender de nivel</Text>
-      
+      <Text style={styles.leaderboardSubtitle}>Clientes registrados · XP respaldados por actividad real</Text>
+
       {leaderboard.map((user, index) => {
         const tierInfo = LEVEL_TIERS[user.tier] || LEVEL_TIERS.BRONZE;
         const isTop3 = index < 3;
         const medals = ['🥇', '🥈', '🥉'];
-        
+
         return (
           <View key={user.id} style={[styles.leaderboardRow, isTop3 && styles.leaderboardRowTop]}>
             <View style={styles.leaderboardRank}>
               {isTop3 ? (
                 <Text style={styles.medalEmoji}>{medals[index]}</Text>
               ) : (
-                <Text style={styles.rankNumber}>{index + 1}</Text>
+                <Text style={styles.rankNumber}>{user.rank}</Text>
               )}
             </View>
-            
+
             <View style={[styles.leaderboardAvatar, { backgroundColor: tierInfo.color }]}>
               <Ionicons name={tierInfo.icon} size={18} color="#FFFFFF" />
             </View>
-            
+
             <View style={styles.leaderboardInfo}>
               <Text style={styles.leaderboardNickname}>{user.nickname}</Text>
               <View style={styles.leaderboardMeta}>
@@ -791,7 +781,7 @@ const RewardsScreen = ({navigation}) => {
                 </Text>
               </View>
             </View>
-            
+
             {isTop3 && (
               <View style={[styles.ascendBadge, { backgroundColor: tierInfo.color + '20' }]}>
                 <Ionicons name="arrow-up" size={12} color={tierInfo.color} />
@@ -801,6 +791,7 @@ const RewardsScreen = ({navigation}) => {
         );
       })}
 
+      {rankMore&&<TouchableOpacity style={{padding:16,alignItems:'center'}} disabled={rankBusy} onPress={async()=>{setRankBusy(true);try{const r=await getLeaderboard(rankPage+1);if(r.error){Alert.alert('Ranking',r.error);return;}setLeaderboard(old=>[...old,...r.leaderboard]);setRankPage(r.page);setRankMore(r.hasMore);}finally{setRankBusy(false);}}}><Text style={{color:COLORS.primary,fontWeight:'800'}}>{rankBusy?'Cargando…':'Ver más clientes'}</Text></TouchableOpacity>}
       {/* Tu posición */}
       <View style={styles.yourPosition}>
         <Text style={styles.yourPositionLabel}>Tu posición</Text>
@@ -842,7 +833,7 @@ const RewardsScreen = ({navigation}) => {
         return (
           <>
             <QuickStats />
-            
+
             {/* Cupones activos - resumen rápido */}
             {coupons.active?.length > 0 && (
               <View style={styles.section}>
@@ -860,7 +851,7 @@ const RewardsScreen = ({navigation}) => {
                       </View>
                       <Text style={styles.quickCouponName} numberOfLines={1}>{coupon.name}</Text>
                       <Text style={styles.quickCouponValue}>
-                        {coupon.type === 'percentage' ? `${coupon.value}%` : 
+                        {coupon.type === 'percentage' ? `${coupon.value}%` :
                          coupon.type === '2x1' ? '2x1' : `$${coupon.value}`}
                       </Text>
                     </View>
@@ -868,7 +859,7 @@ const RewardsScreen = ({navigation}) => {
                 </ScrollView>
               </View>
             )}
-            
+
             {/* Insignias recientes */}
             <View style={styles.section}>
               <View style={styles.sectionHeader}>
@@ -907,7 +898,7 @@ const RewardsScreen = ({navigation}) => {
                     <View style={styles.goalInfo}>
                       <Text style={styles.goalName}>{badge.name}</Text>
                       <View style={styles.goalProgressBar}>
-                        <View 
+                        <View
                           style={[
                             styles.goalProgressFill,
                             { width: `${badge.progress}%`, backgroundColor: BADGE_CATEGORIES[badge.category].color },
@@ -935,8 +926,8 @@ const RewardsScreen = ({navigation}) => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
-      
+      <BadgeDetail badge={badgeDetail} onClose={()=>setBadgeDetail(null)}/><StatusBar barStyle={isAppDark()?"light-content":"dark-content"} backgroundColor={COLORS.background} />
+
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Ofertas y recompensas</Text>
@@ -974,21 +965,21 @@ const RewardsScreen = ({navigation}) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: { flex: 1, backgroundColor: COLORS.background },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background },
   loadingText: { marginTop: 12, fontSize: 16, color: COLORS.textSecondary },
-  
+
   // Header
-  header: { 
-    paddingHorizontal: SPACING.md, 
+  header: {
+    paddingHorizontal: SPACING.md,
     paddingTop: 10,
     paddingBottom: SPACING.sm,
   },
   headerTitle: { fontSize: 28, fontWeight: '800', color: COLORS.text },
-  
+
   scrollView: { flex: 1 },
-  
+
   // Level Card
   levelCard: {
     backgroundColor: COLORS.surface,
@@ -1033,7 +1024,7 @@ const styles = StyleSheet.create({
   },
   progressFill: { height: '100%', borderRadius: 4 },
   progressText: { fontSize: 12, color: COLORS.textTertiary, marginTop: 4 },
-  
+
   // Stats Grid
   statsGrid: {
     flexDirection: 'row',
@@ -1052,7 +1043,7 @@ const styles = StyleSheet.create({
   },
   statValue: { fontSize: 24, fontWeight: '800', color: COLORS.text, marginTop: 8 },
   statLabel: { fontSize: 12, color: COLORS.textSecondary, marginTop: 2 },
-  
+
   // Tab Bar
   tabBar: {
     backgroundColor: COLORS.surface,
@@ -1073,14 +1064,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   tabActive: { backgroundColor: COLORS.primarySoft },
-  tabText: { 
-    fontSize: 11, 
-    fontWeight: '600', 
+  tabText: {
+    fontSize: 11,
+    fontWeight: '600',
     color: COLORS.textTertiary,
     textAlign: 'center',
   },
   tabTextActive: { color: COLORS.primary },
-  
+
   // Section
   section: {
     marginTop: SPACING.lg,
@@ -1094,7 +1085,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: COLORS.text },
   seeAllText: { fontSize: 14, color: COLORS.primary, fontWeight: '600' },
-  
+
   // Recent Badge
   recentBadge: {
     alignItems: 'center',
@@ -1110,7 +1101,7 @@ const styles = StyleSheet.create({
   },
   recentBadgeName: { fontSize: 11, color: COLORS.text, marginTop: 6, textAlign: 'center' },
   emptyText: { fontSize: 14, color: COLORS.textTertiary, fontStyle: 'italic' },
-  
+
   // Goal Row
   goalRow: {
     flexDirection: 'row',
@@ -1138,7 +1129,7 @@ const styles = StyleSheet.create({
   },
   goalProgressFill: { height: '100%', borderRadius: 3 },
   goalPercent: { fontSize: 14, fontWeight: '700', color: COLORS.textSecondary },
-  
+
   // Badges
   badgesContainer: { paddingTop: SPACING.md },
   categoryScroll: { marginBottom: SPACING.sm },
@@ -1171,7 +1162,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     ...SHADOWS.sm,
   },
-  badgeCardLocked: { opacity: 0.7 },
+  badgeCardLocked: { opacity: 1 },
   badgeIconContainer: {
     width: 56,
     height: 56,
@@ -1207,7 +1198,7 @@ const styles = StyleSheet.create({
   },
   badgeProgressFill: { height: '100%', borderRadius: 2 },
   badgeProgressText: { fontSize: 9, color: COLORS.textTertiary, textAlign: 'center', marginTop: 2 },
-  
+
   // Levels
   levelsContainer: { paddingHorizontal: SPACING.md, paddingTop: SPACING.md },
   levelRow: {
@@ -1238,7 +1229,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   currentBadgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
-  
+
   // Leaderboard
   leaderboardContainer: { paddingHorizontal: SPACING.md, paddingTop: SPACING.md },
   leaderboardTitle: { fontSize: 20, fontWeight: '800', color: COLORS.text },
@@ -1282,11 +1273,11 @@ const styles = StyleSheet.create({
     borderTopColor: COLORS.border,
   },
   yourPositionLabel: { fontSize: 14, fontWeight: '600', color: COLORS.textSecondary, marginBottom: 8 },
-  
+
   // ============================================================
   // ESTILOS DE CUPONES
   // ============================================================
-  
+
   // Badge en el tab
   couponBadge: {
     backgroundColor: COLORS.primary,
@@ -1299,7 +1290,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
   },
   couponBadgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '700' },
-  
+
   // Quick coupons en overview
   quickCoupon: {
     alignItems: 'center',
@@ -1366,10 +1357,10 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     marginTop: 6,
   },
-  
+
   // Contenedor principal
   couponsContainer: { paddingTop: SPACING.md },
-  
+
   // Header stats
   couponsHeader: {
     flexDirection: 'row',
@@ -1385,7 +1376,7 @@ const styles = StyleSheet.create({
   couponsStatValue: { fontSize: 28, fontWeight: '800', color: COLORS.text, marginTop: 4 },
   couponsStatLabel: { fontSize: 12, color: COLORS.textSecondary },
   couponsDivider: { width: 1, height: 50, backgroundColor: COLORS.border },
-  
+
   // Filtros
   couponsFilters: {
     flexDirection: 'row',
@@ -1404,10 +1395,10 @@ const styles = StyleSheet.create({
   couponFilterChipActive: { backgroundColor: COLORS.primary },
   couponFilterText: { fontSize: 13, fontWeight: '600', color: COLORS.textSecondary },
   couponFilterTextActive: { color: '#FFFFFF' },
-  
+
   // Lista de cupones
   couponsList: { paddingHorizontal: SPACING.md, marginTop: SPACING.md },
-  
+
   // Card de cupón
   couponCard: {
     flexDirection: 'row',
@@ -1460,7 +1451,7 @@ const styles = StyleSheet.create({
   expiredText: { fontSize: 12, color: '#FF3B30' },
   activeBadge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   activeText: { fontSize: 12, color: '#34C759' },
-  
+
   // Empty state
   emptyCoupons: {
     alignItems: 'center',
@@ -1480,7 +1471,7 @@ const styles = StyleSheet.create({
   howToEarnItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, gap: 12 },
   howToEarnText: { fontSize: 14, color: COLORS.textSecondary },
   noCouponsText: { fontSize: 14, color: COLORS.textTertiary, textAlign: 'center', paddingVertical: SPACING.lg },
-  
+
   // Próxima recompensa
   nextRewardSection: {
     marginTop: SPACING.lg,
@@ -1510,4 +1501,4 @@ const styles = StyleSheet.create({
   nextRewardXP: { fontSize: 13, color: COLORS.textSecondary, marginTop: 2 },
 });
 
-export default RewardsScreen;
+export default withAppTheme(RewardsScreen);

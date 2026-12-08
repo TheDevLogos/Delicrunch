@@ -1,12 +1,14 @@
+import {AppView as View,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 import React from 'react';
-import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
+import { Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SHADOWS } from '../src/constants/theme';
 import { formatPrice } from '../src/utils/format';
 
 // Tarjeta compacta de pack Delicrunch.
 const ProductCard = ({ product, onPress, onFavoritePress, isFavorite }) => {
-  const discount = product.precio_original > 0 
+  const discount = product.precio_original > 0
     ? Math.round((1 - product.precio_descuento / product.precio_original) * 100)
     : 0;
 
@@ -18,25 +20,25 @@ const ProductCard = ({ product, onPress, onFavoritePress, isFavorite }) => {
           source={product.imagen_url ? { uri: product.imagen_url } : require('../assets/Crunchy.png')}
           style={styles.image}
         />
-        
+
         {/* Badge de descuento */}
         {discount > 0 && (
           <View style={styles.discountBadge}>
             <Text style={styles.discountBadgeText}>-{discount}%</Text>
           </View>
         )}
-        
+
         {/* Botón favorito */}
         {onFavoritePress && (
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.favoriteButton}
             onPress={onFavoritePress}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <Ionicons 
-              name={isFavorite ? 'heart' : 'heart-outline'} 
-              size={22} 
-              color={isFavorite ? COLORS.accent : COLORS.white} 
+            <Ionicons
+              name={isFavorite ? 'heart' : 'heart-outline'}
+              size={22}
+              color={isFavorite ? COLORS.accent : COLORS.white}
             />
           </TouchableOpacity>
         )}
@@ -64,9 +66,9 @@ const ProductCard = ({ product, onPress, onFavoritePress, isFavorite }) => {
             </View>
           )}
         </View>
-        
+
         <Text style={styles.title} numberOfLines={1}>{product.nombre}</Text>
-        
+
         {/* Hora de recogida */}
         {(product.hora_recogida_inicio || product.hora_recogida_fin) && (
           <View style={styles.pickupRow}>
@@ -84,13 +86,13 @@ const ProductCard = ({ product, onPress, onFavoritePress, isFavorite }) => {
               styles.stockText,
               product.cantidad_disponible <= 3 && styles.stockTextLow
             ]}>
-              {product.cantidad_disponible > 0 
+              {product.cantidad_disponible > 0
                 ? `${product.cantidad_disponible} disponibles`
                 : 'Agotado'
               }
             </Text>
           </View>
-          
+
           <View style={styles.priceContainer}>
             {Number(product.precio_original) > Number(product.precio_descuento) && <Text style={styles.originalPrice}>
                 ${formatPrice(product.precio_original)}
@@ -107,7 +109,7 @@ const ProductCard = ({ product, onPress, onFavoritePress, isFavorite }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   card: {
     backgroundColor: COLORS.white,
     borderRadius: 20,
@@ -118,7 +120,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.borderLight,
     ...SHADOWS.sm,
   },
-  
+
   // Imagen
   imageContainer: {
     position: 'relative',
@@ -208,7 +210,7 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     marginBottom: 6,
   },
-  
+
   // Pickup
   pickupRow: {
     flexDirection: 'row',
@@ -242,7 +244,7 @@ const styles = StyleSheet.create({
   stockTextLow: {
     color: COLORS.warning,
   },
-  
+
   priceContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -266,4 +268,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default ProductCard;
+export default withAppTheme(ProductCard);

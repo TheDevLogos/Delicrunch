@@ -1,15 +1,7 @@
+import {AppView as View,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Modal,
-  TouchableOpacity,
-  Alert,
-  Dimensions,
-  Platform,
-  ActivityIndicator,
-} from 'react-native';
+import { Modal, Alert, Dimensions, Platform, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { COLORS, SPACING, TYPOGRAPHY } from '../src/constants/theme';
@@ -19,12 +11,12 @@ import { WebView } from 'react-native-webview';
 
 const { width, height } = Dimensions.get('window');
 
-const LocationMapModal = ({ 
-  visible, 
-  onClose, 
-  onLocationSelect, 
-  initialLatitude = null, 
-  initialLongitude = null 
+const LocationMapModal = ({
+  visible,
+  onClose,
+  onLocationSelect,
+  initialLatitude = null,
+  initialLongitude = null
 }) => {
   const [loading, setLoading] = useState(false);
   const [currentLocation, setCurrentLocation] = useState(null);
@@ -86,9 +78,9 @@ const LocationMapModal = ({
       <div class="instructions">
         📍 Toca en el mapa para seleccionar el punto que deseas usar
       </div>
-      
+
       <div id="map"></div>
-      
+
       <div class="coordinates-info">
         <h3>📍 Coordenadas Seleccionadas</h3>
         <div class="coordinates-text" id="coordinates">
@@ -113,9 +105,9 @@ const LocationMapModal = ({
 
         // Función para actualizar coordenadas
         function updateCoordinates(lat, lng) {
-          document.getElementById('coordinates').innerHTML = 
+          document.getElementById('coordinates').innerHTML =
             'Lat: ' + lat.toFixed(6) + ', Lng: ' + lng.toFixed(6);
-          
+
           // Enviar coordenadas al React Native
           window.ReactNativeWebView.postMessage(JSON.stringify({
             type: 'locationSelected',
@@ -128,7 +120,7 @@ const LocationMapModal = ({
         map.on('click', function(e) {
           var lat = e.latlng.lat;
           var lng = e.latlng.lng;
-          
+
           marker.setLatLng([lat, lng]);
           updateCoordinates(lat, lng);
         });
@@ -142,7 +134,7 @@ const LocationMapModal = ({
 
         // Enviar coordenadas iniciales
         updateCoordinates(${lat}, ${lng});
-        
+
         // Función para centrar en ubicación
         window.centerOnLocation = function(lat, lng) {
           map.setView([lat, lng], 16);
@@ -160,7 +152,7 @@ const LocationMapModal = ({
     try {
       // Solicitar permisos de ubicación
       const { status } = await Location.requestForegroundPermissionsAsync();
-      
+
       if (status !== 'granted') {
         Alert.alert(
           'Permisos requeridos',
@@ -204,7 +196,7 @@ const LocationMapModal = ({
   const handleWebViewMessage = (event) => {
     try {
       const data = JSON.parse(event.nativeEvent.data);
-      
+
       if (data.type === 'locationSelected') {
         setCurrentLocation({
           latitude: data.latitude,
@@ -251,16 +243,16 @@ const LocationMapModal = ({
       <View style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.headerButton}
             onPress={onClose}
           >
             <Ionicons name="close" size={24} color={COLORS.text} />
           </TouchableOpacity>
-          
+
           <Text style={styles.headerTitle}>Seleccionar Ubicación</Text>
-          
-          <TouchableOpacity 
+
+          <TouchableOpacity
             style={styles.headerButton}
             onPress={handleConfirmLocation}
           >
@@ -317,7 +309,7 @@ const LocationMapModal = ({
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -411,4 +403,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default LocationMapModal;
+export default withAppTheme(LocationMapModal);

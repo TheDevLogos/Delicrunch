@@ -1,23 +1,11 @@
+import {AppView as View,AppTouchableOpacity as TouchableOpacity,AppFlatList as FlatList} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 /**
  * StoreReviewsScreen - Pantalla de Reseñas para Comercios
  * Permite a los comercios ver todas las reseñas de su tienda y responder
  */
 import React, { useState, useCallback } from 'react';
-import {
-  StyleSheet,
-  FlatList,
-  View,
-  Text,
-  TouchableOpacity,
-  ActivityIndicator,
-  RefreshControl,
-  Platform,
-  StatusBar,
-  Modal,
-  TextInput,
-  Alert,
-  KeyboardAvoidingView,
-} from 'react-native';
+import { ActivityIndicator, RefreshControl, Platform, StatusBar, Modal, Alert, KeyboardAvoidingView } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -77,7 +65,7 @@ const StoreReviewsScreen = () => {
     promedio: 0,
     distribucion: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 }
   });
-  
+
   // Estado para modal de respuesta
   const [selectedReview, setSelectedReview] = useState(null);
   const [responseModalVisible, setResponseModalVisible] = useState(false);
@@ -161,7 +149,7 @@ const StoreReviewsScreen = () => {
         {renderStars(Math.round(stats.promedio), 24)}
         <Text style={styles.mainStatLabel}>{stats.total} reseñas</Text>
       </View>
-      
+
       {/* Distribución de estrellas */}
       <View style={styles.distributionContainer}>
         {[5, 4, 3, 2, 1].map((star) => {
@@ -172,11 +160,11 @@ const StoreReviewsScreen = () => {
               <Text style={styles.distributionStar}>{star}</Text>
               <Ionicons name="star" size={12} color={COLORS.star} />
               <View style={styles.distributionBarBg}>
-                <View 
+                <View
                   style={[
-                    styles.distributionBarFill, 
+                    styles.distributionBarFill,
                     { width: `${percentage}%` }
-                  ]} 
+                  ]}
                 />
               </View>
               <Text style={styles.distributionCount}>{count}</Text>
@@ -188,7 +176,7 @@ const StoreReviewsScreen = () => {
   );
 
   const renderReview = ({ item }) => (
-    <TouchableOpacity 
+    <TouchableOpacity
       style={styles.reviewCard}
       onPress={() => openResponseModal(item)}
       activeOpacity={0.8}
@@ -244,7 +232,7 @@ const StoreReviewsScreen = () => {
           )}
         </View>
       ) : (
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.respondButton}
           onPress={() => openResponseModal(item)}
         >
@@ -254,30 +242,30 @@ const StoreReviewsScreen = () => {
       )}
     </TouchableOpacity>
   );
-  
+
   // Funciones para el modal de respuesta
   const openResponseModal = (review) => {
     setSelectedReview(review);
     setResponseText(review.respuesta_admin || '');
     setResponseModalVisible(true);
   };
-  
+
   const handleSubmitResponse = async () => {
     if (!responseText.trim()) {
       Alert.alert('Error', 'Por favor escribe una respuesta');
       return;
     }
-    
+
     try {
       setSubmittingResponse(true);
       await api.post(`/reviews/mystore/${selectedReview.id}/respond`, {
         respuesta: responseText.trim()
       });
-      
+
       // Actualizar localmente
-      const updatedReviews = reviews.map(r => 
-        r.id === selectedReview.id 
-          ? { ...r, respuesta_admin: responseText.trim(), fecha_respuesta: new Date().toISOString() } 
+      const updatedReviews = reviews.map(r =>
+        r.id === selectedReview.id
+          ? { ...r, respuesta_admin: responseText.trim(), fecha_respuesta: new Date().toISOString() }
           : r
       );
       setReviews(updatedReviews);
@@ -296,7 +284,7 @@ const StoreReviewsScreen = () => {
       setSubmittingResponse(false);
     }
   };
-  
+
   // Modal de respuesta
   const renderResponseModal = () => (
     <Modal
@@ -305,7 +293,7 @@ const StoreReviewsScreen = () => {
       transparent={true}
       onRequestClose={() => setResponseModalVisible(false)}
     >
-      <KeyboardAvoidingView 
+      <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.modalOverlay}
       >
@@ -318,7 +306,7 @@ const StoreReviewsScreen = () => {
               <Ionicons name="close" size={24} color={COLORS.text} />
             </TouchableOpacity>
           </View>
-          
+
           {/* Reseña original */}
           {selectedReview && (
             <View style={styles.originalReview}>
@@ -331,7 +319,7 @@ const StoreReviewsScreen = () => {
               </Text>
             </View>
           )}
-          
+
           <TextInput
             style={styles.responseInput}
             placeholder="Escribe tu respuesta..."
@@ -342,8 +330,8 @@ const StoreReviewsScreen = () => {
             numberOfLines={4}
             textAlignVertical="top"
           />
-          
-          <TouchableOpacity 
+
+          <TouchableOpacity
             style={[styles.submitButton, submittingResponse && styles.submitButtonDisabled]}
             onPress={handleSubmitResponse}
             disabled={submittingResponse}
@@ -373,7 +361,7 @@ const StoreReviewsScreen = () => {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
+      <StatusBar barStyle={isAppDark()?"light-content":"dark-content"} backgroundColor={COLORS.background} />
 
       {/* Header */}
       <View style={styles.header}>
@@ -414,14 +402,14 @@ const StoreReviewsScreen = () => {
           />
         }
       />
-      
+
       {/* Modal de respuesta */}
       {renderResponseModal()}
     </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -468,7 +456,7 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     paddingBottom: SPACING.xl * 2,
   },
-  
+
   // Stats
   statsContainer: {
     backgroundColor: COLORS.background,
@@ -641,7 +629,7 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     marginTop: SPACING.xs,
   },
-  
+
   // Botón de responder
   respondButton: {
     flexDirection: 'row',
@@ -763,4 +751,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default StoreReviewsScreen;
+export default withAppTheme(StoreReviewsScreen);

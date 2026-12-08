@@ -1,3 +1,4 @@
+import {createAppStyles,withAppTheme,isAppDark} from '../theme/runtime';
 import React, { useCallback, useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
@@ -66,4 +67,4 @@ const GoogleAuthButton = ({ disabled = false, onCredential, onError }) => {
   );
 };
 
-export default GoogleAuthButton;
+export default withAppTheme(GoogleAuthButton);

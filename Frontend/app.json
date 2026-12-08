@@ -2,10 +2,10 @@
   "expo": {
     "name": "Delicrunch",
     "slug": "delicrunch-frontend",
-    "version": "1.7.1",
+    "version": "1.8.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "scheme": "delicrunch",
     "platforms": [
       "ios",
@@ -28,7 +28,7 @@
         "backgroundColor": "#FFF7E6"
       },
       "package": "com.delicrunch.app",
-      "versionCode": 28,
+      "versionCode": 29,
       "permissions": [
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION"

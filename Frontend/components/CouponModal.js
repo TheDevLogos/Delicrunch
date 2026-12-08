@@ -1,18 +1,11 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 /**
  * CouponModal - Tarjeta de información de cupones por nivel
  * Diseño profesional con header coloreado, estado, secciones y barra de progreso
  */
 import React, { useEffect, useRef } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Animated,
-  TouchableOpacity,
-  Modal,
-  Dimensions,
-  ScrollView,
-} from 'react-native';
+import { StyleSheet, Animated, Modal, Dimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SPACING, SHADOWS, LAYOUT } from '../src/constants/theme';
 import { COUPON_CATEGORIES, LEVELS, LEVEL_TIERS } from '../src/constants/gamification';
@@ -282,7 +275,7 @@ const CouponModal = ({ coupon, visible, onClose, onUse, locked, levelRequired, c
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.55)',
@@ -552,4 +545,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default CouponModal;
+export default withAppTheme(CouponModal);

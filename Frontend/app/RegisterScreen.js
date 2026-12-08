@@ -1,12 +1,14 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, StatusBar } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { publicApi } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import AuthVideoBackground from '../components/AuthVideoBackground';
 import { COLORS } from '../src/constants/theme';
 
-export default function RegisterScreen({ navigation }) {
+function RegisterScreen({ navigation }) {
   const { signIn } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -58,7 +60,7 @@ export default function RegisterScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: { flex: 1, backgroundColor: '#25150D' }, safeArea: { flex: 1 },
   content: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
   mascot: { width: 150, height: 150 }, brand: { color: COLORS.white, fontSize: 31, fontWeight: '800', marginBottom: 16 },
@@ -69,3 +71,5 @@ const styles = StyleSheet.create({
   button: { minHeight: 54, borderRadius: 15, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
   buttonText: { color: COLORS.white, fontSize: 16, fontWeight: '800' }, back: { alignItems: 'center', paddingTop: 22 }, backText: { color: '#FFD4B5', fontWeight: '700' },
 });
+
+export default withAppTheme(RegisterScreen);

@@ -1,21 +1,11 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../../theme/runtime';
 /**
  * AdminDashboardScreen - Panel Principal de Administración
  * Vista general de toda la actividad de Delicrunch
  */
 import React, { useState, useCallback } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  RefreshControl,
-  Dimensions,
-  Platform,
-  StatusBar,
-  ActivityIndicator,
-  Alert,
-} from 'react-native';
+import { RefreshControl, Dimensions, Platform, StatusBar, ActivityIndicator, Alert } from 'react-native';
 import SafeAreaView from '../../components/ScreenSafeArea';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -224,7 +214,7 @@ const AdminDashboardScreen = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+      <StatusBar barStyle={isAppDark()?"light-content":"dark-content"} backgroundColor="#fff" />
 
       <TouchableOpacity style={{padding:16,margin:16,backgroundColor:'#FFF0E5',borderRadius:16}} onPress={()=>navigation.navigate('MainTabs',{screen:'AdminTransactions'})}><Text style={{color:COLORS.primary,fontWeight:'800'}}>Flujo de pedidos, comercios y comisiones →</Text></TouchableOpacity>
         {/* Header */}
@@ -411,7 +401,7 @@ const AdminDashboardScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: {
     flex: 1,
     backgroundColor: '#f8f9fa',
@@ -697,4 +687,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default AdminDashboardScreen;
+export default withAppTheme(AdminDashboardScreen);

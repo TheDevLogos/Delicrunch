@@ -1,19 +1,12 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 /**
  * PromotionalOnboardingModal - Modal inicial con promoción de features
  * Se muestra 1 sola vez al primer login del comprador
  * Presenta: sistema XP, cupones, impacto ambiental CO2
  */
 import React, { useState, useRef, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Modal,
-  TouchableOpacity,
-  Animated,
-  Dimensions,
-  ScrollView,
-} from 'react-native';
+import { StyleSheet, Modal, Animated, Dimensions } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, SPACING, SHADOWS, TYPOGRAPHY } from '../src/constants/theme';
@@ -236,7 +229,7 @@ const PromotionalOnboardingModal = ({ visible, onClose }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   backdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0, 0, 0, 0.6)',
@@ -387,4 +380,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default PromotionalOnboardingModal;
+export default withAppTheme(PromotionalOnboardingModal);

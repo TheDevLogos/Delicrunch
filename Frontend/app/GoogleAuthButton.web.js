@@ -1,5 +1,6 @@
+import {createAppStyles,withAppTheme,isAppDark,AppView as View} from '../theme/runtime';
 import React, { useEffect, useRef } from 'react';
-import { View } from 'react-native';
+
 import Constants from 'expo-constants';
 
 const GOOGLE_IDENTITY_SCRIPT = 'https://accounts.google.com/gsi/client';
@@ -74,4 +75,4 @@ const GoogleAuthButton = ({ disabled = false, onCredential, onError }) => {
   );
 };
 
-export default GoogleAuthButton;
+export default withAppTheme(GoogleAuthButton);

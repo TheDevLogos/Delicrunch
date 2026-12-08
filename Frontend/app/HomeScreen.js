@@ -1,18 +1,7 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity,AppFlatList as FlatList} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  StyleSheet,
-  FlatList,
-  ActivityIndicator,
-  Text,
-  View,
-  TouchableOpacity,
-  TextInput,
-  Image,
-  ScrollView,
-  RefreshControl,
-  Platform,
-  StatusBar,
-} from 'react-native';
+import { ActivityIndicator, Image, RefreshControl, Platform, StatusBar } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -27,7 +16,7 @@ import SpecialNotificationModal from '../components/SpecialNotificationModal';
 import { COLORS, TYPOGRAPHY, SPACING, BORDERS, SHADOWS, LAYOUT } from '../src/constants/theme';
 
   const HomeScreen = () => {
-const navigation = useNavigation(); 
+const navigation = useNavigation();
   const { user } = useAuth();
 
   // --- ESTADOS DEL COMPONENTE ---
@@ -39,7 +28,7 @@ const navigation = useNavigation();
   const [error, setError] = useState(null); // Para almacenar cualquier error de la API
   const [stores, setStores] = useState([]); // Para las tiendas con packs y ubicación
   const [loadingStores, setLoadingStores] = useState(true);
-  
+
   // --- ESTADOS PARA NOTIFICACIONES ESPECIALES ---
   const [showNotification, setShowNotification] = useState(false);
   const [notificationProduct, setNotificationProduct] = useState(null);
@@ -125,7 +114,7 @@ const navigation = useNavigation();
 
     const today = new Date().toDateString();
     const notifKey = `@home_notification_shown_${today}`;
-    
+
     // Solo mostrar una notificación por día
     const alreadyShown = await AsyncStorage.getItem(notifKey);
     if (alreadyShown) return;
@@ -307,7 +296,7 @@ const navigation = useNavigation();
   // --- RENDERIZADO PRINCIPAL ---
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
+      <StatusBar barStyle={isAppDark()?"light-content":"dark-content"} backgroundColor={COLORS.background} />
       {/* Modal de Notificación Especial */}
       <SpecialNotificationModal
         visible={showNotification}
@@ -378,7 +367,7 @@ const navigation = useNavigation();
               products={products || []}
               navigation={navigation}
             />
-            
+
             {/* Map Section */}
             <View style={styles.mapCard}>
               <View style={styles.mapHeader}>
@@ -394,7 +383,7 @@ const navigation = useNavigation();
                 direccion: s.direccion
               }))} loading={loadingStores} />
             </View>
-            
+
             {/* Products Section Title */}
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Packs Sorpresa</Text>
@@ -409,7 +398,7 @@ const navigation = useNavigation();
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -567,4 +556,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default HomeScreen;
+export default withAppTheme(HomeScreen);

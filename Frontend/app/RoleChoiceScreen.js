@@ -1,5 +1,7 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 import React, { useState, useEffect } from 'react';
-import { ActivityIndicator, Alert, Image, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, StatusBar } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -7,7 +9,7 @@ import { useAuth } from '../contexts/AuthContext';
 import AuthVideoBackground from '../components/AuthVideoBackground';
 import { COLORS } from '../src/constants/theme';
 
-export default function RoleChoiceScreen() {
+function RoleChoiceScreen() {
   const { chooseRole, signOut } = useAuth();
   const [saving, setSaving] = useState(false);
   const [selectedRole, setSelectedRole] = useState(null);
@@ -83,7 +85,7 @@ export default function RoleChoiceScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: { flex: 1, backgroundColor: '#25150D' },
   safeArea: { flex: 1 },
   content: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
@@ -107,3 +109,5 @@ const styles = StyleSheet.create({
   back: { alignItems: 'center', paddingTop: 14 },
   backText: { color: '#FFD4B5', fontWeight: '700' },
 });
+
+export default withAppTheme(RoleChoiceScreen);

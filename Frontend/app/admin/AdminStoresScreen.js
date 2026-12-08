@@ -1,25 +1,11 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity,AppFlatList as FlatList} from '../../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../../theme/runtime';
 /**
  * AdminStoresScreen - Gestión de Comercios
  * Ajustes de UI y listas
  */
 import React, { useState, useCallback, useMemo } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  FlatList,
-  TouchableOpacity,
-  RefreshControl,
-  Dimensions,
-  Platform,
-  StatusBar,
-  ActivityIndicator,
-  TextInput,
-  Modal,
-  Alert,
-  Image,
-} from 'react-native';
+import { RefreshControl, Dimensions, Platform, StatusBar, ActivityIndicator, Modal, Alert, Image } from 'react-native';
 import SafeAreaView from '../../components/ScreenSafeArea';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -49,7 +35,7 @@ const AdminStoresScreen = () => {
     const activos = stores.filter(s => s.activo === true && s.estado !== 'pendiente').length;
     const pendientes = stores.filter(s => s.estado === 'pendiente').length;
     const inactivos = stores.filter(s => s.activo === false).length;
-    
+
     // Total de pedidos SIN duplicados
     const totalPedidos = stores.reduce((sum, s) => {
       const orders = parseInt(s.total_orders) || 0;
@@ -65,7 +51,7 @@ const AdminStoresScreen = () => {
     // Promedio de pedidos por tienda (solo tiendas activas)
     const activosCount = activos > 0 ? activos : 1;
     const avgOrdersPerStore = Math.round(totalPedidos / activosCount);
-    
+
     // Nuevas tiendas en los últimos 30 días
     const now = Date.now();
     const THIRTY_DAYS = 1000 * 60 * 60 * 24 * 30;
@@ -79,7 +65,7 @@ const AdminStoresScreen = () => {
       const rating = parseFloat(s.rating) || parseFloat(s.calificacion_promedio) || 0;
       return rating > 0;
     });
-    const avgRating = ratedStores.length > 0 
+    const avgRating = ratedStores.length > 0
       ? ratedStores.reduce((sum, s) => {
           const rating = parseFloat(s.rating) || parseFloat(s.calificacion_promedio) || 0;
           return sum + rating;
@@ -91,10 +77,10 @@ const AdminStoresScreen = () => {
       .filter(s => parseFloat(s.total_revenue) > 0)
       .sort((a, b) => parseFloat(b.total_revenue || 0) - parseFloat(a.total_revenue || 0))
       .slice(0, 5)
-      .map(s => ({ 
-        id: s.id, 
-        nombre: s.nombre || s.nombre_comercio, 
-        total_revenue: parseFloat(s.total_revenue) 
+      .map(s => ({
+        id: s.id,
+        nombre: s.nombre || s.nombre_comercio,
+        total_revenue: parseFloat(s.total_revenue)
       }));
 
     // Ingresos semanales
@@ -102,19 +88,19 @@ const AdminStoresScreen = () => {
     const weekPrev = stores.reduce((sum, s) => sum + (parseFloat(s.revenue_prev_week) || 0), 0);
     const wowChangePercent = weekPrev > 0 ? ((weekThis - weekPrev) / weekPrev) * 100 : null;
 
-    return { 
-      total, 
-      activos, 
-      pendientes, 
-      inactivos, 
-      totalPedidos, 
-      avgRating, 
-      totalRevenueRaw, 
-      avgOrdersPerStore, 
+    return {
+      total,
+      activos,
+      pendientes,
+      inactivos,
+      totalPedidos,
+      avgRating,
+      totalRevenueRaw,
+      avgOrdersPerStore,
       newStores30Days,
-      topStoresByRevenue, 
-      weekThis, 
-      weekPrev, 
+      topStoresByRevenue,
+      weekThis,
+      weekPrev,
       wowChangePercent
     };
   }, [stores]);
@@ -130,7 +116,7 @@ const AdminStoresScreen = () => {
       setIsLoading(true);
       const response = await api.get('/admin/stores');
       const storesData = response.data || [];
-      
+
       const enrichedStores = storesData.map(store => {
         return {
           ...store,
@@ -190,7 +176,7 @@ const AdminStoresScreen = () => {
 
     if (query.trim()) {
       const lowerQuery = query.toLowerCase();
-      result = result.filter(store => 
+      result = result.filter(store =>
         store.nombre?.toLowerCase().includes(lowerQuery) ||
         store.nombre_comercio?.toLowerCase().includes(lowerQuery) ||
         store.direccion?.toLowerCase().includes(lowerQuery) ||
@@ -296,8 +282,8 @@ const AdminStoresScreen = () => {
     try {
       setActionLoading(true);
       await api.put('/admin/stores/' + storeId + '/approve');
-      
-      const updatedStores = stores.map(s => 
+
+      const updatedStores = stores.map(s =>
         s.id === storeId ? { ...s, estado: 'activo', activo: true } : s
       );
       setStores(updatedStores);
@@ -314,7 +300,7 @@ const AdminStoresScreen = () => {
   const handleToggleStore = async (storeId, currentStatus) => {
     const newStatus = !currentStatus;
     const action = newStatus ? 'activar' : 'desactivar';
-    
+
     Alert.alert(
       (action.charAt(0).toUpperCase() + action.slice(1)) + ' comercio?',
       'El comercio ' + (newStatus ? 'podrá' : 'no podrá') + ' recibir pedidos.',
@@ -327,8 +313,8 @@ const AdminStoresScreen = () => {
             try {
               setActionLoading(true);
               await api.put('/admin/stores/' + storeId + '/toggle', { activo: newStatus });
-              
-              const updatedStores = stores.map(s => 
+
+              const updatedStores = stores.map(s =>
                 s.id === storeId ? { ...s, activo: newStatus } : s
               );
               setStores(updatedStores);
@@ -366,7 +352,7 @@ const AdminStoresScreen = () => {
   const renderStars = (rating, size = 14) => {
     const fullStars = Math.floor(rating);
     const hasHalf = rating - fullStars >= 0.5;
-    
+
     return (
       <View style={styles.starsContainer}>
         {[1, 2, 3, 4, 5].map(i => (
@@ -383,8 +369,8 @@ const AdminStoresScreen = () => {
 
   const renderSummaryCards = () => (
     <>
-    <ScrollView 
-      horizontal 
+    <ScrollView
+      horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.summaryContainer}
     >
@@ -396,7 +382,7 @@ const AdminStoresScreen = () => {
         <Text style={styles.summaryValue}>{stats.total}</Text>
         <Text style={styles.summaryLabel}>Total Comercios</Text>
       </View>
-      
+
       {/* Activos */}
       <View style={[styles.summaryCard, { backgroundColor: '#E8F5E9' }]}>
         <View style={[styles.summaryIconContainer, { backgroundColor: '#4CAF50' }]}>
@@ -408,7 +394,7 @@ const AdminStoresScreen = () => {
           {stats.total > 0 ? Math.round((stats.activos / stats.total) * 100) : 0}%
         </Text>
       </View>
-      
+
       {/* Pendientes */}
       <View style={[styles.summaryCard, { backgroundColor: '#FFF3E0' }]}>
         <View style={[styles.summaryIconContainer, { backgroundColor: '#FF9800' }]}>
@@ -422,7 +408,7 @@ const AdminStoresScreen = () => {
           </View>
         )}
       </View>
-      
+
       {/* Total Pedidos */}
       <View style={[styles.summaryCard, { backgroundColor: '#FFF8E1' }]}>
         <View style={[styles.summaryIconContainer, { backgroundColor: '#FFC107' }]}>
@@ -431,7 +417,7 @@ const AdminStoresScreen = () => {
         <Text style={styles.summaryValue}>{stats.totalPedidos.toLocaleString()}</Text>
         <Text style={styles.summaryLabel}>Total Pedidos</Text>
       </View>
-      
+
       {/* Valor de tickets entregados */}
       <View style={[styles.summaryCard, { backgroundColor: '#E8F5E9' }]}>
         <View style={[styles.summaryIconContainer, { backgroundColor: '#4CAF50' }]}>
@@ -482,10 +468,10 @@ const AdminStoresScreen = () => {
         </Text>
         {stats.wowChangePercent !== null && stats.weekPrev > 0 ? (
           <View style={[styles.wowChangeBadge, stats.wowChangePercent >= 0 ? styles.wowPositive : styles.wowNegative]}>
-            <Ionicons 
-              name={stats.wowChangePercent >= 0 ? 'trending-up' : 'trending-down'} 
-              size={14} 
-              color={stats.wowChangePercent >= 0 ? '#4CAF50' : '#F44336'} 
+            <Ionicons
+              name={stats.wowChangePercent >= 0 ? 'trending-up' : 'trending-down'}
+              size={14}
+              color={stats.wowChangePercent >= 0 ? '#4CAF50' : '#F44336'}
             />
             <Text style={[styles.wowChange, stats.wowChangePercent >= 0 ? styles.wowPositive : styles.wowNegative]}>
               {Math.abs(stats.wowChangePercent).toFixed(1)}% vs semana anterior
@@ -536,7 +522,7 @@ const AdminStoresScreen = () => {
             </TouchableOpacity>
           )}
         </View>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={[styles.filterButton, hasActiveFilters && styles.filterButtonActive]}
           onPress={() => setFilterModalVisible(true)}
         >
@@ -545,8 +531,8 @@ const AdminStoresScreen = () => {
         </TouchableOpacity>
       </View>
 
-      <ScrollView 
-        horizontal 
+      <ScrollView
+        horizontal
         showsHorizontalScrollIndicator={false}
         style={styles.filterTabsContainer}
         contentContainerStyle={styles.filterTabsContent}
@@ -561,10 +547,10 @@ const AdminStoresScreen = () => {
             ]}
             onPress={() => handleFilterChange(tab.id)}
           >
-            <Ionicons 
-              name={tab.icon} 
-              size={16} 
-              color={activeFilter === tab.id ? '#fff' : '#666'} 
+            <Ionicons
+              name={tab.icon}
+              size={16}
+              color={activeFilter === tab.id ? '#fff' : '#666'}
             />
             <Text style={[
               styles.filterTabText,
@@ -593,7 +579,7 @@ const AdminStoresScreen = () => {
     const status = getStatusBadge(store);
     const rating = store.rating || store.calificacion_promedio || 0;
     const isExpanded = expandedIds.includes(store.id);
-    
+
     return (
       <TouchableOpacity
         key={store.id}
@@ -614,7 +600,7 @@ const AdminStoresScreen = () => {
             )}
             <View style={[styles.statusDot, { backgroundColor: status.color }]} />
           </View>
-          
+
           <View style={[styles.statusBadge, { backgroundColor: status.bg }]}>
             <Ionicons name={status.icon} size={12} color={status.color} />
             <Text style={[styles.statusText, { color: status.color }]}>{status.label}</Text>
@@ -624,7 +610,7 @@ const AdminStoresScreen = () => {
         <Text style={styles.storeName} numberOfLines={1}>
           {store.nombre || store.nombre_comercio}
         </Text>
-        
+
         <View style={styles.locationRow}>
           <Ionicons name="location-outline" size={14} color="#666" />
           <Text style={styles.locationText} numberOfLines={1}>
@@ -654,9 +640,9 @@ const AdminStoresScreen = () => {
           <View style={styles.miniStat}>
             <Ionicons name="calendar-outline" size={14} color="#666" />
             <Text style={styles.miniStatText}>
-              {new Date(store.fecha_registro).toLocaleDateString('es-MX', { 
-                day: 'numeric', 
-                month: 'short' 
+              {new Date(store.fecha_registro).toLocaleDateString('es-MX', {
+                day: 'numeric',
+                month: 'short'
               })}
             </Text>
           </View>
@@ -806,10 +792,10 @@ const AdminStoresScreen = () => {
                   ]}
                   onPress={() => handleAdvancedFilterChange('sortBy', option.id)}
                 >
-                  <Ionicons 
-                    name={option.icon} 
-                    size={18} 
-                    color={advancedFilters.sortBy === option.id ? '#fff' : '#666'} 
+                  <Ionicons
+                    name={option.icon}
+                    size={18}
+                    color={advancedFilters.sortBy === option.id ? '#fff' : '#666'}
                   />
                   <Text style={[
                     styles.sortOptionText,
@@ -826,8 +812,8 @@ const AdminStoresScreen = () => {
             <TouchableOpacity style={styles.resetButton} onPress={resetAdvancedFilters}>
               <Text style={styles.resetButtonText}>Limpiar filtros</Text>
             </TouchableOpacity>
-            <TouchableOpacity 
-              style={styles.applyButton} 
+            <TouchableOpacity
+              style={styles.applyButton}
               onPress={() => setFilterModalVisible(false)}
             >
               <Text style={styles.applyButtonText}>Aplicar ({filteredStores.length})</Text>
@@ -840,7 +826,7 @@ const AdminStoresScreen = () => {
 
   const renderStoreModal = () => {
     if (!selectedStore) return null;
-    
+
     return (
     <Modal
       visible={modalVisible}
@@ -918,7 +904,7 @@ const AdminStoresScreen = () => {
 
               <View style={styles.detailsSection}>
                 <Text style={styles.sectionTitle}>Información de Contacto</Text>
-                
+
                 <View style={styles.detailRow}>
                   <View style={styles.detailIcon}>
                     <Ionicons name="location" size={18} color={COLORS.primary} />
@@ -930,7 +916,7 @@ const AdminStoresScreen = () => {
                     </Text>
                   </View>
                 </View>
-                
+
                 <View style={styles.detailRow}>
                   <View style={styles.detailIcon}>
                     <Ionicons name="call" size={18} color={COLORS.primary} />
@@ -940,7 +926,7 @@ const AdminStoresScreen = () => {
                     <Text style={styles.detailValue}>{selectedStore.telefono || 'No especificado'}</Text>
                   </View>
                 </View>
-                
+
                 <View style={styles.detailRow}>
                   <View style={styles.detailIcon}>
                     <Ionicons name="mail" size={18} color={COLORS.primary} />
@@ -950,7 +936,7 @@ const AdminStoresScreen = () => {
                     <Text style={styles.detailValue}>{selectedStore.owner_email || selectedStore.email || 'No especificado'}</Text>
                   </View>
                 </View>
-                
+
                 <View style={styles.detailRow}>
                   <View style={styles.detailIcon}>
                     <Ionicons name="person" size={18} color={COLORS.primary} />
@@ -960,7 +946,7 @@ const AdminStoresScreen = () => {
                     <Text style={styles.detailValue}>{selectedStore.owner_name || 'No especificado'}</Text>
                   </View>
                 </View>
-                
+
                 <View style={styles.detailRow}>
                   <View style={styles.detailIcon}>
                     <Ionicons name="calendar" size={18} color={COLORS.primary} />
@@ -1020,10 +1006,10 @@ const AdminStoresScreen = () => {
                     <ActivityIndicator color="#fff" />
                   ) : (
                     <>
-                      <Ionicons 
-                        name={selectedStore.activo ? 'close-circle' : 'checkmark-circle'} 
-                        size={20} 
-                        color="#fff" 
+                      <Ionicons
+                        name={selectedStore.activo ? 'close-circle' : 'checkmark-circle'}
+                        size={20}
+                        color="#fff"
                       />
                       <Text style={styles.actionButtonText}>
                         {selectedStore.activo ? 'Desactivar' : 'Activar'} Comercio
@@ -1055,8 +1041,8 @@ const AdminStoresScreen = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor="#fff" />
-      
+      <StatusBar barStyle={isAppDark()?"light-content":"dark-content"} backgroundColor="#fff" />
+
       <View style={styles.header}>
         <View>
           <Text style={styles.headerTitle}>Gestión de Comercios</Text>
@@ -1079,7 +1065,7 @@ const AdminStoresScreen = () => {
             }
           >
             {renderSummaryCards()}
-            
+
             <View style={styles.searchContainer}>
               <View style={styles.searchBox}>
                 <Ionicons name="search" size={20} color="#999" />
@@ -1096,7 +1082,7 @@ const AdminStoresScreen = () => {
                   </TouchableOpacity>
                 )}
               </View>
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={[styles.filterButton, hasActiveFilters && styles.filterButtonActive]}
                 onPress={() => setFilterModalVisible(true)}
               >
@@ -1105,8 +1091,8 @@ const AdminStoresScreen = () => {
               </TouchableOpacity>
             </View>
 
-            <ScrollView 
-              horizontal 
+            <ScrollView
+              horizontal
               showsHorizontalScrollIndicator={false}
               style={styles.filterTabsContainer}
               contentContainerStyle={styles.filterTabsContent}
@@ -1120,10 +1106,10 @@ const AdminStoresScreen = () => {
                   ]}
                   onPress={() => handleFilterChange(tab.id)}
                 >
-                  <Ionicons 
-                    name={tab.icon} 
-                    size={16} 
-                    color={activeFilter === tab.id ? '#fff' : '#666'} 
+                  <Ionicons
+                    name={tab.icon}
+                    size={16}
+                    color={activeFilter === tab.id ? '#fff' : '#666'}
                   />
                   <Text style={[
                     styles.filterTabText,
@@ -1160,7 +1146,7 @@ const AdminStoresScreen = () => {
               </TouchableOpacity>
             )}
           </View>
-          
+
           <FlatList
             data={filteredStores}
             keyExtractor={(item) => `store-${item.id}`}
@@ -1174,8 +1160,8 @@ const AdminStoresScreen = () => {
                 </View>
                 <Text style={styles.emptyText}>No se encontraron comercios</Text>
                 <Text style={styles.emptySubtext}>
-                  {searchQuery || hasActiveFilters 
-                    ? 'Intenta con otros filtros o búsqueda' 
+                  {searchQuery || hasActiveFilters
+                    ? 'Intenta con otros filtros o búsqueda'
                     : 'No hay comercios registrados'}
                 </Text>
                 {hasActiveFilters && (
@@ -1195,7 +1181,7 @@ const AdminStoresScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: {
     flex: 1,
     backgroundColor: '#f5f6fa',
@@ -2059,4 +2045,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default AdminStoresScreen;
+export default withAppTheme(AdminStoresScreen);

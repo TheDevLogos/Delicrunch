@@ -1,5 +1,7 @@
+import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
+import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Alert, TouchableOpacity, Platform, Image, ScrollView, KeyboardAvoidingView, TextInput, StatusBar } from 'react-native';
+import { Alert, Platform, Image, KeyboardAvoidingView, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { publicApi } from '../services/api';
@@ -86,8 +88,8 @@ const LoginScreen = ({ navigation }) => {
       <AuthVideoBackground />
       <StatusBar barStyle="light-content" backgroundColor="#25150D" />
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-        <ScrollView 
-          contentContainerStyle={styles.contentContainer} 
+        <ScrollView
+          contentContainerStyle={styles.contentContainer}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -130,7 +132,7 @@ const LoginScreen = ({ navigation }) => {
                 <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={21} color="rgba(255,255,255,0.8)" />
               </TouchableOpacity>
             </View>
-            <TouchableOpacity 
+            <TouchableOpacity
               onPress={() => navigation.navigate('ForgotPassword')}
               style={styles.forgotPasswordContainer}
               disabled={loading}
@@ -158,7 +160,7 @@ const LoginScreen = ({ navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = createAppStyles({
   container: { flex: 1, backgroundColor: '#25150D' },
   safeArea: { flex: 1 },
   contentContainer: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 24 },
@@ -185,4 +187,4 @@ const styles = StyleSheet.create({
   registerLink: { color: '#FFD4B5', fontSize: 14, fontWeight: '800' },
 });
 
-export default LoginScreen;
+export default withAppTheme(LoginScreen);
