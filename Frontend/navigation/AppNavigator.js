@@ -115,7 +115,7 @@ const AppStack = ({ userRole }) => (
     <Stack.Screen name="Notifications" component={NotificationsScreen} options={{title: 'Notificaciones',headerShown:true}} />
     <Stack.Screen name="AdminVisits" component={AdminVisitsScreen} />
     <Stack.Screen name="AdminMetrics" component={AdminMetricsScreen} options={{ title: 'Métricas', headerShown: true }} />
-    <Stack.Screen name="AdminSubsidies" component={AdminSubsidiesScreen} options={{title:"Promociones y subsidios"}}/>
+    <Stack.Screen name="AdminSubsidies" component={AdminSubsidiesScreen} options={{title:"Reintegros de promociones"}}/>
     <Stack.Screen name="AdminCampaigns" component={AdminCampaignsScreen} options={{ title: 'Campañas de Deli', headerShown: true }} />
     <Stack.Screen name="AdminPush" component={AdminPushScreen} options={{ title: 'Notificaciones push', headerShown: true }} />
     {/* Pantalla de configuración de notificaciones */}

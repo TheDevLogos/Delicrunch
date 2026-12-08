@@ -8,7 +8,7 @@ const {cardPermission}=require('../domain/mpPermissions');
 const origin=()=>process.env.PUBLIC_API_ORIGIN.replace(/\/$/,'');
 router.get('/capabilities',protect,handle(async(req,res)=>{
  let available=Boolean(configured()),reason,connectionId;
- if(split.enabled()){try{if(!req.query.storeId)throw Error('Selecciona un pack para consultar los pagos del comercio.');const conn=await split.forStore(req.query.storeId);connectionId=conn.id;split.quote(Number(req.query.total)||100,conn.collector_id);}catch(e){available=false;reason=e.message;}}
+ if(split.enabled()){try{if(!req.query.storeId)throw Error('Selecciona un pack para consultar los pagos del comercio.');const conn=await split.forStore(req.query.storeId);connectionId=conn.id;if(Number(req.query.discount)>0)split.promotionQuote(Number(req.query.gross),Number(req.query.discount),conn.collector_id);else split.quote(Number(req.query.total)||100,conn.collector_id);}catch(e){available=false;reason=e.message;}}
  const cardPayments=Boolean(available&&process.env.MP_PUBLIC_KEY);
  const permission=cardPayments?await cardPermission(await split.clientFor(connectionId),connectionId||'platform'):{available:false};
  res.json({checkoutPro:available,cardPayments,savedCards:permission.available,cardReason:permission.reason,currency:'MXN',sandbox:process.env.MP_SANDBOX==='true',split:split.enabled(),reason});
@@ -37,8 +37,19 @@ async function reconcile(payment){
  }
  if(o.collector_id&&payment.status==='approved'){
  const net=Number(payment.transaction_details?.net_received_amount);
- if(Number.isFinite(net)){const rawDifference=Math.round((Number(o.seller_net_target)-net)*100)/100;let expectedFunding=0;if(Number(o.admin_coupon_funding)>0){const sub=await c.query('SELECT merchant_due FROM coupon_subsidies WHERE order_id=$1',[o.id]);expectedFunding=Number(sub.rows[0]?.merchant_due||0);await c.query('UPDATE coupon_subsidies SET merchant_due=$2,updated_at=now() WHERE order_id=$1',[o.id,Math.max(0,rawDifference)]);}const difference=Math.round((rawDifference-expectedFunding)*100)/100;await c.query('UPDATE checkout_sessions SET settlement_difference=$2 WHERE order_id=$1',[o.id,difference]);
- if(Math.abs(difference)>0.01)await c.query(`INSERT INTO notifications(user_id,tipo,titulo,mensaje,data,event_key) SELECT id,'pago','Revisar reparto de Mercado Pago','El neto recibido por el comercio difiere del 82% previsto. Revisar la tarifa y compensación.',jsonb_build_object('type','admin_order','orderId',$1::bigint),'split-review:'||$1::text FROM users WHERE rol='admin' ON CONFLICT(user_id,event_key) DO NOTHING`,[o.id]);}
+ if(payment.transaction_details?.net_received_amount!=null&&Number.isFinite(net)){
+  let difference=Math.round((Number(o.seller_net_target)-net)*100)/100;
+  if(Number(o.admin_coupon_funding)>0){
+   const sub=await c.query('SELECT merchant_due,pricing_snapshot FROM coupon_subsidies WHERE order_id=$1',[o.id]),row=sub.rows[0];
+   if(!row)throw Error('Falta el registro contable de la promoción.');
+   const calc=require('../domain/promotionReconciliation').reconcilePromotion(row,Number(o.seller_net_target),net);
+   difference=calc.difference;
+   await c.query(`UPDATE coupon_subsidies SET merchant_due=$2,pricing_snapshot=$3::jsonb,mp_net_received=$4,mp_fee_actual=$5,reconciliation_state=$6,updated_at=now() WHERE order_id=$1`,[o.id,calc.due,JSON.stringify(calc.snapshot),net,Math.max(0,Math.round((Number(payment.transaction_amount)-Number(o.platform_fee||0)-net)*100)/100),Math.abs(difference)<=0.01?'verified':'review']);
+  }
+  await c.query('UPDATE checkout_sessions SET settlement_difference=$2 WHERE order_id=$1',[o.id,difference]);
+  if(Math.abs(difference)>0.01)await c.query(`INSERT INTO notifications(user_id,tipo,titulo,mensaje,data,event_key) SELECT id,'pago','Revisar reparto de Mercado Pago','El neto recibido por el comercio difiere del cálculo del pedido. Revisa la tarifa antes de liquidar su promoción.',jsonb_build_object('type','admin_order','orderId',$1::bigint),'split-review:'||$1::text FROM users WHERE rol='admin' ON CONFLICT(user_id,event_key) DO NOTHING`,[o.id]);
+ }
+
  }
  await c.query('COMMIT');return o.id;
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}

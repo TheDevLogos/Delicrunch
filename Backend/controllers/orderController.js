@@ -93,7 +93,7 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
         }
 
         // 3. Calcular totales
-        const subtotal = parseFloat(product.precio_descuento) * Number(cantidad);
+        const subtotal = Math.round(parseFloat(product.precio_descuento) * Number(cantidad)*100)/100;
         if (!Number.isFinite(subtotal) || subtotal < 0) {
             throw new Error('Precio del producto inválido.');
         }
@@ -115,6 +115,7 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
         if(method==='mercadopago'&&couponFunding>0&&!split.enabled())throw Error('Para este cupón financiado por Administración elige pago al recoger hasta habilitar el reparto del comercio.');
         if(method==='mercadopago'&&split.enabled()){splitConnection=await split.forStore(product.store_id,client);splitQuote=couponFunding>0?split.promotionQuote(subtotal,couponFunding,splitConnection.collector_id):split.quote(total,splitConnection.collector_id);comisionPlataforma=splitQuote.grossFee;}
 
+        if(method==='efectivo'&&couponFunding>0){splitQuote=require('../domain/promotionFunding').cashRecoveryQuote(subtotal,couponFunding);comisionPlataforma=splitQuote.grossFee;}
         const impact=estimateImpact(product,Number(cantidad));
         const flashId=await flashEligibility(client,userId,product,req.body.campaignId??null);
         const savings=Math.round((Number(product.precio_original)*Number(cantidad)-total)*100)/100;
@@ -189,7 +190,10 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
         );
 
         await client.query('UPDATE order_items SET impact_snapshot=$2 WHERE order_id=$1',[newOrder.id,impact]);
-        if(couponFunding>0)await client.query('INSERT INTO coupon_subsidies(order_id,store_id,coupon_id,amount,merchant_due) VALUES($1,$2,$3,$4,$5)',[newOrder.id,product.store_id,couponId,couponFunding,method==='efectivo'?couponFunding:(splitQuote?.adminDue??couponFunding)]);
+        if(couponFunding>0){
+          const snapshot={...splitQuote,couponName:null,couponCode:null,grossPrice:subtotal,customerPaid:total,products:[{name:product.nombre,quantity:Number(cantidad)}],storeName:product.seller_name,retailPrice:Math.round(Number(product.precio_original)*Number(cantidad)*100)/100};
+          await client.query(`INSERT INTO coupon_subsidies(order_id,store_id,coupon_id,amount,merchant_due,pricing_snapshot,reconciliation_state) SELECT $1,$2,uc.id,$4,$5,$6::jsonb||jsonb_build_object('couponName',uc.name,'couponCode',uc.code),$7 FROM user_coupons uc WHERE uc.id=$3`,[newOrder.id,product.store_id,couponId,couponFunding,splitQuote.adminDue,JSON.stringify(snapshot),method==='efectivo'?'verified':'pending']);
+        }
         // El ahorro se acredita cuando el comercio verifica la entrega.
         const ahorro = Math.max(0,savings);
         const co2Ahorrado = impact.kgCO2e;
@@ -553,7 +557,7 @@ exports.getStoreMetrics = asyncHandler(async (req, res, next) => {
             COUNT(CASE WHEN estado IN ('confirmado', 'en_preparacion', 'listo') THEN 1 END) as ordenes_pendientes,
             COALESCE(SUM(CASE WHEN estado = 'recogido' THEN total ELSE 0 END), 0) as ventas_totales,
             COALESCE(SUM(CASE WHEN estado = 'recogido' THEN comision_plataforma ELSE 0 END), 0) as comisiones_totales,
-            COALESCE(SUM(CASE WHEN estado = 'recogido' THEN (total - comision_plataforma) ELSE 0 END), 0) as ingresos_netos
+            COALESCE(SUM(CASE WHEN estado = 'recogido' THEN (total - comision_plataforma + COALESCE((SELECT (x.pricing_snapshot->>'netRecovery')::numeric FROM coupon_subsidies x WHERE x.order_id=orders.id),admin_coupon_funding,0)) ELSE 0 END), 0) as ingresos_netos
          FROM orders 
          WHERE store_id = $1 AND COALESCE(fecha_recogida_real, created_at) >= NOW() - ($2::int * INTERVAL '1 day')`,
         [storeId, daysCount]
@@ -565,7 +569,7 @@ exports.getStoreMetrics = asyncHandler(async (req, res, next) => {
             DATE(COALESCE(fecha_recogida_real, created_at)) as fecha,
             COUNT(*) as ordenes,
             COALESCE(SUM(CASE WHEN estado = 'recogido' THEN total ELSE 0 END), 0) as ventas,
-            COALESCE(SUM(CASE WHEN estado = 'recogido' THEN (total - comision_plataforma) ELSE 0 END), 0) as ingresos
+            COALESCE(SUM(CASE WHEN estado = 'recogido' THEN (total - comision_plataforma + COALESCE((SELECT (x.pricing_snapshot->>'netRecovery')::numeric FROM coupon_subsidies x WHERE x.order_id=orders.id),admin_coupon_funding,0)) ELSE 0 END), 0) as ingresos
          FROM orders 
          WHERE store_id = $1 AND COALESCE(fecha_recogida_real, created_at) >= NOW() - ($2::int * INTERVAL '1 day')
          GROUP BY DATE(COALESCE(fecha_recogida_real, created_at))
@@ -637,7 +641,7 @@ exports.getStoreAnalytics = asyncHandler(async (req, res, next) => {
             COUNT(*) as pedidos,
             COUNT(CASE WHEN o.estado = 'recogido' THEN 1 END) as completados,
             COALESCE(SUM(CASE WHEN estado = 'recogido' THEN comision_plataforma ELSE 0 END), 0) as comision,
-            COALESCE(SUM(CASE WHEN estado = 'recogido' THEN (total - comision_plataforma) ELSE 0 END), 0) as ingreso
+            COALESCE(SUM(CASE WHEN estado = 'recogido' THEN (total - comision_plataforma + COALESCE((SELECT (x.pricing_snapshot->>'netRecovery')::numeric FROM coupon_subsidies x WHERE x.order_id=orders.id),admin_coupon_funding,0)) ELSE 0 END), 0) as ingreso
          FROM orders o
          WHERE o.store_id = $1 AND o.created_at >= NOW() - ($2::int * INTERVAL '1 day')
          GROUP BY DATE(o.created_at)
