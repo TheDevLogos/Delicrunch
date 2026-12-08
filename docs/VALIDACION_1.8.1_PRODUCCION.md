@@ -14,7 +14,7 @@ Esta versión no queda certificada para pagos productivos. No se hizo cargo real
 
 ## Configuración final, en orden
 1. En Developers > DeliCrunch, verificar que la integración elegida sea Checkout API y que Mercado Pago habilite pagos y Split 1:1 para la aplicación y sus cuentas. Completar la verificación de identidad requerida del vendedor.
-2. Resolver primero el rechazo 401/403: comprobar que Access Token y Public Key sean una pareja del mismo ambiente y de esta aplicación, con permisos vigentes. Guardarlos únicamente en las variables privadas del backend. No basta con que /users/me funcione: el cobro debe estar autorizado.
+2. Resolver primero el rechazo 401/403: comprobar que Access Token y Public Key sean una pareja del mismo ambiente y de esta aplicación, con permisos vigentes, incluido el alcance payment para /v1/payments. La documentación oficial asocia el rechazo 401 de credenciales productivas con la falta de este alcance; debe comprobarse en la aplicación y no presumirse resuelto al renovar un token. Guardarlos únicamente en las variables privadas del backend. No basta con que /users/me funcione: el cobro debe estar autorizado.
 3. Para pruebas usar el ambiente y los usuarios indicados por la documentación del Checkout elegido. Nunca usar una tarjeta de prueba dentro de una sesión personal real de Mercado Pago. El código 145 corresponde a mezclar usuarios reales y de prueba. No solucionar esto poniendo credenciales productivas mientras se mantiene una tarjeta de prueba.
 4. Para pasar a producción configurar MP_ACCESS_TOKEN, MP_PUBLIC_KEY y MP_COLLECTOR_ID de producción; MP_ENABLED=true y MP_SANDBOX=false. Verificar los nombres de variables contra la configuración del backend. Mantener los secretos fuera de GitHub y del cliente móvil.
 5. Verificar Client ID/Secret OAuth de DeliCrunch, identificador del marketplace y URI de retorno configurada en el backend. Cada comercio debe vincular desde su perfil una cuenta real de vendedor distinta de la cuenta de la plataforma. No reutilizar enlaces OAuth del ambiente de prueba.
@@ -30,6 +30,7 @@ Render continúa en plan gratuito; los trabajos programados pueden retrasarse cu
 - https://www.mercadopago.com.mx/developers/es/docs/checkout-api-payments/error-messages/card-token-creation-errors
 - https://www.mercadopago.com.mx/developers/es/docs/checkout-api-payments/integration-test/make-test-purchase
 - https://www.mercadopago.com.mx/developers/es/docs/split-payments/split-1-1/prerequisites
+- https://www.mercadopago.com.mx/developers/es/reference/online-payments/checkout-api-payments/create-payment/post
 - https://www.inegi.org.mx/servicios/catalogounico/
 
 ## Verificación técnica
