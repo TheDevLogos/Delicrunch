@@ -5,6 +5,8 @@ import { NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import LaunchIntroGate from './components/LaunchIntroGate';
+import CoverageGate from './components/CoverageGate';
+import FlashCampaignGate from './components/FlashCampaignGate';
 import ProfileSetupGate from './components/ProfileSetupGate';
 import AppNavigator from './navigation/AppNavigator';
 import { AuthProvider } from './contexts/AuthProvider';
@@ -36,7 +38,7 @@ function ThemedApp() {
               <AppNavigator />
               <PushBridge />
               <MarketingLocationBridge />
-              <ProfileSetupGate />
+              <ProfileSetupGate /><CoverageGate/><FlashCampaignGate/>
             </NavigationContainer>
             </InboxProvider>
           </GamificationProvider>

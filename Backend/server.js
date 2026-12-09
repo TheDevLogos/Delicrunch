@@ -71,6 +71,9 @@ app.use('/api/checkout', require('./routes/checkoutRoutes'));
 app.use('/api/admin-operations', require('./routes/adminOperationsRoutes'));
 app.use('/api/merchant-sales', require('./routes/merchantSalesRoutes'));
 app.use('/api/seller-payments', require('./routes/sellerPaymentRoutes'));
+app.use('/api',require('./middleware/catalogCoverage'));
+app.use('/api/coverage',require('./routes/coverageRoutes'));
+app.use('/api/flash-campaigns',require('./routes/flashCampaignRoutes'));
 app.use('/api/profiles', require('./routes/profileRoutes'));
 // Usamos las rutas de productos
 app.use('/api/products', require('./routes/productRoutes'));

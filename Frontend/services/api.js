@@ -1,4 +1,5 @@
 import axios from 'axios';
+import {catalogHeaders} from './catalogLocation';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
@@ -152,6 +153,8 @@ export const publicApi = axios.create({
   baseURL: API_BASE_URL,
   timeout: 15000,
 });
+
+for(const client of [api,publicApi])client.interceptors.request.use(config=>{Object.assign(config.headers,catalogHeaders());return config;});
 
 // Exportamos 'api' como la exportación por defecto.
 export default api;

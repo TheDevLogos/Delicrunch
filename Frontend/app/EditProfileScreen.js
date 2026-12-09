@@ -1,3 +1,4 @@
+import {showDeliIntro} from '../services/introEvents';
 import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
 import ProfileAvatar from '../components/ProfileAvatar';
 import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
@@ -106,6 +107,7 @@ const EditProfileScreen = ({ route, navigation }) => {
         await AsyncStorage.setItem('preferredCity', ciudad);
       }
 
+      showDeliIntro('profile');
       Alert.alert('Éxito', 'Tu perfil ha sido actualizado.');
       navigation.goBack();
     } catch (error) {
@@ -151,6 +153,7 @@ const EditProfileScreen = ({ route, navigation }) => {
         newPassword,
       });
 
+      showDeliIntro('profile');
       Alert.alert('Éxito', 'Tu contraseña ha sido actualizada.');
       // Limpiamos los campos después del éxito
       setCurrentPassword('');

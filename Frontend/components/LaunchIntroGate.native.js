@@ -2,6 +2,7 @@ import {createAppStyles,withAppTheme,isAppDark,AppView as View} from '../theme/r
 import React,{useEffect,useRef,useState} from 'react';
 import { AppState, Modal, StatusBar } from 'react-native';
 import {useVideoPlayer,VideoView} from 'expo-video';
+import {subscribeIntro} from '../services/introEvents';
 import {LaunchIntroContext} from './LaunchIntroContext';
 function Intro({onEnd}){
  const ended=useRef(false);const finish=()=>{if(!ended.current){ended.current=true;onEnd();}};
@@ -11,7 +12,7 @@ function Intro({onEnd}){
 }
 function LaunchIntroGate({children}){
  const [visible,setVisible]=useState(true),[entered,setEntered]=useState(false),[attempt,setAttempt]=useState(0);const backgrounded=useRef(false);
- useEffect(()=>{const sub=AppState.addEventListener('change',next=>{if(next==='background'){backgrounded.current=true;setVisible(false);}else if(next==='active'&&backgrounded.current){backgrounded.current=false;setAttempt(n=>n+1);setVisible(true);}});return()=>sub.remove();},[]);
+ useEffect(()=>subscribeIntro(()=>{setAttempt(n=>n+1);setVisible(true);}),[]);
  return <LaunchIntroContext.Provider value={visible}>{entered&&children}<Modal visible={visible} animationType="none" presentationStyle="fullScreen" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>{}}>{visible&&<Intro key={attempt} onEnd={()=>{setEntered(true);setVisible(false);}}/>}</Modal></LaunchIntroContext.Provider>;
 }
 const s=createAppStyles({root:{flex:1,backgroundColor:'#FBF3DD'},video:{width:'100%',height:'100%'}});

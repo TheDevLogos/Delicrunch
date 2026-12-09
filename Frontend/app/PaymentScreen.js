@@ -1,3 +1,4 @@
+import {showDeliIntro} from '../services/introEvents';
 import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
 import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 import React, { useEffect, useState, useRef } from 'react';
@@ -60,7 +61,7 @@ const PaymentScreen = ({ route, navigation }) => {
       if (!order?.id || !order?.codigo_recogida) {
         throw new Error('El servidor no devolvió un ticket válido.');
       }
-      emitNewOrder();
+      emitNewOrder();showDeliIntro('order');
       navigation.replace('OrderConfirmation', { order, product, preferredMethod:method });
     } catch (error) {
       if(error.response?.data?.code==='PROFILE_REQUIRED'){navigation.navigate('AccountSetup');return;}

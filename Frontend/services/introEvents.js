@@ -1,0 +1,1 @@
+const listeners=new Set();let last=0;export const subscribeIntro=fn=>{listeners.add(fn);return()=>listeners.delete(fn);};export const showDeliIntro=reason=>{if(!['profile','order','payment'].includes(reason)||Date.now()-last<2500)return;last=Date.now();listeners.forEach(fn=>fn());};

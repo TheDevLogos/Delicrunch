@@ -1,3 +1,4 @@
+import {useLocation} from '../contexts/LocationContext';
 import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity,AppFlatList as FlatList} from '../theme/runtime';
 import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -20,6 +21,7 @@ const formatRating = (rating) => {
 };
 
 const FavoritesScreen = ({ navigation }) => {
+  const {covered,userLocation}=useLocation();const [catalogIds,setCatalogIds]=useState([]);useEffect(()=>{let live=true;setCatalogIds([]);if(covered)publicApi.get('/products').then(({data})=>{if(live)setCatalogIds(data.map(p=>String(p.id)));}).catch(()=>{});return()=>{live=false;};},[covered,userLocation?.latitude,userLocation?.longitude]);
   const { user } = useAuth();
   const [favorites, setFavorites] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -132,7 +134,7 @@ const FavoritesScreen = ({ navigation }) => {
       </View>
 
       <FlatList
-        data={favorites}
+        data={covered?favorites.filter(p=>catalogIds.includes(String(p.id))):[]}
         keyExtractor={(item, index) => `favorite-${item.id}-${index}`}
         renderItem={({ item }) => <FavoriteCard item={item} />}
         contentContainerStyle={styles.listContent}

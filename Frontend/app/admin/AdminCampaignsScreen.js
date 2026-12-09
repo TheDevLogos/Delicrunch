@@ -1,3 +1,4 @@
+import FlashCampaignEditor from '../../components/FlashCampaignEditor';
 import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../../theme/runtime';
 import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../../theme/runtime';
 import React,{useCallback,useState} from 'react';
@@ -9,7 +10,7 @@ function AdminCampaignsScreen(){
  useFocusEffect(useCallback(()=>{load();},[load]));
  const save=async(patch={})=>{setBusy(true);try{await api.put('/marketing/admin',{nearby_enabled:data.settings.nearby_enabled,daily_enabled:data.settings.daily_enabled,daily_start:start,...patch});await load();}catch(e){Alert.alert('No se pudo guardar',e.response?.data?.msg||'Revisa la fecha y vuelve a intentar.');}finally{setBusy(false);}};
  if(!data)return <ActivityIndicator/>;
- return <ScrollView contentContainerStyle={s.page}><Text style={s.title}>Deli cerca de ti</Text><Text style={s.copy}>Solo clientes con autorización. Nunca se envían estas campañas a comercios ni administradores.</Text>
+ return <ScrollView contentContainerStyle={s.page}><FlashCampaignEditor/><Text style={s.title}>Deli cerca de ti</Text><Text style={s.copy}>Solo clientes con autorización. Nunca se envían estas campañas a comercios ni administradores.</Text>
  <View style={s.card}><View style={s.row}><Text style={s.label}>Difusión por radios</Text><Switch value={data.settings.nearby_enabled} disabled={busy} onValueChange={v=>save({nearby_enabled:v})}/></View><Text style={s.copy}>Desde los cinco minutos: 1, 2, 3, 4 y 5 km; después reinicia. Se detiene al reservarse. Respeta la ubicación y los límites de cada cliente.</Text></View>
  <View style={s.card}><View style={s.row}><Text style={s.label}>Invitación diaria</Text><Switch value={data.settings.daily_enabled} disabled={busy} onValueChange={v=>save({daily_enabled:v})}/></View><Text style={s.copy}>Una pieza al día durante 30 días, a las 12:30 p. m., hora de Delicias. No acumula mensajes atrasados.</Text><Text style={s.label}>Inicio · AAAA-MM-DD</Text><TextInput style={s.input} value={start} onChangeText={setStart} autoCapitalize="none"/><TouchableOpacity style={s.button} disabled={busy} onPress={()=>save()}><Text style={s.white}>Guardar fecha</Text></TouchableOpacity></View>
  <Text style={s.subtitle}>Resultados de envío</Text>{data.deliveries.map(x=><View style={s.card} key={x.kind+x.state}><Text style={s.label}>{x.kind==='daily'?'Invitación diaria':'Proximidad'} · {x.state}</Text><Text style={s.copy}>{x.count} avisos. «Sent» es aceptación del proveedor, no lectura.</Text></View>)}{!data.deliveries.length&&<Text style={s.copy}>Aún no hay avisos generados.</Text>}

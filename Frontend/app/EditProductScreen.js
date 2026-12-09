@@ -1,3 +1,4 @@
+import {chooseProductPhoto} from '../services/pickProductPhoto';
 import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
 import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 import React, { useState, useEffect } from 'react';
@@ -126,22 +127,7 @@ const EditProductScreen = ({ route, navigation }) => {
     fetchProduct();
   }, [productId]);
 
-  const pickImage = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Permiso denegado', 'Necesitamos acceso a tu galería para cambiar la imagen.');
-      return;
-    }
-    let result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaType.Images,
-      allowsEditing: true,
-      aspect: [4, 3],
-      quality: 0.7,
-    });
-    if (!result.canceled) {
-      setImage(result.assets[0].uri);
-    }
-  };
+  const pickImage = () => chooseProductPhoto(setImage);
 
   // 2. Guardar los cambios
   const handleUpdateProduct = async () => {

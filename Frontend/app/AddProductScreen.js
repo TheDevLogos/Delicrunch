@@ -1,3 +1,4 @@
+import {chooseProductPhoto} from '../services/pickProductPhoto';
 import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
 import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 import React, { useState } from 'react';
@@ -58,24 +59,7 @@ const AddProductScreen = ({ navigation }) => {
     ? calculateCO2Saved(categoria, parseInt(cantidad),pesoKg)
     : 0;
 
-  const pickImage = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Permiso denegado', 'Necesitamos acceso a tu galería para seleccionar una imagen.');
-      return;
-    }
-
-    let result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [4, 3],
-      quality: 0.7,
-    });
-
-    if (!result.canceled) {
-      setImage(result.assets[0].uri);
-    }
-  };
+  const pickImage = () => chooseProductPhoto(setImage);
 
   const handleAddProduct = async () => {
     if (!nombre || !precioOriginal || !precioDescuento || !cantidad) {

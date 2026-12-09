@@ -1,3 +1,4 @@
+import {showDeliIntro} from '../services/introEvents';
 import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
 import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 import React,{useState,useEffect} from 'react';
@@ -12,7 +13,7 @@ import { COLORS } from '../src/constants/theme';
 
 const OrderConfirmationScreen = ({ route, navigation }) => {
   const { product }=route.params||{};const [order,setOrder]=useState(route.params?.order);
-  const refresh=()=>api.get(`/orders/${route.params?.order?.id}`).then(({data})=>setOrder(data)).catch(()=>{});
+  const refresh=()=>api.get(`/orders/${route.params?.order?.id}`).then(({data})=>setOrder(previous=>{if(previous?.dc_payment_state!=='paid'&&data.dc_payment_state==='paid')showDeliIntro('payment');return data;})).catch(()=>{});
   useEffect(()=>{const sub=AppState.addEventListener('change',s=>{if(s==='active')refresh();});const timer=setInterval(refresh,10000);return()=>{sub.remove();clearInterval(timer);};},[route.params?.order?.id]);
 
   if (!order?.id || !order?.codigo_recogida) {
