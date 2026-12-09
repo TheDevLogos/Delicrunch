@@ -12,3 +12,6 @@ Generación de seis ilustraciones con referencia a la mascota original. Prompt b
 
 ## Validación y límites
 Pruebas HTTP y base de datos para ubicación, aislamiento de campañas y dos canjes; multipart real en pruebas con almacenamiento simulado. Exportación Expo Android/iOS/web. La captura con la cámara física y la interacción en un teléfono requieren verificar el AAB instalado. Los pagos productivos siguen sujetos a la autorización de Mercado Pago documentada en VALIDACION_1.8.1_PRODUCCION.md.
+
+## Comprobación sobre el despliegue
+150 pruebas aprobadas. El 9/12/2026 se verificaron dos cuentas técnicas: códigos de invitación distintos y estables, vigencia y dos canjes informados por API. GPS local devolvió catálogo y GPS exterior devolvió cero packs. Se creó el producto técnico 77 con un PNG real, se descargó su URL pública con HTTP 200 y se verificó la misma imagen en el perfil público del comercio. Al terminar se desactivaron el comercio técnico, el producto y su campaña de proximidad. No se efectuaron pagos ni envíos de campañas a usuarios reales. La cámara física sigue pendiente de comprobación en teléfono.
