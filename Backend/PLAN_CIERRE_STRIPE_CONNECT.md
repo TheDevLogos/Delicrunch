@@ -3,20 +3,17 @@
 Base: DeliCrunch 1.9.0 / Android 31. Fecha: 9 de diciembre de 2026.
 Objetivo: cargo directo al comercio, comisión de aplicación del 20%, saldo del comercio del 80%, tarjetas tokenizadas por Stripe y eliminación del procesador anterior del código/configuración activos.
 
-## Estado comprobado
+## Estado comprobado (actualizado 9 de diciembre de 2026)
 
-- Código publicado en la rama feat/stripe-connect-delicrunch-direct, PR #17 en borrador. El despliegue de esta integración sigue pendiente.
-- Migración aditiva aplicada a Supabase Delicrunch (pruesizqytpscldieivb). Conserva historial y columnas anteriores.
-- Última ejecución del backend: 112 pruebas aprobadas, 0 fallos. Esto no acredita una operación real de Stripe ni cobertura completa de webhooks.
-- Exportaciones previas de Expo para web, Android e iOS correctas. Falta compilación nativa firmada y prueba en dispositivo.
-- Configuración de Connect seleccionada: los comercios cobran directamente. Falta verificar responsabilidades y capacidades efectivas en cuentas creadas por API.
-- Webhook TEST creado en Chrome: we_1Ukpse4wPhwNrw0SmMwmUSsr, nombre DeliCrunch Connect TEST, cuenta acct_1SRRXZ4wPhwNrw0S.
-- URL TEST actualmente registrada: https://delicrunch.onrender.com/api/checkout/webhook. Es una configuración provisional: no se ha validado la entrega.
-- Snapshot, ámbito Cuentas conectadas, 5 eventos: account.updated, payment_intent.succeeded, payment_intent.payment_failed, payment_intent.canceled, charge.refunded.
-- Versión del destino: 2025-10-29.clover. Código usa por defecto 2026-09-30.endive: revisar compatibilidad y alinear versiones antes de validar.
-- El receptor desplegado respondió 401 en la última comprobación; /api/health respondió 200. No prueba que el código nuevo esté desplegado.
-- El secreto de firma sigue en Stripe y no está instalado en Render. No se han enviado eventos ni cobros de prueba.
-- Bloqueo de publicación resuelto mediante limpieza verificable de credenciales, logs y datos fuera de avisos. La revisión aceptó el árbol saneado. PR: https://github.com/TheDevLogos/Delicrunch/pull/17. Ver AUDITORIA_PUBLICACION_STRIPE.md.
+- PR #17 en borrador, rama de integración sin fusionar a main. Producción no se ha desplegado ni habilitado para Stripe.
+- Backend TEST desplegado con PostgreSQL independiente y datos sintéticos. Base sin acceso externo, claves TEST aisladas y cobros públicos desactivados. Los identificadores operativos y credenciales se conservan fuera de este documento público.
+- Build remoto: 38 pruebas aprobadas, 0 fallos. Incluyen pedidos, vencimiento, configuración Connect, firmas, conciliación e aislamiento de tarjetas. Tarjetas y creación de devoluciones usan Stripe simulado en estas pruebas; aún faltan operaciones TEST reales.
+- Receptor HTTP comprobado: sin firma devuelve 400. Una entrega auténtica firmada account.updated de Stripe quedó persistida en la base TEST. Todavía no acredita un pago conciliado.
+- Cuenta sintética creada desde el servicio de aplicación y vinculada a su comercio QA. Stripe aceptó Accounts v2 con dashboard none, fees_collector application y losses_collector stripe.
+- Alta sintética preparada en Stripe con datos ficticios y STRIPE TEST BANK. Se llegó a Revisar y enviar; pendiente aprobación al momento de aceptar el Contrato de cuentas conectadas. La cuenta sigue restringida.
+- Web Connect sigue pendiente: la pantalla web remite a móvil. Completar AccountManagement/NotificationBanner para la configuración integrada antes de producción.
+- Faltan recorridos PWA/Android, 3DS de pruebas, tarjetas con consentimiento, reutilización y eliminación, reembolsos TEST reales y conciliación económica. Mantener cobros reales desactivados.
+- El esquema TEST cubre pagos, no todos los módulos del app. Storage TEST sigue sin configurar y no utiliza credenciales de producción.
 
 ## Secuencia y criterios de cierre
 
