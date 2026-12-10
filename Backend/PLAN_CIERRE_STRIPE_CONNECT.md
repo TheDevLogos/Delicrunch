@@ -7,12 +7,12 @@ Objetivo: cargo directo al comercio, comisión de aplicación del 20%, saldo del
 
 - PR #17 en borrador, rama de integración sin fusionar a main. Producción no se ha desplegado ni habilitado para Stripe.
 - Backend TEST desplegado con PostgreSQL independiente y datos sintéticos. Base sin acceso externo, claves TEST aisladas. Stripe habilitado solo en TEST para recorridos visuales; producción permanece desactivada. Los identificadores operativos y credenciales se conservan fuera de este documento público.
-- Build remoto: 39 pruebas aprobadas, 0 fallos. Incluyen pedidos, vencimiento, configuración Connect, firmas, conciliación, aislamiento de tarjetas y regresión del checkout web sin guardado. Además se completó la ejecución con Stripe TEST real descrita abajo.
+- Build remoto: 41 pruebas aprobadas, 0 fallos. Incluyen pedidos, vencimiento, configuración Connect, firmas, conciliación, aislamiento de tarjetas y regresión del checkout web sin guardado. Además se completó la ejecución con Stripe TEST real descrita abajo.
 - Receptor HTTP comprobado: sin firma devuelve 400. Una entrega auténtica firmada account.updated de Stripe quedó persistida en la base TEST. La ejecución posterior también acreditó conciliación de pagos y devoluciones reales de TEST.
 - Cuenta sintética creada desde el servicio de aplicación y vinculada a su comercio QA. Stripe aceptó Accounts v2 con dashboard none, fees_collector application y losses_collector stripe.
 - Alta sintética completada en Stripe con datos ficticios y STRIPE TEST BANK, con aceptación autorizada del contrato. Stripe muestra la cuenta habilitada, con pagos y transferencias activos.
-- Web Connect implementado y publicado en la PWA TEST: configuración, perfil, avisos, pagos y depósitos. Carga comprobada con el comercio ficticio; la autenticación de acceso a Stripe está pendiente de intervención del usuario. En móvil, el SDK instalado aún no exporta AccountManagement/NotificationBanner.
-- Faltan recorridos visuales PWA/Android, comprobar retorno 3DS desde el checkout PWA y en Android, comprobar consentimiento de tarjetas en UI y conciliar costos netos, depósitos y operación. Mantener cobros reales desactivados.
+- Web Connect implementado y publicado en la PWA TEST: configuración, perfil, avisos, pagos y depósitos. Carga comprobada con el comercio ficticio; el usuario completó la autenticación y se visualizaron perfil, pagos y depósitos del comercio TEST. En móvil, el SDK instalado aún no exporta AccountManagement/NotificationBanner.
+- PWA: dos reservas reales desde la interfaz, pago de $75 con consentimiento de guardado y segundo pago de $75 con la misma tarjeta sin recapturar datos. Ambos pagos se conciliaron mediante webhooks auténticos y se devolvieron por completo junto con sus comisiones. Faltan el recorrido Android, retorno 3DS completo desde checkout PWA/Android y conciliación de costos netos, depósitos y operación. Mantener cobros reales desactivados.
 - Base TEST alineada con las migraciones de la aplicación para los recorridos visuales. Preparación y repetición comprobadas con PGlite. Perfil, configuración, preferencias, ubicación del comercio, ventas y estado de cobro devolvieron HTTP 200 en pruebas locales con las rutas reales. Storage TEST sigue sin configurar y no utiliza credenciales de producción.
 
 ## Ejecución real de backend con Stripe TEST (10 de diciembre)
@@ -29,7 +29,9 @@ Resultado aprobado y persistido en la base aislada. El runner solo escucha en lo
 - Dos defectos encontrados y corregidos: omitir payment_method_save_usage cuando guardar está deshabilitado; pasar stripeAccount en las opciones de solicitud, no en parámetros de consulta, al recuperar una tarjeta con el SDK instalado.
 - Los identificadores de pedidos, pagos, SetupIntent y devoluciones permanecen en el registro privado de ejecución y en la base QA; no se publican aquí.
 
-Límites: reservas sintéticas insertadas para probar las rutas de pago; no se comprobó un recorrido visual de compra, stock/cupones completo, depósitos al banco, recuperación 3DS en dispositivo ni producción. El PR sigue sin fusionar y los cobros reales desactivados.
+PWA: el detalle de los pedidos devueltos muestra Pago devuelto y oculta el código de recogida. Se corrigió además la respuesta del historial para incluir dc_payment_state, con regresión sobre la ruta real.
+
+Límites: stock/cupones completo, depósitos al banco, recuperación 3DS en dispositivo y producción siguen pendientes. Un reembolso de Stripe no cancela automáticamente la reserva ni repone inventario: falta definir y validar la política de cancelación posterior al reembolso. No se generó ni probó una AAB en dispositivo. El PR sigue sin fusionar y los cobros reales desactivados.
 
 ## Secuencia y criterios de cierre
 

@@ -319,7 +319,7 @@ exports.getMyOrders = asyncHandler(async (req, res, next) => {
             o.created_at, o.notas, o.total,o.admin_coupon_funding,o.ready_eta,o.eta_version,o.eta_accepted_version, o.flash_deal,o.flash_campaign_id,o.xp_preview, o.fecha_recogida_programada, oi.cantidad, p.imagen_url,
             p.hora_recogida_inicio, p.hora_recogida_fin,
             o.codigo_recogida,
-            o.metodo_pago,
+            o.metodo_pago, o.dc_payment_state,
             -- Mapear estado 'recogido' a 'Recogido' para el frontend
             o.estado AS estado,
             -- Alias del total para compatibilidad con frontend

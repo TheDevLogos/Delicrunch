@@ -17,7 +17,9 @@ await db.query("INSERT INTO stripe_connected_accounts(store_id,stripe_account_id
 const pickup=(await db.query(require('../utils/pickupSlots').slotsSql,[900001])).rows[1].pickup_at;
 const buyer=jwt.sign({user:{id:900002,rol:'comprador'}},process.env.JWT_SECRET);let previous;
 for(let i=0;i<2;i++){const r=await fetch('http://127.0.0.1:'+server.address().port+'/api/orders',{method:'POST',headers:{Authorization:'Bearer '+buyer,'Content-Type':'application/json'},body:JSON.stringify({productId:900001,cantidad:1,paymentMethod:'stripe',savePaymentMethod:true,requestId:'qa_local_reservation',pickupAt:pickup})});const body=await r.json();if(![200,201].includes(r.status))throw Error('reserve '+r.status+' '+JSON.stringify(body));if(previous&&previous!==body.id)throw Error('Duplicate reservation');previous=body.id;}
-console.log('UI reservation and idempotency passed');
+await db.query("UPDATE orders SET estado='confirmado', dc_payment_state='refunded' WHERE id=$1",[previous]);
+const listed=await fetch('http://127.0.0.1:'+server.address().port+'/api/orders/myorders',{headers:{Authorization:'Bearer '+buyer}});require('node:assert/strict').equal(listed.status,200);const items=await listed.json();require('node:assert/strict').equal(items.find(o=>o.id===previous).dc_payment_state,'refunded');
+console.log('UI reservation, idempotency and refunded history passed');
 }finally{await new Promise(r=>server.close(r));}
 }).finally(()=>db.close());
 
