@@ -19,6 +19,9 @@ async function probe(){
  const account=await connect.createConnectedAccount({id:900001,nombre_comercio:'DeliCrunch Comercio QA'},{email:'delicrunch-qa@example.com'});
  await connect.stripe().accounts.update(account.stripe_account_id,{metadata:{qa_probe:'delicrunch-signed-webhook-test-v1'}});
  console.log('STRIPE_TEST_PROBE connected_account='+account.stripe_account_id+' account_update_requested=true');
+ await require('./scripts-stripe-test-payments')(account.stripe_account_id);
+ const current=await connect.stripe().accounts.retrieve(account.stripe_account_id);
+ if(!current.details_submitted){
  const onboarding=await connect.stripe().accountLinks.create({
   account:account.stripe_account_id,
   type:'account_onboarding',
@@ -27,6 +30,7 @@ async function probe(){
  });
  // Short-lived link for the synthetic QA merchant only, kept in private service logs.
  console.log('STRIPE_TEST_PROBE qa_onboarding_url='+onboarding.url);
+ }
  for(let i=0;i<30;i++){
   const result=await pool.query("SELECT event_id,event_type FROM stripe_webhook_events WHERE event_type='account.updated' ORDER BY processed_at DESC LIMIT 1");
   if(result.rows[0]){console.log('STRIPE_TEST_PROBE signed_delivery_persisted='+result.rows[0].event_id);return;}
