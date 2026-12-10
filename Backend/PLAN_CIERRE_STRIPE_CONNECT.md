@@ -29,7 +29,9 @@ Resultado aprobado y persistido en la base aislada. El runner solo escucha en lo
 - Dos defectos encontrados y corregidos: omitir payment_method_save_usage cuando guardar está deshabilitado; pasar stripeAccount en las opciones de solicitud, no en parámetros de consulta, al recuperar una tarjeta con el SDK instalado.
 - Los identificadores de pedidos, pagos, SetupIntent y devoluciones permanecen en el registro privado de ejecución y en la base QA; no se publican aquí.
 
-PWA: el detalle de los pedidos devueltos muestra Pago devuelto y oculta el código de recogida. Se corrigió además la respuesta del historial para incluir dc_payment_state, con regresión sobre la ruta real.
+PWA: detalle e historial de ambas compras muestran Pago devuelto y ocultan los códigos de recogida, comprobado en Chrome tras el despliegue. La respuesta del historial incluye dc_payment_state y tiene regresión sobre la ruta real. La tarjeta TEST nueva se eliminó desde Avisos y tarjetas y dejó de aparecer; las tarjetas anteriores permanecieron. Guardar y eliminar ahora tienen confirmaciones visibles en web.
+
+Las exportaciones JavaScript web y Android terminaron correctamente. No son builds nativos firmados ni evidencia de instalación en dispositivo.
 
 Límites: stock/cupones completo, depósitos al banco, recuperación 3DS en dispositivo y producción siguen pendientes. Un reembolso de Stripe no cancela automáticamente la reserva ni repone inventario: falta definir y validar la política de cancelación posterior al reembolso. No se generó ni probó una AAB en dispositivo. El PR sigue sin fusionar y los cobros reales desactivados.
 
