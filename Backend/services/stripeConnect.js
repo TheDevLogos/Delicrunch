@@ -209,7 +209,7 @@ async function createCustomerSession(customerId, accountId, allowSave = false) {
             payment_method_redisplay: 'enabled',
             payment_method_redisplay_limit: 10,
             payment_method_save: allowSave ? 'enabled' : 'disabled',
-            payment_method_save_usage: 'off_session',
+            ...(allowSave ? { payment_method_save_usage: 'off_session' } : {}),
             payment_method_remove: 'enabled',
           },
         },
