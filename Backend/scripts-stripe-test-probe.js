@@ -12,7 +12,7 @@ async function probe(){
  if(unsigned.status!==400)throw Error('Unsigned webhook must return 400');
  console.log('STRIPE_TEST_PROBE unsigned_webhook=400');
  await pool.query("INSERT INTO users(id,nombre,email,password_hash,rol) VALUES(900001,'Comercio QA Stripe','delicrunch-qa@example.com','disabled-test-login','comercio') ON CONFLICT(id) DO NOTHING");
- await pool.query("INSERT INTO stores(id,user_id,nombre_comercio,activo) VALUES(900001,900001,'DeliCrunch Comercio QA',true) ON CONFLICT(id) DO NOTHING");
+ await pool.query("INSERT INTO stores(id,user_id,nombre_comercio,activo,latitud,longitud) VALUES(900001,900001,'DeliCrunch Comercio QA',true,28.191,-105.47) ON CONFLICT(id) DO NOTHING");
  // Enable API account creation only in this one probe process; the public service stays disabled.
  process.env.STRIPE_ENABLED='true';
  const connect=require('./services/stripeConnect');
