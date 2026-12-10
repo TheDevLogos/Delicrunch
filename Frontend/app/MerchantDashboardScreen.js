@@ -318,7 +318,7 @@ const MerchantDashboardScreen = () => {
           </ImageBackground>
         </View>
 
-        <View style={{paddingHorizontal:16}}><TouchableOpacity onPress={()=>navigation.navigate('AccountServices')} style={{padding:16,backgroundColor:'#FFF0E5',borderRadius:16}}><Text style={{fontWeight:'800',color:COLORS.primary}}>Mi cuenta de cobro y tarjetas →</Text><Text style={{color:COLORS.textSecondary,marginTop:4}}>Mercado Pago, notificaciones y preferencias</Text></TouchableOpacity><MerchantSalesSummary/></View>
+        <View style={{paddingHorizontal:16}}><TouchableOpacity onPress={()=>navigation.navigate('AccountServices')} style={{padding:16,backgroundColor:'#FFF0E5',borderRadius:16}}><Text style={{fontWeight:'800',color:COLORS.primary}}>Mi cuenta de cobro y tarjetas →</Text><Text style={{color:COLORS.textSecondary,marginTop:4}}>Stripe, notificaciones y preferencias</Text></TouchableOpacity><MerchantSalesSummary/></View>
         {/* Métricas Principales */}
         <View style={styles.metricsContainer}>
           <Text style={styles.metricsTitle}>Métricas de Rendimiento</Text>

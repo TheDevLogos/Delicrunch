@@ -181,7 +181,7 @@ BACKEND_URL=https://tu-backend.onrender.com
 EXPO_PUBLIC_API_URL=https://tu-backend.onrender.com/api
 
 # MercadoPago (solo PUBLIC KEY)
-EXPO_PUBLIC_MERCADOPAGO_PUBLIC_KEY=APP_USR-375e7726-8315-48ad-9a60-e31973e44ffa
+EXPO_PUBLIC_MERCADOPAGO_PUBLIC_KEY=REMOVED_CONFIGURE_IN_SECRET_MANAGER
 
 # Supabase (solo ANON KEY)
 EXPO_PUBLIC_SUPABASE_URL=https://pruesizqytpscldieivb.supabase.co

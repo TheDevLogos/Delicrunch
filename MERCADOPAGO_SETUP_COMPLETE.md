@@ -12,8 +12,8 @@ La aplicación **Delicrunch** está completamente integrada con **Mercado Pago C
 
 ### Credenciales de API
 ```
-Public Key: APP_USR-375e7726-8315-48ad-9a60-e31973e44ffa
-Access Token: APP_USR-7758657589560258-012213-ab05386993b304ffec8f442dd78d7b68-3151906188
+Public Key: REMOVED_CONFIGURE_IN_SECRET_MANAGER
+Access Token: REMOVED_CONFIGURE_IN_SECRET_MANAGER
 ```
 
 ### Usuarios de Prueba Mercado Pago
@@ -293,7 +293,7 @@ APP_SCHEME=delicrunch
 ### Frontend (.env)
 ```env
 EXPO_PUBLIC_API_URL=https://silver-telegram-7vx44jrgxxqrhrw79-5001.app.github.dev
-EXPO_PUBLIC_MERCADOPAGO_PUBLIC_KEY=APP_USR-375e7726-8315-48ad-9a60-e31973e44ffa
+EXPO_PUBLIC_MERCADOPAGO_PUBLIC_KEY=REMOVED_CONFIGURE_IN_SECRET_MANAGER
 ```
 
 ---

@@ -33,10 +33,11 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
     const { productId, cantidad = 1, couponId = null, notas = '', requestId = null, pickupAt = null } = req.body;
     const userId = req.user.id;
     const method=req.body.paymentMethod||'efectivo';
-    if(!['efectivo','mercadopago'].includes(method))return res.status(400).json({msg:'Medio de pago inválido.'});
-    if(method==='mercadopago'&&!(process.env.MP_ENABLED==='true'&&process.env.MP_ACCESS_TOKEN&&process.env.MP_COLLECTOR_ID&&process.env.MP_WEBHOOK_SECRET&&process.env.PUBLIC_API_ORIGIN))return res.status(503).json({msg:'Pago en línea no disponible.'});
+    if(!['efectivo','stripe'].includes(method))return res.status(400).json({msg:'Medio de pago inválido.'});
+    const stripeConnect=method==='stripe'?require('../services/stripeConnect'):null;
+    if(stripeConnect)stripeConnect.assertEnabled();
     const ready=await pool.query('SELECT onboarding_completed_at FROM profiles WHERE user_id=$1',[userId]);
-    if((method==='mercadopago'||process.env.REQUIRE_COMPLETE_PROFILE==='true')&&!ready.rows[0]?.onboarding_completed_at)return res.status(422).json({msg:'Completa tu perfil antes de reservar.',code:'PROFILE_REQUIRED'});
+    if((method==='stripe'||process.env.REQUIRE_COMPLETE_PROFILE==='true')&&!ready.rows[0]?.onboarding_completed_at)return res.status(422).json({msg:'Completa tu perfil antes de reservar.',code:'PROFILE_REQUIRED'});
 
 
     if (!Number.isSafeInteger(Number(productId)) || Number(productId) <= 0 ||
@@ -110,10 +111,14 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
             if(coupon.funded_by!=='merchant')couponFunding=discount;
         }
         const total = Math.round((subtotal - discount) * 100) / 100;
-        let splitConnection=null,splitQuote=null;
-        const split=require('../services/mpSplit');
-        if(method==='mercadopago'&&couponFunding>0&&!split.enabled())throw Error('Para este cupón financiado por Administración elige pago al recoger hasta habilitar el reparto del comercio.');
-        if(method==='mercadopago'&&split.enabled()){splitConnection=await split.forStore(product.store_id,client);splitQuote=couponFunding>0?split.promotionQuote(subtotal,couponFunding,splitConnection.collector_id):split.quote(total,splitConnection.collector_id);comisionPlataforma=splitQuote.grossFee;}
+        let stripeConnection=null,stripeQuote=null,splitQuote=null;
+        if(method==='stripe'){
+          if(couponFunding>0)throw Object.assign(Error('Los cupones financiados por Administración deben pagarse al recoger por ahora.'),{statusCode:409});
+          stripeConnection=await stripeConnect.forStore(product.store_id,client);
+          if(!stripeConnect.accountReady(stripeConnection))throw Object.assign(Error('El comercio debe terminar la verificación de Stripe antes de recibir pagos.'),{statusCode:409});
+          stripeQuote=stripeConnect.quote(total);
+          comisionPlataforma=stripeQuote.platformFee;
+        }
 
         if(method==='efectivo'&&couponFunding>0){splitQuote=require('../domain/promotionFunding').cashRecoveryQuote(subtotal,couponFunding);comisionPlataforma=splitQuote.grossFee;}
         const impact=estimateImpact(product,Number(cantidad));
@@ -153,7 +158,7 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
                 subtotal, 
                 total,
                 comisionPlataforma,
-                method==='mercadopago'?'pendiente':'confirmado',
+                method==='stripe'?'pendiente':'confirmado',
                 method,
                 couponId,
                 discount,
@@ -166,11 +171,13 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
         await client.query('UPDATE orders SET flash_deal=$2,flash_campaign_id=$3,xp_preview=$4 WHERE id=$1',[newOrder.id,!!flashId,flashId,rewards]);
         if(couponFunding>0)await client.query('UPDATE orders SET admin_coupon_funding=$2 WHERE id=$1',[newOrder.id,couponFunding]);
         Object.assign(newOrder,{admin_coupon_funding:couponFunding,flash_deal:!!flashId,flash_campaign_id:flashId,xp_preview:rewards});
-        if(method==='mercadopago'){
-          if(total<=0)throw new Error('Usa efectivo para una reserva sin importe pendiente.');
+        if(method==='stripe'){
+          if(total<=0)throw Object.assign(Error('Usa efectivo para una reserva sin importe pendiente.'),{statusCode:409});
           await client.query("UPDATE orders SET dc_payment_state='pending' WHERE id=$1",[newOrder.id]);
-          const session=await client.query(`INSERT INTO checkout_sessions(order_id,user_id,external_reference,expires_at) VALUES($1,$2,$3,LEAST(NOW()+INTERVAL '15 minutes',$4::timestamptz)) RETURNING expires_at`,[newOrder.id,userId,require('crypto').randomUUID(),selectedPickup.toISOString()]);
-          if(splitConnection)await client.query('UPDATE checkout_sessions SET seller_connection_id=$2,collector_id=$3,platform_fee=$4,processing_fee_quote=$5,seller_net_target=$6 WHERE order_id=$1',[newOrder.id,splitConnection.id,splitConnection.collector_id,splitQuote.applicationFee,splitQuote.processingFee,splitQuote.sellerNet]);
+          const session=await client.query(
+            "INSERT INTO checkout_sessions(order_id,user_id,external_reference,expires_at,stripe_account_id,platform_fee_cents,save_payment_method) VALUES($1,$2,$3,LEAST(NOW()+INTERVAL '15 minutes',$4::timestamptz),$5,$6,$7) RETURNING expires_at",
+            [newOrder.id,userId,require('crypto').randomUUID(),selectedPickup.toISOString(),stripeConnection.stripe_account_id,stripeQuote.platformFeeCents,req.body.savePaymentMethod===true]
+          );
           newOrder.dc_payment_state='pending';newOrder.payment_expires_at=session.rows[0].expires_at;
         }
 

@@ -181,7 +181,7 @@ Edita: `Frontend/.env` o crea si no existe:
 EXPO_PUBLIC_API_URL=https://delicrunch-backend-abc123.onrender.com/api
 
 # Mercado Pago (solo PUBLIC KEY)
-EXPO_PUBLIC_MERCADOPAGO_PUBLIC_KEY=APP_USR-375e7726-8315-48ad-9a60-e31973e44ffa
+EXPO_PUBLIC_MERCADOPAGO_PUBLIC_KEY=REMOVED_CONFIGURE_IN_SECRET_MANAGER
 
 # Deep linking
 EXPO_PUBLIC_APP_SCHEME=delicrunch
@@ -200,7 +200,7 @@ export default ({ config }) => ({
   ...config,
   extra: {
     apiUrl: process.env.EXPO_PUBLIC_API_URL || 'https://delicrunch-backend-abc123.onrender.com/api',
-    mercadopagoPublicKey: process.env.EXPO_PUBLIC_MERCADOPAGO_PUBLIC_KEY || 'APP_USR-375e7726-8315-48ad-9a60-e31973e44ffa',
+    mercadopagoPublicKey: process.env.EXPO_PUBLIC_MERCADOPAGO_PUBLIC_KEY || 'REMOVED_CONFIGURE_IN_SECRET_MANAGER',
     // ... demás configuraciones
   },
 });

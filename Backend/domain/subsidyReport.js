@@ -1,7 +1,7 @@
 const ZONE='America/Chihuahua';
 function filters(q={}) {
  const period=q.period||'day',status=q.status||'all',method=q.method||'all',sort=q.sort||'recent';
- if(!['day','week','month','all','custom'].includes(period)||!['all','pending','settled','reserved','reversed','review','receivable'].includes(status)||!['all','efectivo','mercadopago'].includes(method)||!['recent','oldest','balance'].includes(sort))throw Object.assign(Error('Filtro de promociones inválido.'),{statusCode:400});
+ if(!['day','week','month','all','custom'].includes(period)||!['all','pending','settled','reserved','reversed','review','receivable'].includes(status)||!['all','efectivo','online'].includes(method)||!['recent','oldest','balance'].includes(sort))throw Object.assign(Error('Filtro de promociones inválido.'),{statusCode:400});
  const date=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')&&Number.isFinite(Date.parse(s+'T12:00:00Z'))&&new Date(s+'T12:00:00Z').toISOString().slice(0,10)===s;
  if(period==='custom'&&(!date(q.from)||!date(q.to)||q.from>q.to||Date.parse(q.to)-Date.parse(q.from)>366*86400000))throw Object.assign(Error('Elige un rango válido de hasta 366 días.'),{statusCode:400});
  if(q.storeId&&!/^\d+$/.test(q.storeId))throw Object.assign(Error('Comercio inválido.'),{statusCode:400});
@@ -20,7 +20,7 @@ const cte=`WITH bounds AS(SELECT CASE $1 WHEN 'day' THEN date_trunc('day',now() 
  COALESCE(x.pricing_snapshot->'products',(SELECT jsonb_agg(jsonb_build_object('name',p.nombre,'quantity',oi.cantidad)) FROM order_items oi JOIN products p ON p.id=oi.product_id WHERE oi.order_id=o.id),'[]'::jsonb) AS products
  FROM coupon_subsidies x JOIN orders o ON o.id=x.order_id JOIN stores s ON s.id=x.store_id LEFT JOIN user_coupons uc ON uc.id=x.coupon_id LEFT JOIN checkout_sessions cs ON cs.order_id=x.order_id), selected AS(
  SELECT b.* FROM base b CROSS JOIN bounds d WHERE (d.start_at IS NULL OR (b.report_at>=d.start_at AT TIME ZONE '${ZONE}' AND b.report_at<d.end_at AT TIME ZONE '${ZONE}'))
- AND ($4::bigint IS NULL OR b.store_id=$4) AND ($5='all' OR b.metodo_pago=$5)
+ AND ($4::bigint IS NULL OR b.store_id=$4) AND ($5='all' OR ($5='online' AND b.metodo_pago<>'efectivo') OR b.metodo_pago=$5)
  AND ($6='' OR b.nombre_comercio ILIKE '%'||$6||'%' OR b.coupon_name ILIKE '%'||$6||'%' OR b.coupon_code ILIKE '%'||$6||'%' OR b.order_id::text=$6)
  AND ($7='all' OR ($7='pending' AND b.state='earned' AND b.balance>0) OR ($7='settled' AND b.state='earned' AND b.balance=0 AND b.cash_receivable=0) OR ($7 IN('reserved','reversed') AND b.state=$7) OR ($7='review' AND b.state='earned' AND NOT b.payable) OR ($7='receivable' AND b.state='earned' AND b.cash_receivable>0)))`;
 const params=f=>[f.period,f.from,f.to,f.storeId,f.method,f.search,f.status];

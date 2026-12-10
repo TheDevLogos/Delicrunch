@@ -54,7 +54,7 @@ const OrderConfirmationScreen = ({ route, navigation }) => {
             {product?.hora_recogida_fin ? ` – ${product.hora_recogida_fin}` : ''}
           </Text>
           <Text style={styles.price}>${formatPrice(order.total)} MXN</Text>
-          <Text style={styles.help}>{order.metodo_pago==='efectivo'?'Paga en efectivo directamente en el comercio.':'El estado del pago se verifica con Mercado Pago.'}</Text>
+          <Text style={styles.help}>{order.metodo_pago==='efectivo'?'Paga en efectivo directamente en el comercio.':'Consulta el estado del pago antes de recoger.'}</Text>
         </View>
 
         <TouchableOpacity style={[styles.button,{marginBottom:12}]} onPress={()=>navigation.navigate('OrderDetail',{orderId:order.id})}><Text style={styles.buttonText}>Coordinar recogida y mensajes</Text></TouchableOpacity>

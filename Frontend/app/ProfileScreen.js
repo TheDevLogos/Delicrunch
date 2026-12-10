@@ -233,7 +233,7 @@ const ProfileScreen = () => {
     }
 
     options.push({icon:'person-circle-outline',label:'Completar mi perfil',subtitle:'Datos y fotografía',onPress:()=>navigation.navigate('AccountSetup'),color:COLORS.primary});
-    options.push({icon:'card-outline',label:isComercio?'Cobros, tarjetas y avisos':'Avisos y tarjetas',subtitle:isComercio?'Vincula tu cuenta de ventas y administra tarjetas':'Bandeja, push y Mercado Pago',onPress:()=>navigation.navigate('AccountServices'),color:COLORS.primary});
+    options.push({icon:'card-outline',label:isComercio?'Cobros, tarjetas y avisos':'Avisos y tarjetas',subtitle:isComercio?'Vincula tu cuenta de ventas y administra tarjetas':'Bandeja, push y tarjetas guardadas',onPress:()=>navigation.navigate('AccountServices'),color:COLORS.primary});
     // Opciones comunes
     options.push({
       icon: 'settings-outline',
@@ -663,7 +663,7 @@ const ProfileScreen = () => {
                 },
                 {
                   question: '¿Cómo puedo pagar mi pedido?',
-                  answer: 'Puedes pagar en efectivo al recoger o usar las opciones de Mercado Pago cuando estén habilitadas.'
+                  answer: 'Puedes pagar en efectivo al recoger o usar el pago con tarjeta cuando esté habilitado para el comercio.'
                 },
                 {
                   question: '¿Puedo cancelar mi pedido?',
@@ -725,13 +725,13 @@ const ProfileScreen = () => {
               <TouchableOpacity
                 style={styles.contactButton}
                 onPress={() => {
-                  Linking.openURL('mailto:alonsovl.logos@gmail.com?subject=Soporte%20Delicrunch').catch(() => {
-                    Alert.alert('No se pudo abrir el correo', 'Intenta de nuevo más tarde.');
+                  Linking.openURL(PRIVACY_POLICY_URL + '#responsable').catch(() => {
+                    Alert.alert('No se pudo abrir soporte', 'Intenta de nuevo más tarde.');
                   });
                 }}
               >
                 <Ionicons name="mail" size={24} color={COLORS.white} />
-                <Text style={styles.contactButtonText}>alonsovl.logos@gmail.com</Text>
+                <Text style={styles.contactButtonText}>Contacto y soporte</Text>
               </TouchableOpacity>
             </View>
           </ScrollView>
@@ -1099,13 +1099,13 @@ const styles = createAppStyles({
     marginHorizontal: SPACING.md,
     marginBottom: SPACING.md,
   },
-  mercadoPagoHeader: {
+  stripePaymentsHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: SPACING.sm,
     paddingHorizontal: SPACING.xs,
   },
-  mercadoPagoTitle: {
+  stripePaymentsTitle: {
     fontSize: 16,
     fontWeight: '600',
     color: COLORS.text,

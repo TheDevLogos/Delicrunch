@@ -1,4 +1,5 @@
 import React from 'react';
+import StripeRuntime from './components/StripeRuntime';
 import AppThemeProvider,{useAppTheme} from './theme/AppThemeProvider';
 import {DefaultTheme,DarkTheme} from '@react-navigation/native';
 import { NavigationContainer } from '@react-navigation/native';
@@ -48,4 +49,4 @@ function ThemedApp() {
   );
 }
 
-export default function App(){return <AppThemeProvider><ThemedApp/></AppThemeProvider>;}
+export default function App(){return <StripeRuntime><AppThemeProvider><ThemedApp/></AppThemeProvider></StripeRuntime>;}

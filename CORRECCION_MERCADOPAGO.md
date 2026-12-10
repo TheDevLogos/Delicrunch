@@ -6,8 +6,8 @@ Error al intentar completar pago en la pantalla de checkout de MercadoPago.
 ## Diagnóstico Realizado
 
 ### ✅ Credenciales Verificadas
-- **Public Key:** APP_USR-9ba7aa3b-9864-48b9-8b7c-271a5cf44549 ✓
-- **Access Token:** APP_USR-7704331481200418-012213-c2709cec9688c4aec321f267d1c70100-76668136 ✓
+- **Public Key:** REMOVED_CONFIGURE_IN_SECRET_MANAGER ✓
+- **Access Token:** REMOVED_CONFIGURE_IN_SECRET_MANAGER ✓
 - **Webhook:** Probado desde panel MP retorna 200 ✓
 - **API Test:** Creación de preferencias funcional ✓
 

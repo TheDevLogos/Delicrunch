@@ -113,7 +113,7 @@ Nueva sección `mercadoPagoInfoSection` con:
 #### Frontend (`.env`)
 ```bash
 EXPO_PUBLIC_API_URL=https://delicrunch.onrender.com/api
-EXPO_PUBLIC_MERCADOPAGO_PUBLIC_KEY=APP_USR-375e7726-8315-48ad-9a60-e31973e44ffa
+EXPO_PUBLIC_MERCADOPAGO_PUBLIC_KEY=REMOVED_CONFIGURE_IN_SECRET_MANAGER
 ```
 
 #### Backend (`.env` en Render)

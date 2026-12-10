@@ -2,7 +2,7 @@ import {showDeliIntro} from '../services/introEvents';
 import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
 import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 import React, { useEffect, useState, useRef } from 'react';
-import { ActivityIndicator, Linking, Alert, Image } from 'react-native';
+import { ActivityIndicator, Alert, Image } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../services/api';
@@ -14,7 +14,7 @@ import { COLORS } from '../src/constants/theme';
 const PaymentScreen = ({ route, navigation }) => {
   const { product, quantity = 1,campaignId=null } = route.params || {};
   const [preview,setPreview]=useState(null),[previewError,setPreviewError]=useState('');
-  const [method,setMethod]=useState('efectivo');const [capabilities,setCapabilities]=useState({});
+  const [method,setMethod]=useState('efectivo');const [capabilities,setCapabilities]=useState({});const [saveCard,setSaveCard]=useState(false);
   const [selectedQuantity, setSelectedQuantity] = useState(quantity);
   const [submitting, setSubmitting] = useState(false);
   const [coupons, setCoupons] = useState([]);
@@ -25,7 +25,7 @@ const PaymentScreen = ({ route, navigation }) => {
   const requestId=useRef(`reserve_${Date.now()}_${Math.random().toString(36).slice(2,14)}`);
   const total = Number(product?.precio_descuento || 0) * Number(selectedQuantity);
 
-  useEffect(()=>{let active=true;api.get('/checkout/capabilities',{params:{storeId:product?.store_id,total:preview?.total??total,gross:preview?.subtotal??total,discount:preview?.adminCouponFunding??0}}).then(({data})=>{if(active){setCapabilities(data);if(!data.checkoutPro)setMethod('efectivo');}}).catch(()=>{if(active){setCapabilities({});setMethod('efectivo');}});return()=>{active=false;};},[product?.store_id,total,preview?.total,preview?.adminCouponFunding]);
+  useEffect(()=>{let active=true;api.get('/checkout/capabilities',{params:{storeId:product?.store_id,total:preview?.total??total,adminCouponFunding:preview?.adminCouponFunding??0}}).then(({data})=>{if(active){setCapabilities(data);if(!data.stripeEnabled)setMethod('efectivo');}}).catch(()=>{if(active){setCapabilities({});setMethod('efectivo');}});return()=>{active=false;};},[product?.store_id,total,preview?.total,preview?.adminCouponFunding]);
 
   useEffect(() => {
     if (!product?.id || !Number.isFinite(total) || total <= 0) return;
@@ -43,13 +43,14 @@ const PaymentScreen = ({ route, navigation }) => {
   }, [product?.id, product?.categoria, total, selectedQuantity]);
 
   useEffect(()=>{let live=true;setPreview(null);setPreviewError('');const timer=setTimeout(()=>api.post('/orders/preview',{productId:product?.id,cantidad:selectedQuantity,couponId,campaignId}).then(({data})=>{if(live)setPreview(data);}).catch(e=>{if(live)setPreviewError(e.response?.data?.msg||'No se pudo calcular el impacto y las recompensas.');}),200);return()=>{live=false;clearTimeout(timer);};},[product?.id,selectedQuantity,couponId,campaignId]);
-  useEffect(()=>{if(preview?.adminCouponFunding>0&&!capabilities.split)setMethod('efectivo');},[preview?.adminCouponFunding,capabilities.split]);
+  useEffect(()=>{if(preview?.adminCouponFunding>0&&capabilities.adminCouponFundingUnsupported)setMethod('efectivo');},[preview?.adminCouponFunding,capabilities.adminCouponFundingUnsupported]);
   const reserve = async () => {
     if (submitting || !product?.id || !pickupAt) return;
     setSubmitting(true);
     try {
       const { data: order } = await api.post('/orders', {
-        paymentMethod:method==='efectivo'?'efectivo':'mercadopago',
+        paymentMethod:method,
+        savePaymentMethod:method==='stripe'&&saveCard,
         requestId: requestId.current,
         pickupAt,
         productId: product.id,
@@ -115,7 +116,20 @@ const PaymentScreen = ({ route, navigation }) => {
         </View>
 
         <View style={styles.card}><Text style={styles.totalLabel}>Tu rescate, en números</Text>{preview?<><Text style={styles.price}>Ahorras ${formatPrice(preview.savings)} MXN</Text><Text style={styles.detail}>≈ {preview.impact.kgCO2e.toFixed(2)} kg CO₂e · {preview.impact.category}</Text><Text style={styles.notice}>{preview.impact.weightKg} kg por pack · {preview.impact.weightSource==='merchant_estimate'?'peso estimado por el comercio':'porción estimada de la categoría'}.</Text><Text style={styles.detail}>{preview.rewards.totalXP} XP al recoger y verificar la entrega</Text>{preview.rewards.flashDeal&&<Text style={{color:COLORS.primary,fontWeight:'900',marginTop:10}}>⚡ Flash Deal · +75% XP (+{preview.rewards.flashBonusXP})</Text>}{preview.adminCouponFunding>0&&<Text style={styles.notice}>Tu cupón descuenta ${formatPrice(preview.adminCouponFunding)} del total. Elige un método de pago disponible.</Text>}<Text style={styles.notice}>CO₂e estimado por rescate.</Text></>:<Text style={styles.notice}>{previewError||'Calculando impacto y XP…'}</Text>}</View>
-        <View style={styles.card}><Text style={styles.totalLabel}>¿Cómo quieres pagar?</Text>{[['efectivo','Efectivo al recoger'],['pro','Mi cuenta de Mercado Pago / saldo'],['card','Tarjeta de débito o crédito']].map(([key,label])=><TouchableOpacity key={key} disabled={submitting||(key!=='efectivo'&&preview?.adminCouponFunding>0&&!capabilities.split)||(key==='pro'&&!capabilities.checkoutPro)||(key==='card'&&!(capabilities.cardPayments??capabilities.savedCards))} style={{paddingVertical:14}} accessibilityRole="radio" accessibilityState={{selected:method===key}} onPress={()=>setMethod(key)}><Text style={styles.detail}>{method===key?'●':'○'} {label}</Text></TouchableOpacity>)}<Text style={styles.notice}>{capabilities.sandbox?'Modo de prueba: usa exclusivamente tarjetas de prueba. ':''}{!capabilities.checkoutPro?(capabilities.reason||'Estamos preparando los pagos electrónicos. '):''}El pago en línea se confirma desde Mercado Pago. Puedes retomarlo en el detalle del pedido.</Text></View>
+        <View style={styles.card}>
+          <Text style={styles.totalLabel}>¿Cómo quieres pagar?</Text>
+          <TouchableOpacity disabled={submitting} style={{paddingVertical:14}} accessibilityRole="radio" accessibilityState={{selected:method==='efectivo'}} onPress={()=>setMethod('efectivo')}>
+            <Text style={styles.detail}>{method==='efectivo'?'●':'○'} Efectivo al recoger</Text>
+          </TouchableOpacity>
+          <TouchableOpacity disabled={submitting||!capabilities.stripeEnabled||Number(preview?.total??total)<=0||Boolean(capabilities.adminCouponFundingUnsupported)} style={{paddingVertical:14,opacity:capabilities.stripeEnabled?1:0.55}} accessibilityRole="radio" accessibilityState={{selected:method==='stripe',disabled:!capabilities.stripeEnabled||Boolean(capabilities.adminCouponFundingUnsupported)}} onPress={()=>setMethod('stripe')}>
+            <Text style={styles.detail}>{method==='stripe'?'●':'○'} Tarjeta de débito o crédito · Stripe</Text>
+          </TouchableOpacity>
+          {method==='stripe'&&<TouchableOpacity accessibilityRole="checkbox" accessibilityState={{checked:saveCard}} onPress={()=>setSaveCard(value=>!value)} style={{flexDirection:'row',alignItems:'flex-start',paddingVertical:8}}>
+            <View style={{width:22,height:22,borderWidth:1,borderColor:COLORS.primary,borderRadius:5,marginRight:10,alignItems:'center',justifyContent:'center',backgroundColor:saveCard?COLORS.primary:'transparent'}}><Text style={{color:'#fff',fontWeight:'900'}}>{saveCard?'✓':''}</Text></View>
+            <Text style={styles.notice}>Guardar esta tarjeta para próximas compras con este comercio. La tarjeta queda asociada solo a este comercio.</Text>
+          </TouchableOpacity>}
+          <Text style={styles.notice}>{!capabilities.stripeEnabled?(capabilities.reason||'Los pagos electrónicos se habilitarán al terminar la configuración de Stripe. '):''}{capabilities.adminCouponFundingUnsupported?'Los cupones financiados por Administración se pagan al recoger. ':''}El pago con tarjeta se confirma cuando Stripe verifica el cobro. Puedes consultar el estado en el detalle del pedido.</Text>
+        </View>
         <View style={styles.card}><Text style={styles.totalLabel}>Elige cuándo recoger</Text><Text style={styles.notice}>Hora local de Delicias. Llega al comercio en el horario elegido.</Text>{slotError&&<Text style={{color:COLORS.error}}>{slotError}</Text>}<ScrollView horizontal>{slots.map(slot=><TouchableOpacity key={slot} accessibilityRole="radio" accessibilityState={{selected:slot===pickupAt}} onPress={()=>setPickupAt(slot)} style={{padding:12,marginTop:12,marginRight:8,borderRadius:12,backgroundColor:pickupAt===slot?COLORS.primary:COLORS.background}}><Text style={{color:pickupAt===slot?'#fff':COLORS.text}}>{new Date(slot).toLocaleString('es-MX',{timeZone:'America/Chihuahua',weekday:'short',hour:'2-digit',minute:'2-digit'})}</Text></TouchableOpacity>)}</ScrollView><Text style={styles.notice}>Recordatorios a 20, 10 y 5 minutos, si reservas con suficiente anticipación y permites notificaciones.</Text></View>
         <View style={styles.card}>
           <Text style={styles.totalLabel}>¿Alguna petición para el comercio?</Text>
@@ -134,7 +148,7 @@ const PaymentScreen = ({ route, navigation }) => {
 
         <View style={styles.card}>
           <View style={styles.summaryRow}><Text style={styles.label}>Subtotal</Text><Text style={styles.summaryValue}>${formatPrice(total)} MXN</Text></View>
-          <View style={styles.summaryRow}><Text style={styles.label}>{method==='efectivo'?'Al recoger':'Pago electrónico'}</Text><Text style={styles.summaryValue}>${formatPrice(preview?.total??total)} MXN</Text></View>
+          <View style={styles.summaryRow}><Text style={styles.label}>{method==='efectivo'?'Al recoger':'Pago con Stripe'}</Text><Text style={styles.summaryValue}>${formatPrice(preview?.total??total)} MXN</Text></View>
           <View style={styles.summaryDivider} />
           <View style={styles.summaryRow}><Text style={styles.totalLabel}>Total estimado</Text><Text style={styles.price}>${formatPrice(preview?.total??total)} MXN</Text></View>
           <Text style={styles.notice}>
