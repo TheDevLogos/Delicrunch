@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, Modal, Text, TouchableOpacity, View } from 'r
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { loadStripe } from '@stripe/stripe-js';
 import api from '../services/api';
+import { stripeRefundMessage } from '../services/stripeOrderState';
 import { COLORS } from '../src/constants/theme';
 
 function WebPaymentForm({ order, intent, onClose, onRefresh }) {
@@ -55,7 +56,8 @@ export default function CheckoutActions({ order, onRefresh }) {
   const [busy, setBusy] = useState(false);
   const [intent, setIntent] = useState(null);
   const [stripePromise, setStripePromise] = useState(null);
-  const pending = order?.metodo_pago === 'stripe' && order?.estado === 'pendiente';
+  const refundMessage = stripeRefundMessage(order);
+  const pending = order?.metodo_pago === 'stripe' && order?.estado === 'pendiente' && !refundMessage;
 
   const refreshPayment = async () => {
     await api.post('/checkout/orders/' + order.id + '/sync');
@@ -97,10 +99,10 @@ export default function CheckoutActions({ order, onRefresh }) {
   return (
     <View style={{ backgroundColor: '#FFF4E4', borderRadius: 18, padding: 18, marginVertical: 12 }}>
       <Text style={{ fontSize: 17, fontWeight: '800', color: COLORS.text }}>
-        {order.dc_payment_state === 'paid' ? 'Pago confirmado' : pending ? 'Completa tu pago con Stripe' : 'Estado del pago'}
+        {refundMessage ? refundMessage.title : order.dc_payment_state === 'paid' ? 'Pago confirmado' : pending ? 'Completa tu pago con Stripe' : 'Estado del pago'}
       </Text>
       <Text style={{ fontSize: 15, marginTop: 8, color: COLORS.textSecondary }}>
-        {order.dc_payment_state === 'paid'
+        {refundMessage ? refundMessage.description : order.dc_payment_state === 'paid'
           ? 'Stripe confirmó el pago. No vuelvas a pagar en el comercio.'
           : pending
             ? 'La reserva se confirma cuando Stripe verifica el pago. El apartado de stock vence en un máximo de 15 minutos.'

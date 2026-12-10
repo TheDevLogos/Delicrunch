@@ -1,3 +1,4 @@
+import { canShowPickupCode, stripeRefundMessage } from '../services/stripeOrderState';
 import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
 import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 import OrderConversation from '../components/OrderConversation';
@@ -288,11 +289,11 @@ const OrderDetailScreen = () => {
           </View>
           <View style={styles.statusInfo}>
             <Text style={[styles.statusLabel, { color: statusInfo.color }]}>
-              {statusInfo.label}
+              {stripeRefundMessage(order)?.title || statusInfo.label}
             </Text>
             {order.flash_deal&&<View style={{backgroundColor:'#fff0dc',padding:16,borderRadius:16,marginBottom:14}}><Text style={{fontWeight:'900',color:COLORS.primary}}>⚡ Flash Deal · +75% XP</Text><Text>Bonificación válida al recoger y verificar la entrega{order.xp_preview?.totalXP?` · ${order.xp_preview.totalXP} XP estimados`:''}.</Text></View>}
         {!merchant&&<CheckoutActions order={order} onRefresh={() => fetchOrderDetails(false)}/>}
-            {order.codigo_recogida && order.estado!=='pendiente' && order.estado!=='cancelado' && (
+            {canShowPickupCode(order) && (
               <View style={styles.pickupCodeRow}>
                 <Text style={styles.pickupCodeLabel}>Código:</Text>
                 <Text style={styles.pickupCode}>{order.codigo_recogida}</Text>

@@ -2,12 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Text, TouchableOpacity, View } from 'react-native';
 import { initStripe, useStripe } from '@stripe/stripe-react-native';
 import api from '../services/api';
+import { stripeRefundMessage } from '../services/stripeOrderState';
 import { COLORS } from '../src/constants/theme';
 
 export default function CheckoutActions({ order, onRefresh, preferredMode }) {
   const { initPaymentSheet, presentPaymentSheet } = useStripe();
   const [busy, setBusy] = useState(false);
-  const pending = order?.metodo_pago === 'stripe' && order?.estado === 'pendiente';
+  const refundMessage = stripeRefundMessage(order);
+  const pending = order?.metodo_pago === 'stripe' && order?.estado === 'pendiente' && !refundMessage;
 
   const refreshPayment = async () => {
     await api.post('/checkout/orders/' + order.id + '/sync');
@@ -64,10 +66,10 @@ export default function CheckoutActions({ order, onRefresh, preferredMode }) {
   return (
     <View style={{ backgroundColor: '#FFF4E4', borderRadius: 18, padding: 18, marginVertical: 12 }}>
       <Text style={{ fontSize: 17, fontWeight: '800', color: COLORS.text }}>
-        {order.dc_payment_state === 'paid' ? 'Pago confirmado' : pending ? 'Completa tu pago con Stripe' : 'Estado del pago'}
+        {refundMessage ? refundMessage.title : order.dc_payment_state === 'paid' ? 'Pago confirmado' : pending ? 'Completa tu pago con Stripe' : 'Estado del pago'}
       </Text>
       <Text style={{ fontSize: 15, marginTop: 8, color: COLORS.textSecondary }}>
-        {order.dc_payment_state === 'paid'
+        {refundMessage ? refundMessage.description : order.dc_payment_state === 'paid'
           ? 'Stripe confirmó el pago. No vuelvas a pagar en el comercio.'
           : pending
             ? 'La reserva se confirma cuando Stripe verifica el pago. El apartado de stock vence en un máximo de 15 minutos.'

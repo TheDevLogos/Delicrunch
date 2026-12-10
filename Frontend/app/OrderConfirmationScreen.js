@@ -1,3 +1,4 @@
+import { canShowPickupCode, stripeRefundMessage } from '../services/stripeOrderState';
 import {showDeliIntro} from '../services/introEvents';
 import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
 import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
@@ -33,13 +34,13 @@ const OrderConfirmationScreen = ({ route, navigation }) => {
         <View style={styles.icon}>
           <Ionicons name="ticket-outline" size={42} color={COLORS.primary} />
         </View>
-        <Text style={styles.title}>{order.estado==='pendiente'?'Pago pendiente':order.estado==='cancelado'?'Reserva cancelada':'Reserva confirmada'}</Text>
+        <Text style={styles.title}>{stripeRefundMessage(order)?.title || (order.estado==='pendiente'?'Pago pendiente':order.estado==='cancelado'?'Reserva cancelada':'Reserva confirmada')}</Text>
         <Text style={styles.subtitle}>DC-{String(order.id).padStart(6, '0')}</Text>
 
         {order.fecha_recogida_programada&&<View style={{backgroundColor:COLORS.primarySoft,padding:18,borderRadius:16,marginBottom:16}}><Text style={{fontWeight:'800',fontSize:17,color:COLORS.primaryDark}}>Tu horario de recogida</Text><Text style={{fontSize:17,color:COLORS.text,marginTop:6}}>{new Date(order.fecha_recogida_programada).toLocaleString('es-MX',{timeZone:'America/Chihuahua',dateStyle:'medium',timeStyle:'short'})}</Text><Text style={{color:COLORS.textSecondary,marginTop:5}}>Hora de Delicias · presenta tu código al llegar</Text></View>}
         {order.flash_deal&&<View style={{backgroundColor:'#fff0dc',padding:16,borderRadius:16,marginBottom:14}}><Text style={{fontWeight:'900',color:COLORS.primary}}>⚡ Flash Deal · +75% XP</Text><Text>Bonificación válida al recoger y verificar la entrega{order.xp_preview?.totalXP?` · ${order.xp_preview.totalXP} XP estimados`:''}.</Text></View>}
         <CheckoutActions order={order} onRefresh={refresh} preferredMode={route.params?.preferredMethod}/>
-        {order.estado!=='pendiente'&&order.estado!=='cancelado'&&<View style={styles.card}>
+        {canShowPickupCode(order)&&<View style={styles.card}>
           <Text style={styles.label}>Código para recoger</Text>
           <Text style={styles.code} selectable>{order.codigo_recogida}</Text>
           <Text style={styles.help}>Muéstralo al comercio al momento de la entrega.</Text>
