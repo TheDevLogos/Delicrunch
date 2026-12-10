@@ -395,6 +395,7 @@ router.delete('/cards/:id', protect, handle(async (req, res) => {
   try {
     const method = await connect.stripe().paymentMethods.retrieve(
       req.params.id,
+      {},
       { stripeAccount: account.stripe_account_id }
     );
     if (method.customer !== customerId) return res.sendStatus(404);

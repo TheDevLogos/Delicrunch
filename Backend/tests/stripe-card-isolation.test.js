@@ -6,7 +6,7 @@ const path=require.resolve('../db');
 require.cache[path]={id:path,filename:path,loaded:true,exports:{query:async(sql,args)=>{if(sql.includes('stripe_connected_accounts'))return {rows:[{stripe_account_id:'acct_'+args[0],active:true,charges_enabled:true,payouts_enabled:true,details_submitted:true,livemode:false}]};if(sql.includes('stripe_customer_links'))return {rows:args[0]===2?[{customer_id:'cus_2'}]:[]};return {rows:[]};}}};
 const connect=require('../services/stripeConnect'),sdk=connect.stripe();
 sdk.paymentMethods.list=async(p,o)=>{calls.push(['list',p,o]);return {data:[{id:'pm_owned',card:{brand:'visa',last4:'4242',exp_month:12,exp_year:2034},billing_details:{email:'private@example.com'}}]};};
-sdk.paymentMethods.retrieve=async(id,o)=>{calls.push(['retrieve',id,o]);return {id,customer:id==='pm_owned'?'cus_2':'cus_other'};};
+sdk.paymentMethods.retrieve=async(id,p,o)=>{assert.deepEqual(p,{});assert.equal(o.stripeAccount,'acct_3');calls.push(['retrieve',id,p,o]);return {id,customer:id==='pm_owned'?'cus_2':'cus_other'};};
 sdk.paymentMethods.detach=async(...args)=>{calls.push(['detach',...args]);return {id:args[0]};};
 const router=require('../routes/checkoutRoutes');
 async function invoke(path,method,req){let code=200,payload;const res={status(n){code=n;return this;},json(p){payload=p;return this;},sendStatus(n){code=n;return this;}};const route=router.stack.find(l=>l.route?.path===path&&l.route.methods[method]).route;await route.stack.at(-1).handle(req,res,e=>{throw e;});return {code,payload};}

@@ -38,4 +38,4 @@ async function probe(){
  }
  console.log('STRIPE_TEST_PROBE awaiting_stripe_delivery=true');
 }
-probe().catch(error=>{console.error('STRIPE_TEST_PROBE failed',{message:error.message,code:error.code||null});process.exitCode=1;}).finally(()=>pool.end());
+probe().catch(error=>{console.error('STRIPE_TEST_PROBE failed',{message:error.message,code:error.code||null,location:String(error.stack||'').split('\n').find(line=>line.includes('scripts-stripe-test-payments'))||null});process.exitCode=1;}).finally(()=>pool.end());
