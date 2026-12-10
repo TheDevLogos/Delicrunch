@@ -27,4 +27,5 @@ async function bootstrap(){
   console.log('Stripe TEST fixture initialized on isolated database; production untouched.');
  }finally{await pool.end();}
 }
-bootstrap().catch(e=>{console.error('TEST bootstrap failed:',e.message);process.exitCode=1;});
+module.exports=bootstrap;
+if(require.main===module)bootstrap().catch(e=>{console.error('TEST bootstrap failed:',e.message);process.exitCode=1;});

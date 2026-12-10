@@ -12,6 +12,38 @@ module.exports=async function seed(pool){
  ALTER TABLE profiles ADD COLUMN IF NOT EXISTS coverage_confirmed_at timestamptz;
  ALTER TABLE stores ADD COLUMN IF NOT EXISTS etiquetas text[] DEFAULT '{}';
  `);
+ await pool.query(`
+ ALTER TABLE products ADD COLUMN IF NOT EXISTS published_at timestamptz DEFAULT now();
+ ALTER TABLE reviews ADD COLUMN IF NOT EXISTS product_id bigint REFERENCES products(id);
+ ALTER TABLE reviews ADD COLUMN IF NOT EXISTS visible boolean DEFAULT true;
+ ALTER TABLE reviews ADD COLUMN IF NOT EXISTS respuesta_admin text;
+ ALTER TABLE reviews ADD COLUMN IF NOT EXISTS respuesta_comercio text;
+ ALTER TABLE coupon_subsidies ADD COLUMN IF NOT EXISTS store_id bigint REFERENCES stores(id);
+ ALTER TABLE coupon_subsidies ADD COLUMN IF NOT EXISTS coupon_id bigint;
+ ALTER TABLE coupon_subsidies ADD COLUMN IF NOT EXISTS amount numeric DEFAULT 0;
+ ALTER TABLE coupon_subsidies ADD COLUMN IF NOT EXISTS merchant_due numeric DEFAULT 0;
+ ALTER TABLE coupon_subsidies ADD COLUMN IF NOT EXISTS paid_amount numeric DEFAULT 0;
+ ALTER TABLE coupon_subsidies ADD COLUMN IF NOT EXISTS state text DEFAULT 'reserved';
+ ALTER TABLE coupon_subsidies ADD COLUMN IF NOT EXISTS created_at timestamptz DEFAULT now();
+ ALTER TABLE coupon_subsidies ADD COLUMN IF NOT EXISTS updated_at timestamptz DEFAULT now();
+ CREATE TABLE IF NOT EXISTS stripe_qa_schema_migrations(name text PRIMARY KEY,applied_at timestamptz DEFAULT now());
+ `);
+ const fs=require('fs'),path=require('path');
+ const migrations=[
+  'Backend/db/migrations/gamification_migration.sql',
+  'Backend/db/migrations/push_notifications_20261030.sql',
+  'Backend/db/migrations/20261123_business_visits.sql',
+  'Backend/db/migrations/operational_notifications.sql',
+  'Backend/db/migrations/20261202_profiles_checkout.sql',
+  'Backend/db/migrations/closed_testing_pickup_rewards.sql',
+  ...fs.readdirSync(path.join(__dirname,'../supabase/migrations')).filter(n=>n.endsWith('.sql')&&!/marketing_durable_dispatch|marketing_location_retention/.test(n)).sort().map(n=>'supabase/migrations/'+n),
+ ];
+ for(const name of migrations){
+  if((await pool.query('SELECT name FROM stripe_qa_schema_migrations WHERE name=$1',[name])).rows.length)continue;
+  const sql=fs.readFileSync(path.join(__dirname,'..',name),'utf8').replace(/^(REVOKE|GRANT) .*;$/gm,'').replace(/CREATE OR REPLACE FUNCTION public\.dc_dispatch_due_marketing\(\)[\s\S]*?END \$\$;/g,'');
+  try{await pool.query(sql);}catch(error){throw new Error(name+': '+error.message);}
+  await pool.query('INSERT INTO stripe_qa_schema_migrations(name) VALUES($1)',[name]);
+ }
  const bcrypt=require('bcryptjs');
  for(const [id,role,email,key] of [[900001,'comercio','delicrunch-qa@example.com','STRIPE_QA_MERCHANT_PASSWORD'],[900002,'comprador','qa-900002@example.com','STRIPE_QA_BUYER_PASSWORD']]){
   const password=process.env[key];
@@ -21,5 +53,6 @@ module.exports=async function seed(pool){
   await pool.query("INSERT INTO profiles(user_id,ciudad,avatar_icon_id,onboarding_completed_at,location_latitude,location_longitude,coverage_code,coverage_confirmed_at) VALUES($1,'Delicias','deli_chef',now(),28.191,-105.47,'08021',now()) ON CONFLICT(user_id) DO UPDATE SET onboarding_completed_at=now(),location_latitude=28.191,location_longitude=-105.47,coverage_code='08021',coverage_confirmed_at=now()",[id]);
  }
  await pool.query("INSERT INTO stores(id,user_id,nombre_comercio,activo,latitud,longitud,direccion) VALUES(900001,900001,'DeliCrunch Comercio QA TEST',true,28.191,-105.47,'Ubicación sintética de prueba') ON CONFLICT(id) DO UPDATE SET latitud=28.191,longitud=-105.47 WHERE stores.user_id=900001");
+ await pool.query("INSERT INTO products(id,store_id,nombre,descripcion,precio_original,precio_descuento,cantidad_disponible,activo,categoria,producto_listo,hora_recogida_inicio,hora_recogida_fin,published_at) VALUES(900001,900001,'DeliPack QA TEST','Producto ficticio para validar pagos. No disponible para venta real.',150,75,20,true,'Panaderia',true,'00:00','23:59',now()) ON CONFLICT(id) DO NOTHING");
  console.log('STRIPE_TEST_UI synthetic_fixtures_ready=true');
 };
