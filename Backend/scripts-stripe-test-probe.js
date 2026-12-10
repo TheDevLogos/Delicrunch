@@ -1,0 +1,29 @@
+'use strict';
+// Run only within the isolated TEST service, after bootstrap. No payment is created.
+const pool=require('./db');
+async function probe(){
+ const url=new URL(process.env.DATABASE_URL||'');
+ if(process.env.NODE_ENV!=='test'||!url.hostname.startsWith('dpg-dcd3a6p42hec738vbl3g-a')||url.pathname!=='/delicrunch_stripe_test_db'||!String(process.env.STRIPE_SECRET_KEY||'').startsWith('sk_test_'))throw Error('Refusing non-isolated TEST probe');
+ const base='http://127.0.0.1:'+String(process.env.PORT||5001);
+ let ready=false;
+ for(let i=0;i<30;i++){try{if((await fetch(base+'/api/health')).ok){ready=true;break;}}catch(_){}await new Promise(r=>setTimeout(r,1000));}
+ if(!ready)throw Error('TEST service health unavailable');
+ const unsigned=await fetch(base+'/api/checkout/webhook',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+ if(unsigned.status!==400)throw Error('Unsigned webhook must return 400');
+ console.log('STRIPE_TEST_PROBE unsigned_webhook=400');
+ await pool.query("INSERT INTO users(id,nombre,email,password_hash,rol) VALUES(900001,'Comercio QA Stripe','delicrunch-qa@example.com','disabled-test-login','comercio') ON CONFLICT(id) DO NOTHING");
+ await pool.query("INSERT INTO stores(id,user_id,nombre_comercio,activo) VALUES(900001,900001,'DeliCrunch Comercio QA',true) ON CONFLICT(id) DO NOTHING");
+ // Enable API account creation only in this one probe process; the public service stays disabled.
+ process.env.STRIPE_ENABLED='true';
+ const connect=require('./services/stripeConnect');
+ const account=await connect.createConnectedAccount({id:900001,nombre_comercio:'DeliCrunch Comercio QA'},{email:'delicrunch-qa@example.com'});
+ await connect.stripe().accounts.update(account.stripe_account_id,{metadata:{qa_probe:'delicrunch-signed-webhook-test-v1'}});
+ console.log('STRIPE_TEST_PROBE connected_account='+account.stripe_account_id+' account_update_requested=true');
+ for(let i=0;i<30;i++){
+  const result=await pool.query("SELECT event_id,event_type FROM stripe_webhook_events WHERE event_type='account.updated' ORDER BY processed_at DESC LIMIT 1");
+  if(result.rows[0]){console.log('STRIPE_TEST_PROBE signed_delivery_persisted='+result.rows[0].event_id);return;}
+  await new Promise(r=>setTimeout(r,1000));
+ }
+ console.log('STRIPE_TEST_PROBE awaiting_stripe_delivery=true');
+}
+probe().catch(error=>{console.error('STRIPE_TEST_PROBE failed',{message:error.message,code:error.code||null});process.exitCode=1;}).finally(()=>pool.end());
