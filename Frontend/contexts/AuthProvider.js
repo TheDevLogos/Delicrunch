@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import api from '../services/api';
 import logger from '../services/logger';
 import AuthContext from './AuthContext';
+import { clearConnectSessions } from '../services/stripeConnectRuntime';
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -76,6 +77,7 @@ export const AuthProvider = ({ children }) => {
     },
     signOut: async () => {
       setIsLoading(true);
+      await clearConnectSessions().catch(() => {});
       try {
         const pushToken = await AsyncStorage.getItem('@delicrunch_push_token');
         if (pushToken) await api.delete('/push/devices', { data: { token: pushToken }, timeout: 3000 });

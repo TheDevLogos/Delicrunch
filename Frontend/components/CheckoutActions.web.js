@@ -21,7 +21,7 @@ function WebPaymentForm({ order, intent, onClose, onRefresh }) {
       const result = await stripe.confirmPayment({
         elements,
         clientSecret: intent.clientSecret,
-        confirmParams: { return_url: window.location.href },
+        confirmParams: { return_url: (() => { const url = new URL(window.location.href); url.searchParams.set('stripe_order_id', String(order.id)); return url.toString(); })() },
         redirect: 'if_required',
       });
       if (result.error) throw new Error(result.error.message || 'Stripe no pudo confirmar el pago.');
