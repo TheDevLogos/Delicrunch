@@ -13,7 +13,7 @@ Revisión local: 10 de diciembre de 2026.
 
 ## Verificación realizada
 
-- scripts/audit-publication.py: 593 archivos comprobados, cero hallazgos con los patrones implementados.
+- scripts/audit-publication.py: 594 archivos comprobados, cero hallazgos con los patrones implementados.
 - Se revisaron cadenas de conexión detectadas; las restantes son ejemplos con contraseñas de marcador.
 - Landing: 6/6 pruebas aprobadas tras la actualización.
 - git diff --check: sin errores.
@@ -24,3 +24,7 @@ El escáner es un control acotado por patrones, no una garantía de ausencia de 
 ## Publicación y siguientes etapas
 
 Publicar primero en la rama de integración para revisar el diff. No sobrescribir main ni desplegar sobre una base antigua sin comparar con el main vigente. El despliegue de Stripe y su validación siguen pendientes; consultar PLAN_CIERRE_STRIPE_CONNECT.md. El destino TEST existe, pero no se ha confirmado una entrega firmada contra el receptor nuevo. Mantener cobros desactivados hasta cerrar esas condiciones.
+
+## Resultado de publicación
+
+La revisión automática aceptó el árbol saneado y la rama de integración está publicada en el PR #17. Se retiraron también las instrucciones operativas antiguas y el diagnóstico del procesador retirado. Se verificaron los hashes de los archivos de dependencias y se corrigieron las diferencias detectadas durante la transferencia. El PR permanece en borrador; no se ha desplegado ni activado el cobro en producción.

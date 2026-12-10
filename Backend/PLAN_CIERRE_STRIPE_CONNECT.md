@@ -5,7 +5,7 @@ Objetivo: cargo directo al comercio, comisión de aplicación del 20%, saldo del
 
 ## Estado comprobado
 
-- Código de integración preparado localmente; no hay commit ni despliegue de esta integración confirmado.
+- Código publicado en la rama feat/stripe-connect-delicrunch-direct, PR #17 en borrador. El despliegue de esta integración sigue pendiente.
 - Migración aditiva aplicada a Supabase Delicrunch (pruesizqytpscldieivb). Conserva historial y columnas anteriores.
 - Última ejecución del backend: 112 pruebas aprobadas, 0 fallos. Esto no acredita una operación real de Stripe ni cobertura completa de webhooks.
 - Exportaciones previas de Expo para web, Android e iOS correctas. Falta compilación nativa firmada y prueba en dispositivo.
@@ -16,7 +16,7 @@ Objetivo: cargo directo al comercio, comisión de aplicación del 20%, saldo del
 - Versión del destino: 2025-10-29.clover. Código usa por defecto 2026-09-30.endive: revisar compatibilidad y alinear versiones antes de validar.
 - El receptor desplegado respondió 401 en la última comprobación; /api/health respondió 200. No prueba que el código nuevo esté desplegado.
 - El secreto de firma sigue en Stripe y no está instalado en Render. No se han enviado eventos ni cobros de prueba.
-- Publicación bloqueada por revisión automática: detectó datos personales fuera de los avisos autorizados. La pantalla Profile ya enlaza al aviso legal; no continuar por vías alternativas para eludir el rechazo.
+- Bloqueo de publicación resuelto mediante limpieza verificable de credenciales, logs y datos fuera de avisos. La revisión aceptó el árbol saneado. PR: https://github.com/TheDevLogos/Delicrunch/pull/17. Ver AUDITORIA_PUBLICACION_STRIPE.md.
 
 ## Secuencia y criterios de cierre
 
