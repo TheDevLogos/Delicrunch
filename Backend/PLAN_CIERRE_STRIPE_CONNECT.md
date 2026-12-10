@@ -3,17 +3,33 @@
 Base: DeliCrunch 1.9.0 / Android 31. Fecha: 9 de diciembre de 2026.
 Objetivo: cargo directo al comercio, comisión de aplicación del 20%, saldo del comercio del 80%, tarjetas tokenizadas por Stripe y eliminación del procesador anterior del código/configuración activos.
 
-## Estado comprobado (actualizado 9 de diciembre de 2026)
+## Estado comprobado (actualizado 10 de diciembre de 2026)
 
 - PR #17 en borrador, rama de integración sin fusionar a main. Producción no se ha desplegado ni habilitado para Stripe.
 - Backend TEST desplegado con PostgreSQL independiente y datos sintéticos. Base sin acceso externo, claves TEST aisladas y cobros públicos desactivados. Los identificadores operativos y credenciales se conservan fuera de este documento público.
-- Build remoto: 38 pruebas aprobadas, 0 fallos. Incluyen pedidos, vencimiento, configuración Connect, firmas, conciliación e aislamiento de tarjetas. Tarjetas y creación de devoluciones usan Stripe simulado en estas pruebas; aún faltan operaciones TEST reales.
-- Receptor HTTP comprobado: sin firma devuelve 400. Una entrega auténtica firmada account.updated de Stripe quedó persistida en la base TEST. Todavía no acredita un pago conciliado.
+- Build remoto: 39 pruebas aprobadas, 0 fallos. Incluyen pedidos, vencimiento, configuración Connect, firmas, conciliación, aislamiento de tarjetas y regresión del checkout web sin guardado. Además se completó la ejecución con Stripe TEST real descrita abajo.
+- Receptor HTTP comprobado: sin firma devuelve 400. Una entrega auténtica firmada account.updated de Stripe quedó persistida en la base TEST. La ejecución posterior también acreditó conciliación de pagos y devoluciones reales de TEST.
 - Cuenta sintética creada desde el servicio de aplicación y vinculada a su comercio QA. Stripe aceptó Accounts v2 con dashboard none, fees_collector application y losses_collector stripe.
-- Alta sintética preparada en Stripe con datos ficticios y STRIPE TEST BANK. Se llegó a Revisar y enviar; pendiente aprobación al momento de aceptar el Contrato de cuentas conectadas. La cuenta sigue restringida.
+- Alta sintética completada en Stripe con datos ficticios y STRIPE TEST BANK, con aceptación autorizada del contrato. Stripe muestra la cuenta habilitada, con pagos y transferencias activos.
 - Web Connect sigue pendiente: la pantalla web remite a móvil. Completar AccountManagement/NotificationBanner para la configuración integrada antes de producción.
-- Faltan recorridos PWA/Android, 3DS de pruebas, tarjetas con consentimiento, reutilización y eliminación, reembolsos TEST reales y conciliación económica. Mantener cobros reales desactivados.
+- Faltan recorridos visuales PWA/Android, completar la autenticación 3DS en interfaz, comprobar consentimiento de tarjetas en UI y conciliar costos netos, depósitos y operación. Mantener cobros reales desactivados.
 - El esquema TEST cubre pagos, no todos los módulos del app. Storage TEST sigue sin configurar y no utiliza credenciales de producción.
+
+## Ejecución real de backend con Stripe TEST (10 de diciembre)
+
+Resultado aprobado y persistido en la base aislada. El runner solo escucha en loopback, usa JWT efímero del proceso y usuarios ficticios, y rechaza claves LIVE o una base diferente. No habilita el servidor público ni crea endpoints de diagnóstico públicos.
+
+- SetupIntent confirmado con tarjeta de Stripe TEST; listado expone solo campos de presentación. Otro comprador no puede listar ni eliminar la tarjeta. Eliminación por propietario aprobada y ausencia posterior comprobada.
+- Dos solicitudes concurrentes obtuvieron el mismo PaymentIntent. Pago directo de $75 MXN aprobado; comisión de aplicación $15 y saldo bruto del comercio $60, verificado también en Dashboard.
+- Los estados paid, partially_refunded y refunded se comprobaron consultando la base después de entregas genuinas firmadas de Stripe; el runner no llamó conciliación directamente para forzar el resultado.
+- Devolución parcial de $10 y devolución restante de $65 aprobadas. Comisión de aplicación devuelta por completo: $15.
+- Segundo pago con tarjeta previamente guardada aprobado y devuelto por completo.
+- Tarjeta rechazada produjo card_declined. El token 3DS produjo requires_action y el intento se canceló; esto no sustituye completar un reto 3DS desde la interfaz.
+- Pago confirmado después de marcar la reserva como vencida produjo devolución automática y estado refunded.
+- Dos defectos encontrados y corregidos: omitir payment_method_save_usage cuando guardar está deshabilitado; pasar stripeAccount en las opciones de solicitud, no en parámetros de consulta, al recuperar una tarjeta con el SDK instalado.
+- Los identificadores de pedidos, pagos, SetupIntent y devoluciones permanecen en el registro privado de ejecución y en la base QA; no se publican aquí.
+
+Límites: reservas sintéticas insertadas para probar las rutas de pago; no se comprobó un recorrido visual de compra, stock/cupones completo, depósitos al banco, recuperación 3DS en dispositivo ni producción. El PR sigue sin fusionar y los cobros reales desactivados.
 
 ## Secuencia y criterios de cierre
 
