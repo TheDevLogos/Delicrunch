@@ -23,6 +23,7 @@ async function bootstrap(){
   const migration=fs.readFileSync(path.join(__dirname,'db/migrations/20261209_stripe_connect_direct.sql'),'utf8');
   // Render uses the database owner; Supabase-specific NOLOGIN roles do not exist here.
   await pool.query(migration.replace(/^(REVOKE|GRANT) .*;$/gm,''));
+  await require('./scripts-stripe-test-ui-fixtures')(pool);
   console.log('Stripe TEST fixture initialized on isolated database; production untouched.');
  }finally{await pool.end();}
 }
