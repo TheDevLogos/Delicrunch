@@ -114,7 +114,7 @@ async function createConnectedAccount(store, owner, db = pool) {
       contact_email: owner.email,
       display_name: store.nombre_comercio,
       identity: { country: 'mx' },
-      dashboard: 'full',
+      dashboard: 'none',
       defaults: { currency: 'mxn', responsibilities: {
         fees_collector: 'application',
         losses_collector: 'stripe',
@@ -124,7 +124,7 @@ async function createConnectedAccount(store, owner, db = pool) {
       include: ['configuration.merchant', 'defaults', 'requirements'],
     }, {
       apiVersion: '2026-11-18.endive',
-      idempotencyKey: 'delicrunch-connect-store-' + String(store.id) + '-v2-managed-risk',
+      idempotencyKey: 'delicrunch-connect-store-' + String(store.id) + '-v2-managed-risk-embedded',
     });
     // Accounts v2 IDs support the v1 compatibility view used by existing payment routes.
     const legacyView = await stripe().accounts.retrieve(created.id);
@@ -147,6 +147,8 @@ async function createAccountSession(accountId) {
       account: accountId,
       components: {
         account_onboarding: { enabled: true },
+        account_management: { enabled: true },
+        notification_banner: { enabled: true },
         payments: { enabled: true },
         payouts: { enabled: true },
       },
