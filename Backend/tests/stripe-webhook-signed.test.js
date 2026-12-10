@@ -1,0 +1,64 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { PGlite } = require('@electric-sql/pglite');
+const Stripe = require('stripe');
+process.env.STRIPE_SECRET_KEY = 'sk_test_fixture';
+process.env.STRIPE_WEBHOOK_SECRET = 'whsec_fixture';
+const db = new PGlite();
+const pool = { query: (sql,args)=>db.query(sql,args), connect:async()=>({query:(sql,args)=>db.query(sql,args),release(){}}) };
+const dbPath = require.resolve('../db');
+require.cache[dbPath] = {id:dbPath,filename:dbPath,loaded:true,exports:pool};
+const router = require('../routes/checkoutRoutes');
+const handler = router.stack.find(layer=>layer.route?.path==='/webhook').route.stack[0].handle;
+const sdk = new Stripe('sk_test_fixture');
+let n=0;
+const intent = (extra={})=>({id:'pi_fixture',amount:7500,currency:'mxn',application_fee_amount:1500,status:'succeeded',metadata:{order_id:'1',user_id:'2',store_id:'3'},...extra});
+const event = (object=intent(),extra={})=>({id:'evt_'+(++n),type:'payment_intent.succeeded',livemode:false,account:'acct_fixture',data:{object},...extra});
+async function deliver(e,{signature=true,alter=false}={}){
+ const payload=JSON.stringify(e);
+ const header=signature?sdk.webhooks.generateTestHeaderString({payload,secret:process.env.STRIPE_WEBHOOK_SECRET}):undefined;
+ let code=200;
+ const res={status(c){code=c;return this;},send(){return this;},sendStatus(c){code=c;return this;}};
+ await handler({rawBody:Buffer.from(payload+(alter?' ':'')),headers:{'stripe-signature':header}},res);
+ return code;
+}
+async function state(){return (await db.query('SELECT dc_payment_state FROM orders WHERE id=1')).rows[0].dc_payment_state;}
+test.before(async()=>{await db.exec(`
+ CREATE TABLE orders(id bigint PRIMARY KEY,user_id bigint,store_id bigint,total numeric,estado text,dc_payment_state text,updated_at timestamptz);
+ CREATE TABLE checkout_sessions(order_id bigint PRIMARY KEY,expires_at timestamptz,stripe_account_id text,stripe_customer_id text,stripe_payment_intent_id text,platform_fee_cents int,state text,payment_id text,updated_at timestamptz);
+ CREATE TABLE checkout_payment_events(payment_id text PRIMARY KEY,order_id bigint,amount numeric,state text);
+ CREATE TABLE stripe_webhook_events(event_id text PRIMARY KEY,event_type text);
+ CREATE TABLE users(id bigint PRIMARY KEY,rol text);
+ CREATE TABLE notifications(user_id bigint,tipo text,titulo text,mensaje text,data jsonb,event_key text,UNIQUE(user_id,event_key));
+ `);});
+test.beforeEach(async()=>{await db.exec(`TRUNCATE orders,checkout_sessions,checkout_payment_events,stripe_webhook_events,notifications;
+ INSERT INTO orders VALUES(1,2,3,75,'pendiente','pending',now());
+ INSERT INTO checkout_sessions VALUES(1,now()+interval '10 minutes','acct_fixture','cus_fixture','pi_fixture',1500,'pending',NULL,now());`);});
+test.after(()=>db.close());
+test('valid signed delivery confirms an unpaid reservation without JWT',async()=>{assert.equal(await deliver(event()),200);assert.equal(await state(),'paid');assert.equal((await db.query('SELECT * FROM stripe_webhook_events')).rows.length,1);});
+test('missing signature cannot mutate a reservation',async()=>{assert.equal(await deliver(event(),{signature:false}),400);assert.equal(await state(),'pending');});
+test('tampered original payload fails cryptographic verification',async()=>{assert.equal(await deliver(event(),{alter:true}),400);assert.equal(await state(),'pending');});
+test('a live event signed with the test receiver secret is rejected',async()=>{assert.equal(await deliver(event(intent(),{livemode:true})),400);assert.equal(await state(),'pending');});
+test('replaying the same signed event has one persisted payment',async()=>{const e=event();assert.equal(await deliver(e),200);assert.equal(await deliver(e),200);assert.equal((await db.query('SELECT * FROM checkout_payment_events')).rows.length,1);});
+for(const [label,object,extra] of [['amount',intent({amount:7400}),{}],['currency',intent({currency:'usd'}),{}],['fee',intent({application_fee_amount:1400}),{}],['merchant',intent(),{account:'acct_other'}]]){
+ test('mismatched '+label+' cannot confirm payment',async()=>{assert.equal(await deliver(event(object,extra)),500);assert.equal(await state(),'pending');assert.equal((await db.query('SELECT * FROM stripe_webhook_events')).rows.length,0);});
+}
+test('refund event records partial and complete refunds for the matching merchant',async()=>{await deliver(event());const charge={payment_intent:'pi_fixture',refunded:false};assert.equal(await deliver(event(charge,{type:'charge.refunded'})),200);assert.equal(await state(),'partially_refunded');assert.equal(await deliver(event({...charge,refunded:true},{type:'charge.refunded'})),200);assert.equal(await state(),'refunded');});
+test('refund from another merchant cannot mutate the reservation',async()=>{await deliver(event());await deliver(event({payment_intent:'pi_fixture',refunded:true},{type:'charge.refunded',account:'acct_other'}));assert.equal(await state(),'paid');});
+test('an old success event cannot turn a refunded order back into paid',async()=>{await deliver(event());await deliver(event({payment_intent:'pi_fixture',refunded:true},{type:'charge.refunded'}));assert.equal(await deliver(event()),200);assert.equal(await state(),'refunded');});
+test('another PaymentIntent with copied metadata cannot pay the reservation',async()=>{assert.equal(await deliver(event(intent({id:'pi_other'}))),500);assert.equal(await state(),'pending');});
+test('a stale partial refund cannot downgrade a complete refund',async()=>{await deliver(event());await deliver(event({payment_intent:'pi_fixture',refunded:true},{type:'charge.refunded'}));await deliver(event({payment_intent:'pi_fixture',refunded:false},{type:'charge.refunded'}));assert.equal(await state(),'refunded');});
+
+test('late payment refunds the application fee on the connected account once',async()=>{
+ await db.exec("UPDATE checkout_sessions SET expires_at=now()-interval '1 minute'");
+ const client=require('../services/stripeConnect').stripe(), original=client.refunds.create;let calls=[];
+ client.refunds.create=async(...args)=>{calls.push(args);return {id:'re_fixture',status:'succeeded'};};
+ try {const e=event();assert.equal(await deliver(e),200);assert.equal(await state(),'refunded');assert.equal(await deliver(e),200);assert.equal(calls.length,1);assert.equal(calls[0][0].refund_application_fee,true);assert.equal(calls[0][1].stripeAccount,'acct_fixture');assert.equal(calls[0][1].idempotencyKey,'delicrunch-late-refund-pi_fixture');}finally{client.refunds.create=original;}
+});
+test('failed automatic refund stays retryable until provider recovery',async()=>{
+ await db.exec("UPDATE checkout_sessions SET expires_at=now()-interval '1 minute'");
+ const client=require('../services/stripeConnect').stripe(), original=client.refunds.create;
+ client.refunds.create=async()=>{throw new Error('fixture provider unavailable');};const e=event();
+ try {assert.equal(await deliver(e),500);assert.equal(await state(),'refund_required');assert.equal((await db.query('SELECT * FROM stripe_webhook_events')).rows.length,0);client.refunds.create=async()=>({status:'succeeded'});assert.equal(await deliver(e),200);assert.equal(await state(),'refunded');}finally{client.refunds.create=original;}
+});

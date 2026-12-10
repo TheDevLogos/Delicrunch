@@ -39,7 +39,7 @@ async function reconcilePaymentIntent(paymentIntent, accountId, eventId = null) 
   try {
     await client.query('BEGIN');
     const result = await client.query(
-      'SELECT o.*,cs.expires_at,cs.stripe_account_id,cs.stripe_customer_id,cs.platform_fee_cents,cs.state AS session_state FROM public.orders o JOIN public.checkout_sessions cs ON cs.order_id=o.id WHERE o.id=$1 FOR UPDATE OF o,cs',
+      'SELECT o.*,cs.expires_at,cs.stripe_account_id,cs.stripe_customer_id,cs.stripe_payment_intent_id,cs.platform_fee_cents,cs.state AS session_state FROM public.orders o JOIN public.checkout_sessions cs ON cs.order_id=o.id WHERE o.id=$1 FOR UPDATE OF o,cs',
       [orderId]
     );
     const order = result.rows[0];
@@ -56,8 +56,15 @@ async function reconcilePaymentIntent(paymentIntent, accountId, eventId = null) 
       || String(paymentIntent.metadata.store_id) !== String(order.store_id)
       || Number(paymentIntent.amount) !== connect.cents(order.total)
       || String(paymentIntent.currency).toLowerCase() !== 'mxn'
-      || providerFee !== expectedFee) {
+      || providerFee !== expectedFee
+      || (order.stripe_payment_intent_id && String(order.stripe_payment_intent_id) !== String(paymentIntent.id))) {
       throw invalid('El pago recibido no coincide con el pedido.', 409);
+    }
+
+    // Refund progress is monotonic even when Stripe retries older payment events.
+    if (['refunded', 'partially_refunded', 'refund_pending'].includes(order.dc_payment_state)) {
+      await client.query('COMMIT');
+      return { ok: true, ignored: true, reason: 'refund_in_progress_or_complete' };
     }
 
     await client.query(
@@ -418,12 +425,12 @@ router.post('/webhook', async (req, res) => {
 
   if (Boolean(event.livemode) !== (connect.modeFromSecret() === 'live')) return res.status(400).send('Ambiente de Stripe incorrecto.');
 
-  if (event.id) {
-    const existing = await pool.query('SELECT event_id FROM public.stripe_webhook_events WHERE event_id=$1', [event.id]);
-    if (existing.rows.length) return res.sendStatus(200);
-  }
-
   try {
+    if (event.id) {
+      const existing = await pool.query('SELECT event_id FROM public.stripe_webhook_events WHERE event_id=$1', [event.id]);
+      if (existing.rows.length) return res.sendStatus(200);
+    }
+
     if (event.type === 'account.updated') {
       await connect.updateConnectedAccount(event.data.object);
     } else if (event.type === 'payment_intent.succeeded'
@@ -443,8 +450,8 @@ router.post('/webhook', async (req, res) => {
         );
         if (session.rows[0]) {
           const state = charge.refunded ? 'refunded' : 'partially_refunded';
-          await pool.query('UPDATE public.orders SET dc_payment_state=$2,updated_at=NOW() WHERE id=$1', [session.rows[0].id, state]);
-          await pool.query('UPDATE public.checkout_sessions SET state=$2,updated_at=NOW() WHERE order_id=$1', [session.rows[0].id, state]);
+          await pool.query("UPDATE public.orders SET dc_payment_state=$2,updated_at=NOW() WHERE id=$1 AND (dc_payment_state<>'refunded' OR $2='refunded')", [session.rows[0].id, state]);
+          await pool.query("UPDATE public.checkout_sessions SET state=$2,updated_at=NOW() WHERE order_id=$1 AND (state<>'refunded' OR $2='refunded')", [session.rows[0].id, state]);
         }
       }
     }
