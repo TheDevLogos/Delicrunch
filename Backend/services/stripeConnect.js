@@ -110,29 +110,25 @@ async function createConnectedAccount(store, owner, db = pool) {
 
   let account;
   try {
-    account = await stripe().accounts.create({
-      country: 'MX',
-      email: owner.email,
-      capabilities: {
-        card_payments: { requested: true },
-        transfers: { requested: true },
-      },
-      controller: {
-        fees: { payer: 'application' },
-        losses: { payments: 'application' },
-        stripe_dashboard: { type: 'express' },
-      },
-      business_profile: {
-        name: store.nombre_comercio,
-        product_description: 'Venta de DeliPacks en DeliCrunch',
-      },
-      metadata: {
-        platform: 'delicrunch',
-        store_id: String(store.id),
-      },
+    const created = await stripe().v2.core.accounts.create({
+      contact_email: owner.email,
+      display_name: store.nombre_comercio,
+      identity: { country: 'mx' },
+      dashboard: 'full',
+      defaults: { currency: 'mxn', responsibilities: {
+        fees_collector: 'application',
+        losses_collector: 'stripe',
+      } },
+      configuration: { merchant: { capabilities: { card_payments: { requested: true } } } },
+      metadata: { platform: 'delicrunch', store_id: String(store.id) },
+      include: ['configuration.merchant', 'defaults', 'requirements'],
     }, {
-      idempotencyKey: 'delicrunch-connect-store-' + String(store.id) + '-v1',
+      apiVersion: '2026-11-18.endive',
+      idempotencyKey: 'delicrunch-connect-store-' + String(store.id) + '-v2-managed-risk',
     });
+    // Accounts v2 IDs support the v1 compatibility view used by existing payment routes.
+    const legacyView = await stripe().accounts.retrieve(created.id);
+    account = { ...legacyView, livemode: created.livemode };
   } catch (error) {
     throw safeProviderError(error, 'Stripe no pudo crear la cuenta de cobro del comercio.');
   }
@@ -222,11 +218,12 @@ async function createCustomerSession(customerId, accountId, allowSave = false) {
   }
 }
 
-async function updateConnectedAccount(account) {
-  if (!account || !account.id || typeof account.livemode !== 'boolean') return;
+async function updateConnectedAccount(account, eventLivemode) {
+  const livemode = typeof eventLivemode === 'boolean' ? eventLivemode : account && account.livemode;
+  if (!account || !account.id || typeof livemode !== 'boolean') return;
   await pool.query(
     'UPDATE public.stripe_connected_accounts SET livemode=$2,charges_enabled=$3,payouts_enabled=$4,details_submitted=$5,updated_at=NOW() WHERE stripe_account_id=$1',
-    [account.id, account.livemode, Boolean(account.charges_enabled), Boolean(account.payouts_enabled), Boolean(account.details_submitted)]
+    [account.id, livemode, Boolean(account.charges_enabled), Boolean(account.payouts_enabled), Boolean(account.details_submitted)]
   );
 }
 

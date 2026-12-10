@@ -39,7 +39,7 @@ router.get('/status', handle(async (req, res) => {
     platformPercent: 20,
     merchantPercent: 80,
     processingFeesPaidBy: 'platform',
-    negativeBalancesPaidBy: 'platform',
+    negativeBalancesPaidBy: 'stripe',
     publishableKey: connect.configured() ? process.env.STRIPE_PUBLISHABLE_KEY : null,
     currency: 'MXN',
     mode: connect.modeFromSecret(),

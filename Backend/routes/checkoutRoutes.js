@@ -432,7 +432,7 @@ router.post('/webhook', async (req, res) => {
     }
 
     if (event.type === 'account.updated') {
-      await connect.updateConnectedAccount(event.data.object);
+      await connect.updateConnectedAccount(event.data.object, event.livemode);
     } else if (event.type === 'payment_intent.succeeded'
       || event.type === 'payment_intent.payment_failed'
       || event.type === 'payment_intent.canceled') {
