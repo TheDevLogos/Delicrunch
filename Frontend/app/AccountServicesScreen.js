@@ -15,6 +15,7 @@ function AccountServicesScreen({ navigation }) {
   const [cardsEnabled, setCardsEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [cardError, setCardError] = useState('');
+  const [cardAction, setCardAction] = useState(null);
   const [error, setError] = useState('');
   const [seller, setSeller] = useState(null);
   const [sellerError, setSellerError] = useState('');
@@ -104,6 +105,7 @@ function AccountServicesScreen({ navigation }) {
 
   const addCard = () => {
     if (!storeId) return;
+    if (Platform.OS === 'web') { setCardAction({ kind: 'add', storeId }); return; }
     Alert.alert(
       'Guardar tarjeta',
       'La tarjeta se vinculará de forma segura a Stripe y solo estará disponible para futuras compras que confirmes con este comercio.',
@@ -114,24 +116,22 @@ function AccountServicesScreen({ navigation }) {
     );
   };
 
-  const removeCard = id => Alert.alert(
-    'Eliminar tarjeta',
-    'Se eliminará de tu perfil de pagos para este comercio.',
-    [
+  const deleteCard = async (id, selectedStore) => {
+    setBusy(true); setCardError('');
+    try {
+      await api.delete('/checkout/cards/' + id, { params: { storeId: selectedStore } });
+      setCardAction(null);
+      await load();
+    } catch (_e) { setCardError('No se pudo eliminar la tarjeta. Intenta de nuevo.'); }
+    finally { setBusy(false); }
+  };
+  const removeCard = id => {
+    if (Platform.OS === 'web') { setCardAction({ kind: 'remove', id, storeId }); return; }
+    Alert.alert('Eliminar tarjeta', 'Se eliminará de tu perfil de pagos para este comercio.', [
       { text: 'Conservar', style: 'cancel' },
-      { text: 'Eliminar', style: 'destructive', onPress: async () => {
-        setBusy(true);
-        try {
-          await api.delete('/checkout/cards/' + id, { params: { storeId } });
-          await load();
-        } catch (_e) {
-          Alert.alert('Error', 'No se pudo eliminar la tarjeta.');
-        } finally {
-          setBusy(false);
-        }
-      } },
-    ]
-  );
+      { text: 'Eliminar', style: 'destructive', onPress: () => deleteCard(id, storeId) },
+    ]);
+  };
 
   const openStripeConnect = () => navigation.navigate('StripeConnect');
 
@@ -183,6 +183,15 @@ function AccountServicesScreen({ navigation }) {
           </TouchableOpacity>
         ))}
         {!stores.length && <Text style={s.copy}>Aún no hay comercios habilitados para pagos con Stripe.</Text>}
+        {cardAction && <View style={s.card} accessibilityRole="alert">
+          <Text style={s.heading}>{cardAction.kind === 'add' ? 'Guardar tarjeta' : 'Eliminar tarjeta'}</Text>
+          <Text style={s.copy}>{cardAction.kind === 'add' ? 'La tarjeta se vinculará de forma segura a Stripe y solo estará disponible para futuras compras que confirmes con este comercio.' : 'Se eliminará de tu perfil de pagos para este comercio.'}</Text>
+          <TouchableOpacity disabled={busy} style={s.button} onPress={() => setCardAction(null)}><Text style={s.action}>Cancelar</Text></TouchableOpacity>
+          <TouchableOpacity disabled={busy} style={s.button} onPress={() => {
+            if (cardAction.kind === 'add') { const selectedStore = cardAction.storeId; setCardAction(null); navigation.navigate('SecureCard', { storeId: selectedStore }); }
+            else deleteCard(cardAction.id, cardAction.storeId);
+          }}><Text style={s.action}>{cardAction.kind === 'add' ? 'Continuar' : 'Confirmar eliminación'}</Text></TouchableOpacity>
+        </View>}
         {Boolean(cardError) && <Text style={s.error}>{cardError}</Text>}
         {cards.map(card => (
           <View key={card.id} style={s.row}>
