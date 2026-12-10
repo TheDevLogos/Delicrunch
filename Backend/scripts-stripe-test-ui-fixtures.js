@@ -33,6 +33,9 @@ module.exports=async function seed(pool){
  const fs=require('fs'),path=require('path');
  const migrations=[
   'Backend/db/migrations/gamification_migration.sql',
+  'Backend/db/migrations/order_request_idempotency.sql',
+  'Backend/db/migrations/add_images_to_reviews.sql',
+  'Backend/db/migrations/20261203_admin_promotions.sql',
   'Backend/db/migrations/push_notifications_20261030.sql',
   'Backend/db/migrations/20261123_business_visits.sql',
   'Backend/db/migrations/operational_notifications.sql',

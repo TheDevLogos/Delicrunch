@@ -17,6 +17,7 @@ const PaymentScreen = ({ route, navigation }) => {
   const [method,setMethod]=useState('efectivo');const [capabilities,setCapabilities]=useState({});const [saveCard,setSaveCard]=useState(false);
   const [selectedQuantity, setSelectedQuantity] = useState(quantity);
   const [submitting, setSubmitting] = useState(false);
+  const [reserveError, setReserveError] = useState('');
   const [coupons, setCoupons] = useState([]);
   const [couponId, setCouponId] = useState(null);
   const [slots,setSlots]=useState([]);const [pickupAt,setPickupAt]=useState(null);const [slotError,setSlotError]=useState(null);
@@ -46,6 +47,7 @@ const PaymentScreen = ({ route, navigation }) => {
   useEffect(()=>{if(preview?.adminCouponFunding>0&&capabilities.adminCouponFundingUnsupported)setMethod('efectivo');},[preview?.adminCouponFunding,capabilities.adminCouponFundingUnsupported]);
   const reserve = async () => {
     if (submitting || !product?.id || !pickupAt) return;
+    setReserveError('');
     setSubmitting(true);
     try {
       const { data: order } = await api.post('/orders', {
@@ -66,6 +68,7 @@ const PaymentScreen = ({ route, navigation }) => {
       navigation.replace('OrderConfirmation', { order, product, preferredMethod:method });
     } catch (error) {
       if(error.response?.data?.code==='PROFILE_REQUIRED'){navigation.navigate('AccountSetup');return;}
+      setReserveError(error.response?.data?.msg || error.response?.data?.message || 'No se pudo reservar. Intenta de nuevo más tarde.');
       Alert.alert(
         'No se pudo reservar',
         error.response?.data?.msg || error.message || 'Intenta de nuevo más tarde.'
@@ -91,6 +94,7 @@ const PaymentScreen = ({ route, navigation }) => {
           <Text style={styles.backText}>Volver</Text>
         </TouchableOpacity>
         <Text style={styles.title}>Tu reserva</Text>
+        {!!reserveError && <Text accessibilityRole="alert" style={{ color: COLORS.error || '#B42318', fontSize: 15, lineHeight: 22, marginVertical: 12 }}>{reserveError}</Text>}
         <Text style={styles.subtitle}>
           Recibirás un ticket con un código para mostrarlo en el comercio.
         </Text>
