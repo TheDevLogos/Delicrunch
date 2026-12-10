@@ -13,6 +13,8 @@ module.exports=async function seed(pool){
  ALTER TABLE stores ADD COLUMN IF NOT EXISTS etiquetas text[] DEFAULT '{}';
  `);
  await pool.query(`
+ ALTER TABLE checkout_sessions ADD COLUMN IF NOT EXISTS processing_fee_quote numeric;
+ ALTER TABLE checkout_sessions ADD COLUMN IF NOT EXISTS settlement_difference numeric;
  ALTER TABLE products ADD COLUMN IF NOT EXISTS published_at timestamptz DEFAULT now();
  ALTER TABLE reviews ADD COLUMN IF NOT EXISTS product_id bigint REFERENCES products(id);
  ALTER TABLE reviews ADD COLUMN IF NOT EXISTS visible boolean DEFAULT true;
