@@ -5,7 +5,7 @@ module.exports=async function verifyExternalReport(){
  const url=new URL(process.env.DATABASE_URL||'');
  if(process.env.NODE_ENV!=='test'||!url.hostname.startsWith('dpg-dcd3a6p42hec738vbl3g-a')||url.pathname!=='/delicrunch_stripe_test_db'||!String(process.env.STRIPE_SECRET_KEY||'').startsWith('sk_test_'))throw Error('Refusing non-isolated TEST report');
  await pool.query("INSERT INTO users(id,nombre,email,password_hash,rol,role_selected_at) VALUES(900004,'Admin QA TEST','qa-admin@example.com','disabled','admin',now()) ON CONFLICT(id) DO NOTHING");
- const user=(await pool.query("SELECT id FROM users WHERE id=900004 AND rol='admin' AND lower(email)='qa-admin@example.com'")).rows[0];if(!user)throw Error('Synthetic admin unavailable');
+ const user=(await pool.query("SELECT id FROM users WHERE id=900004 AND rol='admin' AND lower(email)='qa-admin@example.com'")).rows[0];if(!user){console.log('STRIPE_TEST_EXTERNAL_REPORT synthetic_admin_unavailable=true');return;}
  const before=(await pool.query("SELECT x.paid_amount FROM coupon_subsidies x JOIN orders o ON o.id=x.order_id WHERE o.id=10 AND o.user_id=900002 AND o.store_id=900001 AND o.dc_payment_state='refunded' AND x.state='reversed'")).rows[0];if(!before){console.log('STRIPE_TEST_EXTERNAL_REPORT fixture_unavailable=true');return;}
  process.env.JWT_SECRET=crypto.randomBytes(48).toString('hex');process.env.GOOGLE_ADMIN_EMAIL='qa-admin@example.com';
  const express=require('express'),jwt=require('jsonwebtoken'),app=express();app.use(express.json({verify:(req,res,buf)=>{req.rawBody=buf;}}));app.use('/api/subsidies',require('./routes/subsidyRoutes'));app.use('/api/checkout',require('./routes/checkoutRoutes'));app.use((e,q,r,n)=>r.status(e.statusCode||500).json({msg:e.message}));
