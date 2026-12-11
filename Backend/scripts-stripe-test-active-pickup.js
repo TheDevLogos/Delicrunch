@@ -1,0 +1,12 @@
+'use strict';
+// Synthetic pickup verification in the isolated TEST backend; no real transfer.
+module.exports=async function verifyPickup(){
+ const assert=require('node:assert/strict'),crypto=require('node:crypto'),pool=require('./db');const url=new URL(process.env.DATABASE_URL||'');
+ if(process.env.NODE_ENV!=='test'||!url.hostname.startsWith('dpg-dcd3a6p42hec738vbl3g-a')||url.pathname!=='/delicrunch_stripe_test_db'||!String(process.env.STRIPE_SECRET_KEY||'').startsWith('sk_test_'))throw Error('Refusing non-isolated TEST pickup');
+ const row=(await pool.query("SELECT o.id,o.estado,o.codigo_recogida,o.dc_payment_state,x.state,x.merchant_due,x.reconciliation_state FROM orders o JOIN coupon_subsidies x ON x.order_id=o.id WHERE o.id=11 AND o.user_id=900002 AND o.store_id=900001 AND o.metodo_pago='stripe'")).rows[0];
+ if(!row){console.log('STRIPE_TEST_ACTIVE_PICKUP fixture_unavailable=true');return;}if(row.dc_payment_state!=='paid')throw Error('Synthetic order is no longer paid');
+ if(row.estado==='recogido'&&row.state==='earned'){console.log('STRIPE_TEST_ACTIVE_PICKUP already_verified=true');return;}
+ process.env.JWT_SECRET=crypto.randomBytes(48).toString('hex');const express=require('express'),jwt=require('jsonwebtoken'),app=express();app.use(express.json());app.use('/api/orders',require('./routes/orderRoutes'));app.use((e,q,r,n)=>r.status(e.statusCode||500).json({msg:e.message}));
+ const server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s));});
+ try{const token=jwt.sign({user:{id:900001,rol:'comercio'}},process.env.JWT_SECRET,{expiresIn:'5m'});const response=await fetch('http://127.0.0.1:'+server.address().port+'/api/orders/11',{method:'PATCH',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({estado:'recogido',codigo_recogida:row.codigo_recogida})});assert.equal(response.status,200,'TEST pickup verification failed');const current=(await pool.query('SELECT o.estado,o.dc_payment_state,x.state,x.merchant_due,x.reconciliation_state,x.paid_amount FROM orders o JOIN coupon_subsidies x ON x.order_id=o.id WHERE o.id=11')).rows[0];assert.equal(current.estado,'recogido');assert.equal(current.dc_payment_state,'paid');assert.equal(current.state,'earned');assert.equal(Number(current.merchant_due),30);assert.equal(current.reconciliation_state,'pending');assert.equal(Number(current.paid_amount),0);console.log('STRIPE_TEST_ACTIVE_PICKUP paid=true collected=true earned=30 reconciliation=pending paid_out=0');}finally{await new Promise(resolve=>server.close(resolve));}
+};
