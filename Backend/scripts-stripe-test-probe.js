@@ -33,6 +33,7 @@ async function probe(){
  const account=await connect.createConnectedAccount({id:900001,nombre_comercio:'DeliCrunch Comercio QA'},{email:'delicrunch-qa@example.com'});
  await connect.stripe().accounts.update(account.stripe_account_id,{metadata:{qa_probe:'delicrunch-signed-webhook-test-v1'}});
  console.log('STRIPE_TEST_PROBE connected_account='+account.stripe_account_id+' account_update_requested=true');
+ await require('./scripts-stripe-test-active-order')(account.stripe_account_id);
  await require('./scripts-stripe-test-payments')(account.stripe_account_id);
  await require('./scripts-stripe-test-3ds')(account.stripe_account_id);
  await require('./scripts-stripe-test-ui-refunds')(account.stripe_account_id);
