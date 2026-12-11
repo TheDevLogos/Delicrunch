@@ -168,7 +168,7 @@ router.get('/capabilities', protect, handle(async (req, res) => {
   if (req.query.total !== undefined && Number.isFinite(Number(req.query.total)) && Math.round(Number(req.query.total) * 100) < connect.MINIMUM_CHARGE_CENTS) {
     return res.json({ ...result, reason: 'El pago con tarjeta requiere un total mínimo de $10 MXN. Elige efectivo para importes menores.', minimumOnlineAmountUnsupported: true });
   }
-  if (Number(req.query.adminCouponFunding || 0) > 0) {
+  if (Number(req.query.adminCouponFunding || 0) > 0 && !(process.env.NODE_ENV === 'test' && process.env.STRIPE_FUNDED_COUPON_TEST === 'true' && connect.modeFromSecret() === 'test')) {
     return res.json({ ...result, reason: 'Los cupones financiados por Administración deben pagarse al recoger por ahora.', adminCouponFundingUnsupported: true });
   }
   try {
@@ -214,7 +214,7 @@ router.post('/orders/:id/payment-intent', protect, handle(async (req, res) => {
     throw invalid('Esta reserva no admite otro intento de pago.', 409);
   }
   if (new Date(order.expires_at).getTime() <= Date.now()) throw invalid('El tiempo para pagar esta reserva terminó.', 409);
-  if (Number(order.admin_coupon_funding || 0) > 0 && !(process.env.NODE_ENV === 'test' && process.env.STRIPE_FUNDED_COUPON_TEST === 'true')) throw invalid('Los cupones financiados por Administración no admiten pago en línea por ahora.', 409);
+  if (Number(order.admin_coupon_funding || 0) > 0 && !(process.env.NODE_ENV === 'test' && process.env.STRIPE_FUNDED_COUPON_TEST === 'true' && connect.modeFromSecret() === 'test')) throw invalid('Los cupones financiados por Administración no admiten pago en línea por ahora.', 409);
   if (!order.stripe_account_id) throw invalid('El comercio no tiene una cuenta de Stripe vinculada.', 409);
 
   const connection = await connect.forStore(order.store_id);

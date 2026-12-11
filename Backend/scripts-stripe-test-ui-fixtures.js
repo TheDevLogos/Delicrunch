@@ -60,5 +60,6 @@ module.exports=async function seed(pool){
  }
  await pool.query("INSERT INTO stores(id,user_id,nombre_comercio,activo,latitud,longitud,direccion) VALUES(900001,900001,'DeliCrunch Comercio QA TEST',true,28.191,-105.47,'Ubicación sintética de prueba') ON CONFLICT(id) DO UPDATE SET latitud=28.191,longitud=-105.47 WHERE stores.user_id=900001");
  await pool.query("INSERT INTO products(id,store_id,nombre,descripcion,precio_original,precio_descuento,cantidad_disponible,activo,categoria,producto_listo,hora_recogida_inicio,hora_recogida_fin,published_at) VALUES(900001,900001,'DeliPack QA TEST','Producto ficticio para validar pagos. No disponible para venta real.',150,75,20,true,'Panaderia',true,'00:00','23:59',now()) ON CONFLICT(id) DO NOTHING");
+ await pool.query("INSERT INTO user_coupons(user_id,code,name,type,value,category,min_purchase,max_discount,expires_at,funded_by) SELECT 900002,'QA-TEST-ADMIN-50','Cupón QA TEST $50','fixed',50,'ALL',0,50,now()+interval '30 days','admin' WHERE EXISTS(SELECT 1 FROM users WHERE id=900002 AND email='qa-900002@example.com') AND NOT EXISTS(SELECT 1 FROM user_coupons WHERE user_id=900002 AND code='QA-TEST-ADMIN-50')");
  console.log('STRIPE_TEST_UI synthetic_fixtures_ready=true');
 };
