@@ -71,10 +71,10 @@ test('failed automatic refund stays retryable until provider recovery',async()=>
 test('full refund releases uncollected inventory and coupon exactly once',async()=>{await deliver(event());const e=event({payment_intent:'pi_fixture',refunded:true},{type:'charge.refunded'});assert.equal(await deliver(e),200);assert.equal(await deliver(e),200);assert.equal(await deliver(event({payment_intent:'pi_fixture',refunded:true},{type:'charge.refunded'})),200);const o=(await db.query('SELECT estado,dc_payment_state FROM orders')).rows[0];assert.equal(o.estado,'cancelado');assert.equal(o.dc_payment_state,'refunded');assert.equal((await db.query('SELECT cantidad_disponible FROM products')).rows[0].cantidad_disponible,10);assert.equal((await db.query('SELECT status FROM user_coupons')).rows[0].status,'active');});
 test('partial refunds and refunds after pickup do not release inventory',async()=>{await deliver(event());await deliver(event({payment_intent:'pi_fixture',refunded:false},{type:'charge.refunded'}));assert.equal((await db.query('SELECT cantidad_disponible FROM products')).rows[0].cantidad_disponible,8);await db.query("UPDATE orders SET estado='recogido'");await deliver(event({payment_intent:'pi_fixture',refunded:true},{type:'charge.refunded'}));assert.equal((await db.query('SELECT cantidad_disponible FROM products')).rows[0].cantidad_disponible,8);assert.equal((await db.query('SELECT estado FROM orders')).rows[0].estado,'recogido');});
 
-test('signed funded payment records merchant net and explicit reconciliation',async()=>{
+test('signed funded payment does not claim unverified reconciliation',async()=>{
  await db.exec("UPDATE orders SET total=50,admin_coupon_funding=50 WHERE id=1; UPDATE checkout_sessions SET platform_fee_cents=1000 WHERE order_id=1; INSERT INTO coupon_subsidies(order_id,reconciliation_state) VALUES(1,'pending')");
  assert.equal(await deliver(event(intent({amount:5000,application_fee_amount:1000}))),200);
  const s=(await db.query('SELECT reconciliation_state,merchant_net_received FROM coupon_subsidies WHERE order_id=1')).rows[0];
- assert.equal(s.reconciliation_state,'verified');assert.equal(Number(s.merchant_net_received),40);
- assert.equal(Number((await db.query('SELECT settlement_difference FROM checkout_sessions WHERE order_id=1')).rows[0].settlement_difference),0);
+ assert.equal(s.reconciliation_state,'pending');assert.equal(s.merchant_net_received,null);
+ assert.equal((await db.query('SELECT settlement_difference FROM checkout_sessions WHERE order_id=1')).rows[0].settlement_difference,null);
 });
