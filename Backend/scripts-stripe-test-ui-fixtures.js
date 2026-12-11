@@ -65,6 +65,18 @@ module.exports=async function seed(pool){
  await pool.query("INSERT INTO products(id,store_id,nombre,descripcion,precio_original,precio_descuento,cantidad_disponible,activo,categoria,producto_listo,hora_recogida_inicio,hora_recogida_fin,published_at) VALUES(900001,900001,'DeliPack QA TEST','Producto ficticio para validar pagos. No disponible para venta real.',150,75,20,true,'Panaderia',true,'00:00','23:59',now()) ON CONFLICT(id) DO NOTHING");
  await pool.query("INSERT INTO user_coupons(user_id,code,name,type,value,category,min_purchase,max_discount,expires_at,funded_by) SELECT 900002,'QA-TEST-ADMIN-50','Cupón QA TEST $50','fixed',50,'ALL',0,50,now()+interval '30 days','admin' WHERE EXISTS(SELECT 1 FROM users WHERE id=900002 AND email='qa-900002@example.com') AND NOT EXISTS(SELECT 1 FROM user_coupons WHERE user_id=900002 AND code='QA-TEST-ADMIN-50')");
  const verification=await pool.query(`SELECT p.cantidad_disponible AS stock,o.dc_payment_state,s.state AS subsidy_state,s.merchant_due,s.paid_amount,s.reconciliation_state FROM orders o JOIN products p ON p.id=900001 LEFT JOIN coupon_subsidies s ON s.order_id=o.id WHERE o.id=10 AND o.user_id=900002 AND o.store_id=900001`);
- if(verification.rows.length) console.log('STRIPE_TEST_ORDER10_AUDIT '+JSON.stringify(verification.rows[0]));
+ if(verification.rows.length) {
+  console.log('STRIPE_TEST_ORDER10_AUDIT '+JSON.stringify(verification.rows[0]));
+  // Read-only evidence for the designated synthetic order, within the isolated TEST process.
+  try {
+   const ref=(await pool.query("SELECT cs.stripe_account_id,cs.stripe_payment_intent_id FROM checkout_sessions cs JOIN orders o ON o.id=cs.order_id WHERE o.id=10 AND o.user_id=900002 AND o.store_id=900001")).rows[0];
+   if(ref?.stripe_account_id && ref?.stripe_payment_intent_id){
+    const stripe=new (require('stripe'))(process.env.STRIPE_SECRET_KEY,{apiVersion:process.env.STRIPE_API_VERSION||'2026-09-30.endive'});
+    const pi=await stripe.paymentIntents.retrieve(ref.stripe_payment_intent_id,{expand:['latest_charge.balance_transaction']},{stripeAccount:ref.stripe_account_id});
+    const ch=pi.latest_charge,bt=ch?.balance_transaction;
+    console.log('STRIPE_TEST_BALANCE_AUDIT '+JSON.stringify({payment_status:pi.status,currency:pi.currency,amount:pi.amount,fee_expected:pi.application_fee_amount,charge_status:ch?.status,charge_refunded:ch?.refunded,amount_refunded:ch?.amount_refunded,balance_object:typeof bt==='object'?bt.object:null,balance_amount:bt?.amount,balance_fee:bt?.fee,balance_net:bt?.net,balance_status:bt?.status,fee_details:bt?.fee_details?.map(x=>({type:x.type,amount:x.amount,currency:x.currency})),application_fee_present:!!ch?.application_fee}));
+   }
+  } catch(e) { console.log('STRIPE_TEST_BALANCE_AUDIT_UNAVAILABLE '+JSON.stringify({type:e.type||'unknown',code:e.code||null})); }
+ }
  console.log('STRIPE_TEST_UI synthetic_fixtures_ready=true');
 };
