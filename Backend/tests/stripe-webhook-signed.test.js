@@ -27,6 +27,7 @@ async function state(){return (await db.query('SELECT dc_payment_state FROM orde
 test.before(async()=>{await db.exec(`
  CREATE TABLE orders(id bigint PRIMARY KEY,user_id bigint,store_id bigint,total numeric,estado text,dc_payment_state text,updated_at timestamptz,coupon_id bigint,admin_coupon_funding numeric DEFAULT 0);
  CREATE TABLE coupon_subsidies(order_id bigint PRIMARY KEY,reconciliation_state text,merchant_net_received numeric,updated_at timestamptz);
+ CREATE TABLE stripe_reconciliation_evidence(order_id bigint,invalidated_at timestamptz,invalidation_reason text);
  CREATE TABLE products(id bigint PRIMARY KEY,cantidad_disponible integer);
  CREATE TABLE order_items(order_id bigint,product_id bigint,cantidad integer);
  CREATE TABLE user_coupons(id bigint PRIMARY KEY,status text,expires_at timestamptz,used_at timestamptz,used_in_order_id bigint);
@@ -36,7 +37,7 @@ test.before(async()=>{await db.exec(`
  CREATE TABLE users(id bigint PRIMARY KEY,rol text);
  CREATE TABLE notifications(user_id bigint,tipo text,titulo text,mensaje text,data jsonb,event_key text,UNIQUE(user_id,event_key));
  `);});
-test.beforeEach(async()=>{await db.exec(`TRUNCATE orders,checkout_sessions,checkout_payment_events,stripe_webhook_events,notifications,products,order_items,user_coupons,coupon_subsidies;
+test.beforeEach(async()=>{await db.exec(`TRUNCATE orders,checkout_sessions,checkout_payment_events,stripe_webhook_events,notifications,products,order_items,user_coupons,coupon_subsidies,stripe_reconciliation_evidence;
  INSERT INTO orders VALUES(1,2,3,75,'pendiente','pending',now(),9,0);
  INSERT INTO products VALUES(4,8); INSERT INTO order_items VALUES(1,4,2); INSERT INTO user_coupons VALUES(9,'used',now()+interval '1 day',now(),1);
  INSERT INTO checkout_sessions VALUES(1,now()+interval '10 minutes','acct_fixture','cus_fixture','pi_fixture',1500,'pending',NULL,now(),NULL);`);});
@@ -51,6 +52,26 @@ for(const [label,object,extra] of [['amount',intent({amount:7400}),{}],['currenc
 }
 test('refund event records partial and complete refunds for the matching merchant',async()=>{await deliver(event());const charge={payment_intent:'pi_fixture',refunded:false};assert.equal(await deliver(event(charge,{type:'charge.refunded'})),200);assert.equal(await state(),'partially_refunded');assert.equal(await deliver(event({...charge,refunded:true},{type:'charge.refunded'})),200);assert.equal(await state(),'refunded');});
 test('refund from another merchant cannot mutate the reservation',async()=>{await deliver(event());await deliver(event({payment_intent:'pi_fixture',refunded:true},{type:'charge.refunded',account:'acct_other'}));assert.equal(await state(),'paid');});
+test('signed refund invalidates only matching evidence',async()=>{
+ await deliver(event());await db.exec('INSERT INTO stripe_reconciliation_evidence(order_id) VALUES(1)');
+ await deliver(event({payment_intent:'pi_fixture',refunded:false},{type:'charge.refunded',account:'acct_other'}));
+ assert.equal((await db.query('SELECT invalidated_at FROM stripe_reconciliation_evidence')).rows[0].invalidated_at,null);
+ assert.equal(await deliver(event({payment_intent:'pi_fixture',refunded:false},{type:'charge.refunded'})),200);
+ assert.equal((await db.query('SELECT invalidation_reason FROM stripe_reconciliation_evidence')).rows[0].invalidation_reason,'refund');
+});
+test('signed dispute invalidates matched merchant evidence and provider failures retry',async()=>{
+ await deliver(event());await db.exec('INSERT INTO stripe_reconciliation_evidence(order_id) VALUES(1)');
+ const stripe=require('../services/stripeConnect').stripe(),original=stripe.charges.retrieve;let observed;
+ stripe.charges.retrieve=async(id,params,options)=>{observed=options.stripeAccount;return {payment_intent:'pi_fixture'};};
+ try{
+  await deliver(event({charge:'ch_fixture'},{type:'charge.dispute.created',account:'acct_other'}));
+  assert.equal((await db.query('SELECT invalidated_at FROM stripe_reconciliation_evidence')).rows[0].invalidated_at,null);
+  stripe.charges.retrieve=async()=>{throw Error('unavailable');};const e=event({charge:'ch_fixture'},{type:'charge.dispute.created'});
+  assert.equal(await deliver(e),500);stripe.charges.retrieve=async(id,params,options)=>{observed=options.stripeAccount;return {payment_intent:'pi_fixture'};};
+  assert.equal(await deliver(e),200);assert.equal(observed,'acct_fixture');
+  assert.equal((await db.query('SELECT invalidation_reason FROM stripe_reconciliation_evidence')).rows[0].invalidation_reason,'dispute');
+ }finally{stripe.charges.retrieve=original;}
+});
 test('an old success event cannot turn a refunded order back into paid',async()=>{await deliver(event());await deliver(event({payment_intent:'pi_fixture',refunded:true},{type:'charge.refunded'}));assert.equal(await deliver(event()),200);assert.equal(await state(),'refunded');});
 test('another PaymentIntent with copied metadata cannot pay the reservation',async()=>{assert.equal(await deliver(event(intent({id:'pi_other'}))),500);assert.equal(await state(),'pending');});
 test('a stale partial refund cannot downgrade a complete refund',async()=>{await deliver(event());await deliver(event({payment_intent:'pi_fixture',refunded:true},{type:'charge.refunded'}));await deliver(event({payment_intent:'pi_fixture',refunded:false},{type:'charge.refunded'}));assert.equal(await state(),'refunded');});

@@ -22,3 +22,19 @@ test('reports external Stripe transfers as unverified evidence without changing 
  assert.equal((await req('/201/external-payment-reports',9,'POST',{...body,reference:'QA-EXTERNAL-CASH'})).status,404);
 });
 test('external reports cannot be read or changed by app database roles',async()=>{assert.deepEqual((await db.query("SELECT has_table_privilege('anon','stripe_external_transfer_reports','SELECT') a,has_table_privilege('authenticated','stripe_external_transfer_reports','INSERT') b,has_table_privilege('authenticated','stripe_external_transfer_reports','UPDATE') c")).rows[0],{a:false,b:false,c:false});});
+test('provider evidence is admin-only and does not enable or record settlement',async()=>{
+ await db.exec(fs.readFileSync(__dirname+'/../../supabase/migrations/20261212_stripe_reconciliation_evidence.sql','utf8'));
+ await db.exec("ALTER TABLE checkout_sessions ADD COLUMN stripe_account_id text,ADD COLUMN stripe_payment_intent_id text,ADD COLUMN platform_fee_cents integer;UPDATE checkout_sessions SET stripe_account_id='acct_qa',stripe_payment_intent_id='pi_qa',platform_fee_cents=1400 WHERE order_id=202");
+ const service=require('../services/stripeReconciliationReview'),connect=require('../services/stripeConnect');
+ const oldReview=service.review,oldStripe=connect.stripe,oldMode=connect.modeFromSecret;
+ connect.stripe=()=>({});connect.modeFromSecret=()=> 'test';service.review=async()=>({status:'matched',merchant_net_cents:5600});
+ try{
+  assert.equal((await req('/202/stripe-reconciliation-evidence',3,'POST',{})).status,403);
+  let r=await req('/202/stripe-reconciliation-evidence',9,'POST',{});assert.equal(r.status,201);assert.equal((await r.json()).payableChanged,false);
+  let rows=(await db.query('SELECT result,invalidated_at FROM stripe_reconciliation_evidence WHERE order_id=202')).rows;assert.equal(rows.length,1);assert.equal(rows[0].result.status,'matched');assert.equal(rows[0].invalidated_at,null);
+  assert.equal((await req('/202/settlements',9,'POST',{amount:1,reference:'BANK-EVIDENCE-202'})).status,409);
+  service.review=async()=>({status:'pending',reason:'refund_or_dispute'});r=await req('/202/stripe-reconciliation-evidence',9,'POST',{});assert.equal(r.status,409);
+  assert.equal((await db.query('SELECT count(*)::int n FROM stripe_reconciliation_evidence')).rows[0].n,1);
+  assert.deepEqual((await db.query("SELECT has_table_privilege('anon','stripe_reconciliation_evidence','SELECT') a,has_table_privilege('authenticated','stripe_reconciliation_evidence','UPDATE') b")).rows[0],{a:false,b:false});
+ }finally{service.review=oldReview;connect.stripe=oldStripe;connect.modeFromSecret=oldMode;}
+});

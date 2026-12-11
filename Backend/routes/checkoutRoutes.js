@@ -457,6 +457,7 @@ router.post('/webhook', async (req, res) => {
           if (session.rows[0]) {
             const order = session.rows[0];
             const state = charge.refunded ? 'refunded' : 'partially_refunded';
+            await client.query("UPDATE public.stripe_reconciliation_evidence SET invalidated_at=COALESCE(invalidated_at,NOW()),invalidation_reason=COALESCE(invalidation_reason,'refund') WHERE order_id=$1 AND invalidated_at IS NULL",[order.id]);
             // Only an unfulfilled reservation owns stock. Canceled orders may have
             // already released it, and collected orders must never be restocked.
             if (charge.refunded && ['pendiente','confirmado','en_preparacion','preparando','listo'].includes(order.estado)) {
@@ -472,6 +473,22 @@ router.post('/webhook', async (req, res) => {
           await client.query('ROLLBACK');
           throw error;
         } finally { client.release(); }
+      }
+    } else if (event.type.startsWith('charge.dispute.')) {
+      const dispute=event.data.object;
+      const chargeId=typeof dispute.charge==='string'?dispute.charge:dispute.charge?.id;
+      if(event.account && chargeId){
+        const charge=await connect.stripe().charges.retrieve(chargeId,{}, {stripeAccount:event.account});
+        const paymentIntentId=typeof charge.payment_intent==='string'?charge.payment_intent:charge.payment_intent?.id;
+        if(paymentIntentId){
+          const client=await pool.connect();
+          try{
+            await client.query('BEGIN');
+            const session=await client.query('SELECT o.id FROM public.orders o JOIN public.checkout_sessions cs ON cs.order_id=o.id WHERE cs.stripe_payment_intent_id=$1 AND cs.stripe_account_id=$2 FOR UPDATE OF o,cs',[paymentIntentId,event.account]);
+            if(session.rows[0])await client.query("UPDATE public.stripe_reconciliation_evidence SET invalidated_at=COALESCE(invalidated_at,NOW()),invalidation_reason=COALESCE(invalidation_reason,'dispute') WHERE order_id=$1 AND invalidated_at IS NULL",[session.rows[0].id]);
+            await client.query('COMMIT');
+          }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+        }
       }
     }
 

@@ -22,6 +22,21 @@ router.get('/:id/stripe-reconciliation',handle(async(req,res)=>{
  try { const comparison=await require('../services/stripeReconciliationReview').review(connect.stripe(),result.rows[0],connect.modeFromSecret());res.json({...comparison,advisory:true,payableChanged:false}); }
  catch(error){console.error('Stripe reconciliation review unavailable',{code:error.code||null,type:error.type||null});res.status(503).json({msg:'No se pudo consultar la evidencia de Stripe. La conciliación permanece pendiente.'});}
 }));
+// Evidence is an observation, not proof of payout or authority to settle.
+router.post('/:id/stripe-reconciliation-evidence',handle(async(req,res)=>{
+ if(!/^\d+$/.test(req.params.id))return res.sendStatus(400);
+ const c=await pool.connect();
+ try {
+  await c.query('BEGIN');
+  const result=await c.query(`SELECT o.metodo_pago,o.dc_payment_state,o.total,x.state AS subsidy_state,cs.stripe_account_id,cs.stripe_payment_intent_id,cs.platform_fee_cents FROM orders o JOIN coupon_subsidies x ON x.order_id=o.id JOIN checkout_sessions cs ON cs.order_id=o.id WHERE o.id=$1 FOR UPDATE OF o,cs,x`,[req.params.id]);
+  if(!result.rows.length){await c.query('ROLLBACK');return res.sendStatus(404);}
+  const row=result.rows[0],connect=require('../services/stripeConnect');
+  const comparison=await require('../services/stripeReconciliationReview').review(connect.stripe(),row,connect.modeFromSecret());
+  if(comparison.status!=='matched'){await c.query('ROLLBACK');return res.status(409).json({...comparison,advisory:true,payableChanged:false});}
+  const saved=await c.query('INSERT INTO stripe_reconciliation_evidence(order_id,recorded_by,stripe_account_id,stripe_payment_intent_id,result) VALUES($1,$2,$3,$4,$5::jsonb) RETURNING id,recorded_at',[req.params.id,req.user.id,row.stripe_account_id,row.stripe_payment_intent_id,JSON.stringify(comparison)]);
+  await c.query('COMMIT');return res.status(201).json({...saved.rows[0],...comparison,advisory:true,payableChanged:false});
+ }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
+}));
 router.get('/:id/history',handle(async(req,res)=>{
  if(!/^\d+$/.test(req.params.id))return res.sendStatus(400);
  const r=await pool.query(`SELECT amount,reference,batch_id,created_at,'outgoing' AS direction FROM coupon_subsidy_settlements WHERE order_id=$1 UNION ALL SELECT amount,reference,NULL AS batch_id,created_at,'incoming' AS direction FROM coupon_commission_receipts WHERE order_id=$1 UNION ALL SELECT amount,reference,NULL AS batch_id,created_at,'reported_review' AS direction FROM stripe_external_transfer_reports WHERE order_id=$1 ORDER BY created_at`,[req.params.id]);res.json(r.rows);
