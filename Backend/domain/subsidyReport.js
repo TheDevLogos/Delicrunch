@@ -16,7 +16,7 @@ const cte=`WITH bounds AS(SELECT CASE $1 WHEN 'day' THEN date_trunc('day',now() 
  COALESCE(x.pricing_snapshot->>'couponCode',uc.code,'') AS coupon_code,
  cs.payment_id,cs.platform_fee,cs.processing_fee_quote,cs.settlement_difference,
  GREATEST(x.merchant_due-x.paid_amount,0) AS balance,GREATEST(COALESCE((x.pricing_snapshot->>'adminReceivable')::numeric,0)-x.cash_commission_paid,0) AS cash_receivable,
- (x.state='earned' AND (o.metodo_pago='efectivo' OR (o.dc_payment_state='paid' AND x.reconciliation_state='verified' AND ABS(COALESCE(cs.settlement_difference,0))<=0.01))) AS payable,
+ (x.state='earned' AND (o.metodo_pago='efectivo' OR (o.dc_payment_state='paid' AND x.reconciliation_state='verified' AND cs.settlement_difference IS NOT NULL AND ABS(cs.settlement_difference)<=0.01))) AS payable,
  COALESCE(x.pricing_snapshot->'products',(SELECT jsonb_agg(jsonb_build_object('name',p.nombre,'quantity',oi.cantidad)) FROM order_items oi JOIN products p ON p.id=oi.product_id WHERE oi.order_id=o.id),'[]'::jsonb) AS products
  FROM coupon_subsidies x JOIN orders o ON o.id=x.order_id JOIN stores s ON s.id=x.store_id LEFT JOIN user_coupons uc ON uc.id=x.coupon_id LEFT JOIN checkout_sessions cs ON cs.order_id=x.order_id), selected AS(
  SELECT b.* FROM base b CROSS JOIN bounds d WHERE (d.start_at IS NULL OR (b.report_at>=d.start_at AT TIME ZONE '${ZONE}' AND b.report_at<d.end_at AT TIME ZONE '${ZONE}'))
