@@ -11,6 +11,19 @@ async function probe(){
  const unsigned=await fetch(base+'/api/checkout/webhook',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
  if(unsigned.status!==400)throw Error('Unsigned webhook must return 400');
  console.log('STRIPE_TEST_PROBE unsigned_webhook=400');
+ // Exercise actual PostgreSQL row locking on the designated synthetic order.
+ const first=await pool.connect(),second=await pool.connect();
+ try{
+  await first.query('BEGIN');await second.query('BEGIN');
+  const row=await first.query('SELECT id FROM orders WHERE id=10 AND user_id=900002 AND store_id=900001 FOR UPDATE');
+  if(row.rows.length){
+   await second.query("SET LOCAL lock_timeout='200ms'");let blocked=false;
+   try{await second.query('SELECT id FROM orders WHERE id=10 FOR UPDATE');}catch(e){if(e.code==='55P03')blocked=true;else throw e;}
+   if(!blocked)throw Error('TEST concurrent order lock was not enforced');
+   console.log('STRIPE_TEST_PG_LOCK competing_transaction_blocked=true');
+  }
+ }finally{await second.query('ROLLBACK').catch(()=>{});await first.query('ROLLBACK').catch(()=>{});second.release();first.release();}
+
  await pool.query("INSERT INTO users(id,nombre,email,password_hash,rol) VALUES(900001,'Comercio QA Stripe','delicrunch-qa@example.com','disabled-test-login','comercio') ON CONFLICT(id) DO NOTHING");
  await pool.query("INSERT INTO stores(id,user_id,nombre_comercio,activo,latitud,longitud) VALUES(900001,900001,'DeliCrunch Comercio QA',true,28.191,-105.47) ON CONFLICT(id) DO NOTHING");
  // Enable API account creation only in this one probe process; the public service stays disabled.
