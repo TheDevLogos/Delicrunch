@@ -67,6 +67,8 @@ module.exports=async function seed(pool){
  const verification=await pool.query(`SELECT p.cantidad_disponible AS stock,o.dc_payment_state,s.state AS subsidy_state,s.merchant_due,s.paid_amount,s.reconciliation_state FROM orders o JOIN products p ON p.id=900001 LEFT JOIN coupon_subsidies s ON s.order_id=o.id WHERE o.id=10 AND o.user_id=900002 AND o.store_id=900001`);
  if(verification.rows.length) {
   console.log('STRIPE_TEST_ORDER10_AUDIT '+JSON.stringify(verification.rows[0]));
+  const historical=await pool.query("SELECT x.state,x.reconciliation_state,o.dc_payment_state,count(*)::int AS orders,COALESCE(sum(x.paid_amount),0) AS paid FROM coupon_subsidies x JOIN orders o ON o.id=x.order_id WHERE o.metodo_pago='stripe' GROUP BY x.state,x.reconciliation_state,o.dc_payment_state ORDER BY x.state,x.reconciliation_state,o.dc_payment_state");
+  console.log('STRIPE_TEST_HISTORY_AUDIT '+JSON.stringify(historical.rows));
   // Read-only evidence for the designated synthetic order, within the isolated TEST process.
   try {
    const ref=(await pool.query("SELECT cs.stripe_account_id,cs.stripe_payment_intent_id FROM checkout_sessions cs JOIN orders o ON o.id=cs.order_id WHERE o.id=10 AND o.user_id=900002 AND o.store_id=900001")).rows[0];
@@ -74,6 +76,9 @@ module.exports=async function seed(pool){
     const stripe=new (require('stripe'))(process.env.STRIPE_SECRET_KEY,{apiVersion:process.env.STRIPE_API_VERSION||'2026-09-30.endive'});
     const pi=await stripe.paymentIntents.retrieve(ref.stripe_payment_intent_id,{expand:['latest_charge.balance_transaction']},{stripeAccount:ref.stripe_account_id});
     const ch=pi.latest_charge,bt=ch?.balance_transaction;
+    const feeId=typeof ch?.application_fee==='string'?ch.application_fee:ch?.application_fee?.id;
+    const applicationFee=feeId?await stripe.applicationFees.retrieve(feeId,{expand:['balance_transaction']}):null;
+    console.log('STRIPE_TEST_PLATFORM_FEE_AUDIT '+JSON.stringify({fee_present:!!applicationFee,fee_amount:applicationFee?.amount,fee_refunded:applicationFee?.amount_refunded,currency:applicationFee?.currency,balance_object:applicationFee?.balance_transaction?.object,balance_amount:applicationFee?.balance_transaction?.amount,balance_fee:applicationFee?.balance_transaction?.fee,balance_net:applicationFee?.balance_transaction?.net,balance_status:applicationFee?.balance_transaction?.status}));
     console.log('STRIPE_TEST_BALANCE_AUDIT '+JSON.stringify({payment_status:pi.status,currency:pi.currency,amount:pi.amount,fee_expected:pi.application_fee_amount,charge_status:ch?.status,charge_refunded:ch?.refunded,amount_refunded:ch?.amount_refunded,balance_object:typeof bt==='object'?bt.object:null,balance_amount:bt?.amount,balance_fee:bt?.fee,balance_net:bt?.net,balance_status:bt?.status,fee_details:bt?.fee_details?.map(x=>({type:x.type,amount:x.amount,currency:x.currency})),application_fee_present:!!ch?.application_fee}));
    }
   } catch(e) { console.log('STRIPE_TEST_BALANCE_AUDIT_UNAVAILABLE '+JSON.stringify({type:e.type||'unknown',code:e.code||null})); }
