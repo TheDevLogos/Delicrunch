@@ -24,7 +24,23 @@ router.get('/:id/stripe-reconciliation',handle(async(req,res)=>{
 }));
 router.get('/:id/history',handle(async(req,res)=>{
  if(!/^\d+$/.test(req.params.id))return res.sendStatus(400);
- const r=await pool.query(`SELECT amount,reference,batch_id,created_at,'outgoing' AS direction FROM coupon_subsidy_settlements WHERE order_id=$1 UNION ALL SELECT amount,reference,NULL AS batch_id,created_at,'incoming' AS direction FROM coupon_commission_receipts WHERE order_id=$1 ORDER BY created_at`,[req.params.id]);res.json(r.rows);
+ const r=await pool.query(`SELECT amount,reference,batch_id,created_at,'outgoing' AS direction FROM coupon_subsidy_settlements WHERE order_id=$1 UNION ALL SELECT amount,reference,NULL AS batch_id,created_at,'incoming' AS direction FROM coupon_commission_receipts WHERE order_id=$1 UNION ALL SELECT amount,reference,NULL AS batch_id,created_at,'reported_review' AS direction FROM stripe_external_transfer_reports WHERE order_id=$1 ORDER BY created_at`,[req.params.id]);res.json(r.rows);
+}));
+// Records an administrator's report of money already sent outside the app.
+// This is not proof of transfer, a reconciliation, or a change to paid_amount.
+router.post('/:id/external-payment-reports',handle(async(req,res)=>{
+ const cents=Math.round(Number(req.body.amount)*100),reference=String(req.body.reference||'').trim();
+ if(!/^\d+$/.test(req.params.id)||!Number.isSafeInteger(cents)||cents<=0||cents>100000000||reference.length<6||reference.length>200||req.body.confirmedExternal!==true)return res.status(400).json({msg:'Confirma que el pago externo ya se realizó e indica importe y referencia.'});
+ const c=await pool.connect();try{
+  await c.query('BEGIN');
+  await c.query('SELECT id FROM orders WHERE id=$1 FOR UPDATE',[req.params.id]);
+  const result=await c.query('SELECT x.state,o.metodo_pago,o.dc_payment_state FROM coupon_subsidies x JOIN orders o ON o.id=x.order_id WHERE x.order_id=$1 FOR UPDATE OF x',[req.params.id]);
+  const row=result.rows[0];if(!row||row.metodo_pago!=='stripe')throw Object.assign(Error('El pedido no corresponde a un subsidio Stripe.'),{statusCode:404});
+  const prior=await c.query('SELECT id,order_id,amount FROM stripe_external_transfer_reports WHERE reference=$1',[reference]);
+  if(prior.rows.length){if(String(prior.rows[0].order_id)!==req.params.id||Math.round(Number(prior.rows[0].amount)*100)!==cents)throw Object.assign(Error('La referencia corresponde a otro reporte.'),{statusCode:409});await c.query('COMMIT');return res.json({ok:true,replayed:true,reportId:prior.rows[0].id,reviewRequired:true,paymentExecuted:false});}
+  const saved=await c.query('INSERT INTO stripe_external_transfer_reports(order_id,amount,reference,recorded_by,payment_state_snapshot,subsidy_state_snapshot) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',[req.params.id,cents/100,reference,req.user.id,row.dc_payment_state,row.state]);
+  await c.query('COMMIT');return res.status(201).json({ok:true,reportId:saved.rows[0].id,reviewRequired:true,paymentExecuted:false});
+ }catch(e){await c.query('ROLLBACK');if(e.code==='23505')throw Object.assign(Error('La referencia ya está registrada.'),{statusCode:409});throw e;}finally{c.release();}
 }));
 router.post('/:id/commission-receipts',handle(async(req,res)=>{
  const amount=Math.round(Number(req.body.amount)*100)/100,reference=String(req.body.reference||'').trim();
