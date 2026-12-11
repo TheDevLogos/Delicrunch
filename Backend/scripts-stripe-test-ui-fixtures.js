@@ -86,5 +86,7 @@ module.exports=async function seed(pool){
    }
   } catch(e) { console.log('STRIPE_TEST_BALANCE_AUDIT_UNAVAILABLE '+JSON.stringify({type:e.type||'unknown',code:e.code||null})); }
  }
+ const uiAudit=await pool.query(`SELECT o.estado,o.dc_payment_state,x.state AS subsidy_state,x.merchant_due,x.paid_amount,x.reconciliation_state,(SELECT count(*)::int FROM stripe_external_transfer_reports r WHERE r.order_id=o.id AND r.reference='QA-UI-SIMULADO-DC11' AND r.amount=1) AS simulated_reports FROM orders o JOIN coupon_subsidies x ON x.order_id=o.id WHERE o.id=11 AND o.user_id=900002 AND o.store_id=900001`);
+ if(uiAudit.rows.length)console.log('STRIPE_TEST_ORDER11_UI_AUDIT '+JSON.stringify(uiAudit.rows[0]));
  console.log('STRIPE_TEST_UI synthetic_fixtures_ready=true');
 };
