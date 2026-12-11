@@ -11,6 +11,7 @@ async function probe(){
  const unsigned=await fetch(base+'/api/checkout/webhook',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
  if(unsigned.status!==400)throw Error('Unsigned webhook must return 400');
  console.log('STRIPE_TEST_PROBE unsigned_webhook=400');
+ await require('./scripts-stripe-test-external-report')();
  // Exercise actual PostgreSQL row locking on the designated synthetic order.
  const first=await pool.connect(),second=await pool.connect();
  try{
