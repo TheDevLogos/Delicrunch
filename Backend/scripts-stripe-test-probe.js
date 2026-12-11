@@ -22,6 +22,7 @@ async function probe(){
  await require('./scripts-stripe-test-payments')(account.stripe_account_id);
  await require('./scripts-stripe-test-3ds')(account.stripe_account_id);
  await require('./scripts-stripe-test-ui-refunds')(account.stripe_account_id);
+ await require('./scripts-stripe-test-transfer')(account.stripe_account_id);
  const current=await connect.stripe().accounts.retrieve(account.stripe_account_id);
  if(!current.details_submitted){
  const onboarding=await connect.stripe().accountLinks.create({
