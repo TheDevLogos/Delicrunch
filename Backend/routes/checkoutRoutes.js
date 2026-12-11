@@ -445,15 +445,31 @@ router.post('/webhook', async (req, res) => {
         ? charge.payment_intent
         : charge.payment_intent && charge.payment_intent.id;
       if (event.account && paymentIntentId) {
-        const session = await pool.query(
-          'SELECT o.id FROM public.orders o JOIN public.checkout_sessions cs ON cs.order_id=o.id WHERE cs.stripe_payment_intent_id=$1 AND cs.stripe_account_id=$2',
-          [paymentIntentId, event.account]
-        );
-        if (session.rows[0]) {
-          const state = charge.refunded ? 'refunded' : 'partially_refunded';
-          await pool.query("UPDATE public.orders SET dc_payment_state=$2,updated_at=NOW() WHERE id=$1 AND (dc_payment_state<>'refunded' OR $2='refunded')", [session.rows[0].id, state]);
-          await pool.query("UPDATE public.checkout_sessions SET state=$2,updated_at=NOW() WHERE order_id=$1 AND (state<>'refunded' OR $2='refunded')", [session.rows[0].id, state]);
-        }
+        const client = await pool.connect();
+        try {
+          await client.query('BEGIN');
+          const session = await client.query(
+            'SELECT o.id,o.estado,o.coupon_id FROM public.orders o JOIN public.checkout_sessions cs ON cs.order_id=o.id WHERE cs.stripe_payment_intent_id=$1 AND cs.stripe_account_id=$2 FOR UPDATE OF o,cs',
+            [paymentIntentId, event.account]
+          );
+          if (session.rows[0]) {
+            const order = session.rows[0];
+            const state = charge.refunded ? 'refunded' : 'partially_refunded';
+            // Only an unfulfilled reservation owns stock. Canceled orders may have
+            // already released it, and collected orders must never be restocked.
+            if (charge.refunded && ['pendiente','confirmado','en_preparacion','preparando','listo'].includes(order.estado)) {
+              await client.query('UPDATE public.products p SET cantidad_disponible=p.cantidad_disponible+oi.cantidad FROM public.order_items oi WHERE oi.order_id=$1 AND oi.product_id=p.id', [order.id]);
+              if (order.coupon_id) await client.query("UPDATE public.user_coupons SET status=CASE WHEN expires_at>NOW() THEN 'active' ELSE 'expired' END,used_at=NULL,used_in_order_id=NULL WHERE id=$1 AND used_in_order_id=$2", [order.coupon_id, order.id]);
+              await client.query("UPDATE public.orders SET estado='cancelado' WHERE id=$1", [order.id]);
+            }
+            await client.query("UPDATE public.orders SET dc_payment_state=$2,updated_at=NOW() WHERE id=$1 AND (dc_payment_state<>'refunded' OR $2='refunded')", [order.id, state]);
+            await client.query("UPDATE public.checkout_sessions SET state=$2,updated_at=NOW() WHERE order_id=$1 AND (state<>'refunded' OR $2='refunded')", [order.id, state]);
+          }
+          await client.query('COMMIT');
+        } catch (error) {
+          await client.query('ROLLBACK');
+          throw error;
+        } finally { client.release(); }
       }
     }
 
