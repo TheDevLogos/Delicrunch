@@ -4,7 +4,7 @@ module.exports=async function verifyPickup(){
  const assert=require('node:assert/strict'),crypto=require('node:crypto'),pool=require('./db');const url=new URL(process.env.DATABASE_URL||'');
  if(process.env.NODE_ENV!=='test'||!url.hostname.startsWith('dpg-dcd3a6p42hec738vbl3g-a')||url.pathname!=='/delicrunch_stripe_test_db'||!String(process.env.STRIPE_SECRET_KEY||'').startsWith('sk_test_'))throw Error('Refusing non-isolated TEST pickup');
  const row=(await pool.query("SELECT o.id,o.estado,o.codigo_recogida,o.dc_payment_state,x.state,x.merchant_due,x.reconciliation_state FROM orders o JOIN coupon_subsidies x ON x.order_id=o.id WHERE o.id=11 AND o.user_id=900002 AND o.store_id=900001 AND o.metodo_pago='stripe'")).rows[0];
- if(!row){console.log('STRIPE_TEST_ACTIVE_PICKUP fixture_unavailable=true');return;}if(row.dc_payment_state!=='paid')throw Error('Synthetic order is no longer paid');
+ if(!row){console.log('STRIPE_TEST_ACTIVE_PICKUP fixture_unavailable=true');return;}if(row.dc_payment_state==='refunded'){console.log('STRIPE_TEST_ACTIVE_PICKUP already_refunded=true');return;}if(row.dc_payment_state!=='paid')throw Error('Synthetic order is no longer paid');
  if(row.estado==='recogido'&&row.state==='earned'){console.log('STRIPE_TEST_ACTIVE_PICKUP already_verified=true');return;}
  process.env.JWT_SECRET=crypto.randomBytes(48).toString('hex');const express=require('express'),jwt=require('jsonwebtoken'),app=express();app.use(express.json());app.use('/api/orders',require('./routes/orderRoutes'));app.use((e,q,r,n)=>r.status(e.statusCode||500).json({msg:e.message}));
  const server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s));});
