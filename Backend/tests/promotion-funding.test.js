@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const {cashRecoveryQuote}=require('../domain/promotionFunding');
+const {cashRecoveryQuote,stripeFundedQuote}=require('../domain/promotionFunding');
 
 test('small admin coupon uses the 20 percent cash policy and leaves a traceable platform receivable',()=>{
  const q=cashRecoveryQuote(100,5);
@@ -25,5 +25,17 @@ test('cash-funded promotion amounts conserve cents across order and discount siz
   const gross=cents/100,discount=50,q=cashRecoveryQuote(gross,discount),toCents=v=>Math.round(v*100);
   assert.equal(cents-toCents(discount)+toCents(q.adminDue)-toCents(q.adminReceivable),toCents(q.merchantFinal));
   assert.equal(toCents(q.netRecovery)+toCents(q.recoveryDeduction),toCents(discount));
+ }
+});
+
+test('funded card quote keeps the agreed cash-policy merchant outcome',()=>{
+ const q=stripeFundedQuote(100,50);
+ assert.deepEqual([q.customerCents,q.feeCents,q.receivedCents,q.supplementCents,q.targetCents],[5000,1000,4000,3000,7000]);
+});
+test('funded card quote reconciles cents to the existing cash-policy outcome',()=>{
+ for(let g=1000;g<20000;g+=137)for(let d=0;d<=g;d+=211){
+  const q=stripeFundedQuote(g/100,d/100),cash=cashRecoveryQuote(g/100,d/100);
+  assert.equal(q.receivedCents+q.supplementCents,Math.round(cash.merchantFinal*100));
+  assert.equal(q.customerCents+q.discountCents,q.grossCents);
  }
 });

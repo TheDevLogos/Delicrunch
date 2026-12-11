@@ -8,4 +8,17 @@ function cashRecoveryQuote(gross,discount){
  const p=g-d,commission=Math.round(g*2000/10000),deduction=Math.round(d*2000/10000),recovery=d-deduction,offset=Math.min(commission,recovery);
  return {policy:POLICY,grossFee:commission/100,processingFee:0,processingTax:0,applicationFee:0,sellerNet:p/100,adminDue:(recovery-offset)/100,netRecovery:recovery/100,recoveryDeduction:deduction/100,commissionOffset:offset/100,adminReceivable:Math.max(0,commission-recovery)/100,merchantFinal:(p-commission+recovery)/100};
 }
-module.exports={cashRecoveryQuote,POLICY};
+// Planning only: this does not authorize or execute a transfer.
+// Preserve the existing cash policy as the merchant's final entitlement.
+function stripeFundedQuote(gross, discount) {
+ const cash = cashRecoveryQuote(gross, discount);
+ const grossCents = Math.round(Number(gross)*100), discountCents = Math.round(Number(discount)*100);
+ const customerCents = grossCents-discountCents;
+ const feeCents = Math.round(customerCents*2000/10000);
+ const receivedCents = customerCents-feeCents;
+ const targetCents = Math.round(cash.merchantFinal*100);
+ const supplementCents = targetCents-receivedCents;
+ if (supplementCents < 0) throw Error('La compensación del comercio no puede ser negativa.');
+ return {policy:POLICY, grossCents, discountCents, customerCents, feeCents, receivedCents, targetCents, supplementCents};
+}
+module.exports={cashRecoveryQuote,stripeFundedQuote,POLICY};
