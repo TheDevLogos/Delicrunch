@@ -85,3 +85,11 @@ Por ambiente: STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET, 
 ## Condiciones para declarar terminado
 
 Commit desplegado identificable + migración verificada + separación de ambientes + comercio validado + webhook firmado y reintentos correctos + pago/tarjetas/devoluciones comprobados + reportes conciliados + retiro de MP activo + AAB probado desde Play + alertas operativas. Registrar evidencia por requisito. Las 112 pruebas unitarias y una exportación Expo no sustituyen estas condiciones.
+
+## Cupón financiado por Administración: decisión y validación pendiente (11 de diciembre)
+
+El titular confirmó conservar la regla vigente de efectivo. Ejemplo: pack $100, cupón $50, cliente paga $50 y el comercio debe recibir $70 antes de costos adicionales. Con el cargo directo y comisión del 20% sobre $50, Stripe entregaría inicialmente $40 al comercio; la compensación requerida es $30. El cálculo preparatorio y sus pruebas no ejecutan transferencias ni habilitan el cupón con tarjeta.
+
+La transferencia TEST de $1 quedó sin ejecutar por saldo disponible insuficiente en la plataforma TEST. Stripe informa que en México agregar saldo para transferir a cuentas conectadas no está disponible; debe confirmarse con Stripe si el saldo procedente de comisiones y la configuración específica de esta cuenta pueden financiar transferencias a comercios mexicanos. La disponibilidad en sandbox no demuestra disponibilidad en LIVE.
+
+Antes de habilitar esta modalidad: registrar por pedido el derecho del comercio, importe, estado y origen del saldo; transferir con idempotencia y conservar el identificador; conciliar contra Stripe; reintentar sin duplicar y mostrar saldo pendiente hasta confirmar; definir reversos parciales o completos, saldos insuficientes, reversiones fallidas, disputas y responsabilidad operativa; probar concurrencia y recuperación tras fallo. No habilitar cupones financiados hasta verificar el fondeo, transferencias y reversiones en TEST y obtener confirmación de disponibilidad para LIVE.
