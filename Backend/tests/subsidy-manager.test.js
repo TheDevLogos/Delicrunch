@@ -24,6 +24,7 @@ test('reports external Stripe transfers as unverified evidence without changing 
 test('external reports cannot be read or changed by app database roles',async()=>{assert.deepEqual((await db.query("SELECT has_table_privilege('anon','stripe_external_transfer_reports','SELECT') a,has_table_privilege('authenticated','stripe_external_transfer_reports','INSERT') b,has_table_privilege('authenticated','stripe_external_transfer_reports','UPDATE') c")).rows[0],{a:false,b:false,c:false});});
 test('provider evidence is admin-only and does not enable or record settlement',async()=>{
  await db.exec(fs.readFileSync(__dirname+'/../../supabase/migrations/20261212_stripe_reconciliation_evidence.sql','utf8'));
+ await db.exec(fs.readFileSync(__dirname+'/../../supabase/migrations/20261212_stripe_dispute_guard.sql','utf8'));
  await db.exec("ALTER TABLE checkout_sessions ADD COLUMN stripe_account_id text,ADD COLUMN stripe_payment_intent_id text,ADD COLUMN platform_fee_cents integer;UPDATE checkout_sessions SET stripe_account_id='acct_qa',stripe_payment_intent_id='pi_qa',platform_fee_cents=1400 WHERE order_id=202");
  const service=require('../services/stripeReconciliationReview'),connect=require('../services/stripeConnect');
  const oldReview=service.review,oldStripe=connect.stripe,oldMode=connect.modeFromSecret;
@@ -36,5 +37,9 @@ test('provider evidence is admin-only and does not enable or record settlement',
   service.review=async()=>({status:'pending',reason:'refund_or_dispute'});r=await req('/202/stripe-reconciliation-evidence',9,'POST',{});assert.equal(r.status,409);
   assert.equal((await db.query('SELECT count(*)::int n FROM stripe_reconciliation_evidence')).rows[0].n,1);
   assert.deepEqual((await db.query("SELECT has_table_privilege('anon','stripe_reconciliation_evidence','SELECT') a,has_table_privilege('authenticated','stripe_reconciliation_evidence','UPDATE') b")).rows[0],{a:false,b:false});
+  await db.exec("INSERT INTO stripe_dispute_guard(order_id,first_event_id) VALUES(202,'evt_dispute')");service.review=async()=>({status:'matched',merchant_net_cents:5600});
+  r=await req('/202/stripe-reconciliation-evidence',9,'POST',{});assert.equal(r.status,409);assert.equal((await r.json()).reason,'dispute_review_required');
+  r=await req('/202/stripe-reconciliation',9);assert.equal((await r.json()).reason,'dispute_review_required');
+  assert.deepEqual((await db.query("SELECT has_table_privilege('anon','stripe_dispute_guard','SELECT') a,has_table_privilege('authenticated','stripe_dispute_guard','UPDATE') b")).rows[0],{a:false,b:false});
  }finally{service.review=oldReview;connect.stripe=oldStripe;connect.modeFromSecret=oldMode;}
 });

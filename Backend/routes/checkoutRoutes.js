@@ -485,7 +485,10 @@ router.post('/webhook', async (req, res) => {
           try{
             await client.query('BEGIN');
             const session=await client.query('SELECT o.id FROM public.orders o JOIN public.checkout_sessions cs ON cs.order_id=o.id WHERE cs.stripe_payment_intent_id=$1 AND cs.stripe_account_id=$2 FOR UPDATE OF o,cs',[paymentIntentId,event.account]);
-            if(session.rows[0])await client.query("UPDATE public.stripe_reconciliation_evidence SET invalidated_at=COALESCE(invalidated_at,NOW()),invalidation_reason=COALESCE(invalidation_reason,'dispute') WHERE order_id=$1 AND invalidated_at IS NULL",[session.rows[0].id]);
+            if(session.rows[0]){
+              await client.query('INSERT INTO public.stripe_dispute_guard(order_id,first_event_id) VALUES($1,$2) ON CONFLICT(order_id) DO NOTHING',[session.rows[0].id,event.id]);
+              await client.query("UPDATE public.stripe_reconciliation_evidence SET invalidated_at=COALESCE(invalidated_at,NOW()),invalidation_reason=COALESCE(invalidation_reason,'dispute') WHERE order_id=$1 AND invalidated_at IS NULL",[session.rows[0].id]);
+            }
             await client.query('COMMIT');
           }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
         }

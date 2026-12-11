@@ -18,6 +18,7 @@ router.get('/:id/stripe-reconciliation',handle(async(req,res)=>{
  if(!/^\d+$/.test(req.params.id))return res.sendStatus(400);
  const result=await pool.query(`SELECT o.metodo_pago,o.dc_payment_state,o.total,x.state AS subsidy_state,cs.stripe_account_id,cs.stripe_payment_intent_id,cs.platform_fee_cents FROM orders o JOIN coupon_subsidies x ON x.order_id=o.id JOIN checkout_sessions cs ON cs.order_id=o.id WHERE o.id=$1`,[req.params.id]);
  if(!result.rows.length)return res.sendStatus(404);
+ if((await pool.query('SELECT 1 FROM stripe_dispute_guard WHERE order_id=$1',[req.params.id])).rows.length)return res.json({status:'pending',reason:'dispute_review_required',advisory:true,payableChanged:false});
  const connect=require('../services/stripeConnect');
  try { const comparison=await require('../services/stripeReconciliationReview').review(connect.stripe(),result.rows[0],connect.modeFromSecret());res.json({...comparison,advisory:true,payableChanged:false}); }
  catch(error){console.error('Stripe reconciliation review unavailable',{code:error.code||null,type:error.type||null});res.status(503).json({msg:'No se pudo consultar la evidencia de Stripe. La conciliación permanece pendiente.'});}
@@ -30,6 +31,7 @@ router.post('/:id/stripe-reconciliation-evidence',handle(async(req,res)=>{
   await c.query('BEGIN');
   const result=await c.query(`SELECT o.metodo_pago,o.dc_payment_state,o.total,x.state AS subsidy_state,cs.stripe_account_id,cs.stripe_payment_intent_id,cs.platform_fee_cents FROM orders o JOIN coupon_subsidies x ON x.order_id=o.id JOIN checkout_sessions cs ON cs.order_id=o.id WHERE o.id=$1 FOR UPDATE OF o,cs,x`,[req.params.id]);
   if(!result.rows.length){await c.query('ROLLBACK');return res.sendStatus(404);}
+  if((await c.query('SELECT 1 FROM stripe_dispute_guard WHERE order_id=$1',[req.params.id])).rows.length){await c.query('ROLLBACK');return res.status(409).json({status:'pending',reason:'dispute_review_required',advisory:true,payableChanged:false});}
   const row=result.rows[0],connect=require('../services/stripeConnect');
   const comparison=await require('../services/stripeReconciliationReview').review(connect.stripe(),row,connect.modeFromSecret());
   if(comparison.status!=='matched'){await c.query('ROLLBACK');return res.status(409).json({...comparison,advisory:true,payableChanged:false});}
