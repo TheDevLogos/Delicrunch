@@ -98,13 +98,11 @@ async function reconcilePaymentIntent(paymentIntent, accountId, eventId = null) 
           [order.id]
         );
         await client.query(
-          "UPDATE public.checkout_sessions SET state='paid',payment_id=$2,settlement_difference=CASE WHEN $3::numeric>0 THEN 0 ELSE settlement_difference END,updated_at=NOW() WHERE order_id=$1",
-          [order.id, paymentIntent.id, Number(order.admin_coupon_funding||0)]
+          "UPDATE public.checkout_sessions SET state='paid',payment_id=$2,updated_at=NOW() WHERE order_id=$1",
+          [order.id, paymentIntent.id]
         );
-        if (Number(order.admin_coupon_funding||0)>0) await client.query(
-          "UPDATE public.coupon_subsidies SET reconciliation_state='verified',merchant_net_received=$2,updated_at=NOW() WHERE order_id=$1 AND reconciliation_state='pending'",
-          [order.id, (Number(paymentIntent.amount)-providerFee)/100]
-        );
+        // A successful intent confirms the charge, not the actual balance movements,
+        // processing fees or payout. Funded subsidies remain pending reconciliation.
       }
     } else if (paymentIntent.status === 'canceled') {
       await client.query(
