@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const {cashRecoveryQuote,stripeFundedQuote}=require('../domain/promotionFunding');
+const {cashRecoveryQuote,stripeFundedQuote,stripeFundedSnapshot}=require('../domain/promotionFunding');
 
 test('small admin coupon uses the 20 percent cash policy and leaves a traceable platform receivable',()=>{
  const q=cashRecoveryQuote(100,5);
@@ -38,4 +38,12 @@ test('funded card quote reconciles cents to the existing cash-policy outcome',()
   assert.equal(q.receivedCents+q.supplementCents,Math.round(cash.merchantFinal*100));
   assert.equal(q.customerCents+q.discountCents,q.grossCents);
  }
+});
+
+test('Stripe subsidy snapshot records the external liability separately from the charge',()=>{
+ const s=stripeFundedSnapshot(100,50);
+ assert.equal(s.customerPaid,50);assert.equal(s.applicationFee,10);
+ assert.equal(s.merchantChargedNet,40);assert.equal(s.merchantFinal,70);
+ assert.equal(s.adminDue,30);assert.equal(s.netRecovery,30);
+ assert.equal(s.settlementMethod,'external');assert.equal(s.reconciliationState,'pending');
 });

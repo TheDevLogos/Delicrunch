@@ -21,4 +21,13 @@ function stripeFundedQuote(gross, discount) {
  if (supplementCents < 0) throw Error('La compensación del comercio no puede ser negativa.');
  return {policy:POLICY, grossCents, discountCents, customerCents, feeCents, receivedCents, targetCents, supplementCents};
 }
-module.exports={cashRecoveryQuote,stripeFundedQuote,POLICY};
+// Frozen server-side snapshot for a future externally settled Stripe subsidy.
+function stripeFundedSnapshot(gross, discount) {
+ const q = stripeFundedQuote(gross, discount);
+ return {policy: POLICY, settlementMethod:'external', grossPrice:q.grossCents/100,
+  customerPaid:q.customerCents/100, applicationFee:q.feeCents/100,
+  merchantChargedNet:q.receivedCents/100, merchantFinal:q.targetCents/100,
+  netRecovery:q.supplementCents/100, adminDue:q.supplementCents/100,
+  adminReceivable:0, reconciliationState:'pending'};
+}
+module.exports={cashRecoveryQuote,stripeFundedQuote,stripeFundedSnapshot,POLICY};
