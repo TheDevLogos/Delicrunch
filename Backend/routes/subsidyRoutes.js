@@ -13,6 +13,15 @@ router.get('/',handle(async(req,res)=>{
   await c.query('COMMIT');res.json({summary:summary.rows[0],orders:orders.rows,byStore:byStore.rows,series:series.rows,stores:stores.rows,filters:f,page:f.page,hasMore:f.page*30<summary.rows[0].transactions,timeZone:ZONE,currency:'MXN'});
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }));
+// Read-only comparison. A match is advisory and never changes payable state.
+router.get('/:id/stripe-reconciliation',handle(async(req,res)=>{
+ if(!/^\d+$/.test(req.params.id))return res.sendStatus(400);
+ const result=await pool.query(`SELECT o.metodo_pago,o.dc_payment_state,o.total,x.state AS subsidy_state,cs.stripe_account_id,cs.stripe_payment_intent_id,cs.platform_fee_cents FROM orders o JOIN coupon_subsidies x ON x.order_id=o.id JOIN checkout_sessions cs ON cs.order_id=o.id WHERE o.id=$1`,[req.params.id]);
+ if(!result.rows.length)return res.sendStatus(404);
+ const connect=require('../services/stripeConnect');
+ try { const comparison=await require('../services/stripeReconciliationReview').review(connect.stripe(),result.rows[0],connect.modeFromSecret());res.json({...comparison,advisory:true,payableChanged:false}); }
+ catch(error){console.error('Stripe reconciliation review unavailable',{code:error.code||null,type:error.type||null});res.status(503).json({msg:'No se pudo consultar la evidencia de Stripe. La conciliación permanece pendiente.'});}
+}));
 router.get('/:id/history',handle(async(req,res)=>{
  if(!/^\d+$/.test(req.params.id))return res.sendStatus(400);
  const r=await pool.query(`SELECT amount,reference,batch_id,created_at,'outgoing' AS direction FROM coupon_subsidy_settlements WHERE order_id=$1 UNION ALL SELECT amount,reference,NULL AS batch_id,created_at,'incoming' AS direction FROM coupon_commission_receipts WHERE order_id=$1 ORDER BY created_at`,[req.params.id]);res.json(r.rows);
