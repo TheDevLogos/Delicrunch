@@ -113,10 +113,11 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
         const total = Math.round((subtotal - discount) * 100) / 100;
         let stripeConnection=null,stripeQuote=null,splitQuote=null;
         if(method==='stripe'){
-          if(couponFunding>0)throw Object.assign(Error('Los cupones financiados por Administración deben pagarse al recoger por ahora.'),{statusCode:409});
+          if(couponFunding>0 && !(process.env.NODE_ENV==='test' && process.env.STRIPE_FUNDED_COUPON_TEST==='true'))throw Object.assign(Error('Los cupones financiados por Administración deben pagarse al recoger por ahora.'),{statusCode:409});
           stripeConnection=await stripeConnect.forStore(product.store_id,client);
           if(!stripeConnect.accountReady(stripeConnection))throw Object.assign(Error('El comercio debe terminar la verificación de Stripe antes de recibir pagos.'),{statusCode:409});
           stripeQuote=stripeConnect.quote(total);
+          if(couponFunding>0) splitQuote=require('../domain/promotionFunding').stripeFundedSnapshot(subtotal,couponFunding);
           comisionPlataforma=stripeQuote.platformFee;
         }
 

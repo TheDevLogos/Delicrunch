@@ -25,20 +25,21 @@ async function deliver(e,{signature=true,alter=false}={}){
 }
 async function state(){return (await db.query('SELECT dc_payment_state FROM orders WHERE id=1')).rows[0].dc_payment_state;}
 test.before(async()=>{await db.exec(`
- CREATE TABLE orders(id bigint PRIMARY KEY,user_id bigint,store_id bigint,total numeric,estado text,dc_payment_state text,updated_at timestamptz,coupon_id bigint);
+ CREATE TABLE orders(id bigint PRIMARY KEY,user_id bigint,store_id bigint,total numeric,estado text,dc_payment_state text,updated_at timestamptz,coupon_id bigint,admin_coupon_funding numeric DEFAULT 0);
+ CREATE TABLE coupon_subsidies(order_id bigint PRIMARY KEY,reconciliation_state text,merchant_net_received numeric,updated_at timestamptz);
  CREATE TABLE products(id bigint PRIMARY KEY,cantidad_disponible integer);
  CREATE TABLE order_items(order_id bigint,product_id bigint,cantidad integer);
  CREATE TABLE user_coupons(id bigint PRIMARY KEY,status text,expires_at timestamptz,used_at timestamptz,used_in_order_id bigint);
- CREATE TABLE checkout_sessions(order_id bigint PRIMARY KEY,expires_at timestamptz,stripe_account_id text,stripe_customer_id text,stripe_payment_intent_id text,platform_fee_cents int,state text,payment_id text,updated_at timestamptz);
+ CREATE TABLE checkout_sessions(order_id bigint PRIMARY KEY,expires_at timestamptz,stripe_account_id text,stripe_customer_id text,stripe_payment_intent_id text,platform_fee_cents int,state text,payment_id text,updated_at timestamptz,settlement_difference numeric);
  CREATE TABLE checkout_payment_events(payment_id text PRIMARY KEY,order_id bigint,amount numeric,state text);
  CREATE TABLE stripe_webhook_events(event_id text PRIMARY KEY,event_type text);
  CREATE TABLE users(id bigint PRIMARY KEY,rol text);
  CREATE TABLE notifications(user_id bigint,tipo text,titulo text,mensaje text,data jsonb,event_key text,UNIQUE(user_id,event_key));
  `);});
-test.beforeEach(async()=>{await db.exec(`TRUNCATE orders,checkout_sessions,checkout_payment_events,stripe_webhook_events,notifications,products,order_items,user_coupons;
- INSERT INTO orders VALUES(1,2,3,75,'pendiente','pending',now(),9);
+test.beforeEach(async()=>{await db.exec(`TRUNCATE orders,checkout_sessions,checkout_payment_events,stripe_webhook_events,notifications,products,order_items,user_coupons,coupon_subsidies;
+ INSERT INTO orders VALUES(1,2,3,75,'pendiente','pending',now(),9,0);
  INSERT INTO products VALUES(4,8); INSERT INTO order_items VALUES(1,4,2); INSERT INTO user_coupons VALUES(9,'used',now()+interval '1 day',now(),1);
- INSERT INTO checkout_sessions VALUES(1,now()+interval '10 minutes','acct_fixture','cus_fixture','pi_fixture',1500,'pending',NULL,now());`);});
+ INSERT INTO checkout_sessions VALUES(1,now()+interval '10 minutes','acct_fixture','cus_fixture','pi_fixture',1500,'pending',NULL,now(),NULL);`);});
 test.after(()=>db.close());
 test('valid signed delivery confirms an unpaid reservation without JWT',async()=>{assert.equal(await deliver(event()),200);assert.equal(await state(),'paid');assert.equal((await db.query('SELECT * FROM stripe_webhook_events')).rows.length,1);});
 test('missing signature cannot mutate a reservation',async()=>{assert.equal(await deliver(event(),{signature:false}),400);assert.equal(await state(),'pending');});
@@ -69,3 +70,11 @@ test('failed automatic refund stays retryable until provider recovery',async()=>
 
 test('full refund releases uncollected inventory and coupon exactly once',async()=>{await deliver(event());const e=event({payment_intent:'pi_fixture',refunded:true},{type:'charge.refunded'});assert.equal(await deliver(e),200);assert.equal(await deliver(e),200);assert.equal(await deliver(event({payment_intent:'pi_fixture',refunded:true},{type:'charge.refunded'})),200);const o=(await db.query('SELECT estado,dc_payment_state FROM orders')).rows[0];assert.equal(o.estado,'cancelado');assert.equal(o.dc_payment_state,'refunded');assert.equal((await db.query('SELECT cantidad_disponible FROM products')).rows[0].cantidad_disponible,10);assert.equal((await db.query('SELECT status FROM user_coupons')).rows[0].status,'active');});
 test('partial refunds and refunds after pickup do not release inventory',async()=>{await deliver(event());await deliver(event({payment_intent:'pi_fixture',refunded:false},{type:'charge.refunded'}));assert.equal((await db.query('SELECT cantidad_disponible FROM products')).rows[0].cantidad_disponible,8);await db.query("UPDATE orders SET estado='recogido'");await deliver(event({payment_intent:'pi_fixture',refunded:true},{type:'charge.refunded'}));assert.equal((await db.query('SELECT cantidad_disponible FROM products')).rows[0].cantidad_disponible,8);assert.equal((await db.query('SELECT estado FROM orders')).rows[0].estado,'recogido');});
+
+test('signed funded payment records merchant net and explicit reconciliation',async()=>{
+ await db.exec("UPDATE orders SET total=50,admin_coupon_funding=50 WHERE id=1; UPDATE checkout_sessions SET platform_fee_cents=1000 WHERE order_id=1; INSERT INTO coupon_subsidies(order_id,reconciliation_state) VALUES(1,'pending')");
+ assert.equal(await deliver(event(intent({amount:5000,application_fee_amount:1000}))),200);
+ const s=(await db.query('SELECT reconciliation_state,merchant_net_received FROM coupon_subsidies WHERE order_id=1')).rows[0];
+ assert.equal(s.reconciliation_state,'verified');assert.equal(Number(s.merchant_net_received),40);
+ assert.equal(Number((await db.query('SELECT settlement_difference FROM checkout_sessions WHERE order_id=1')).rows[0].settlement_difference),0);
+});

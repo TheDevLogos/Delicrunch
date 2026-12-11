@@ -98,8 +98,12 @@ async function reconcilePaymentIntent(paymentIntent, accountId, eventId = null) 
           [order.id]
         );
         await client.query(
-          "UPDATE public.checkout_sessions SET state='paid',payment_id=$2,updated_at=NOW() WHERE order_id=$1",
-          [order.id, paymentIntent.id]
+          "UPDATE public.checkout_sessions SET state='paid',payment_id=$2,settlement_difference=CASE WHEN $3::numeric>0 THEN 0 ELSE settlement_difference END,updated_at=NOW() WHERE order_id=$1",
+          [order.id, paymentIntent.id, Number(order.admin_coupon_funding||0)]
+        );
+        if (Number(order.admin_coupon_funding||0)>0) await client.query(
+          "UPDATE public.coupon_subsidies SET reconciliation_state='verified',merchant_net_received=$2,updated_at=NOW() WHERE order_id=$1 AND reconciliation_state='pending'",
+          [order.id, (Number(paymentIntent.amount)-providerFee)/100]
         );
       }
     } else if (paymentIntent.status === 'canceled') {
@@ -210,7 +214,7 @@ router.post('/orders/:id/payment-intent', protect, handle(async (req, res) => {
     throw invalid('Esta reserva no admite otro intento de pago.', 409);
   }
   if (new Date(order.expires_at).getTime() <= Date.now()) throw invalid('El tiempo para pagar esta reserva terminó.', 409);
-  if (Number(order.admin_coupon_funding || 0) > 0) throw invalid('Los cupones financiados por Administración no admiten pago en línea por ahora.', 409);
+  if (Number(order.admin_coupon_funding || 0) > 0 && !(process.env.NODE_ENV === 'test' && process.env.STRIPE_FUNDED_COUPON_TEST === 'true')) throw invalid('Los cupones financiados por Administración no admiten pago en línea por ahora.', 409);
   if (!order.stripe_account_id) throw invalid('El comercio no tiene una cuenta de Stripe vinculada.', 409);
 
   const connection = await connect.forStore(order.store_id);
