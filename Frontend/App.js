@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import React from 'react';
 import StripeRuntime from './components/StripeRuntime';
 import StripeReturnBridge from './components/StripeReturnBridge';
@@ -20,7 +21,7 @@ import {InboxProvider} from './contexts/InboxContext';
 import { navigationRef } from './navigation/navigationRef';
 
 const linking = {
-  prefixes: ['https://delicrunch.vercel.app', 'delicrunch://'],
+  prefixes: ['https://delicrunch.vercel.app', `${Constants.expoConfig?.extra?.stripeUrlScheme || 'delicrunch'}://`],
   config: {
     screens: {
       ResetPassword: 'reset-password/:token',
