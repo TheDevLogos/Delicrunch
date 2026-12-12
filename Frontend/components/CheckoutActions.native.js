@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Text, TouchableOpacity, View } from 'react-native';
 import { initStripe, useStripe } from '@stripe/stripe-react-native';
@@ -28,7 +29,7 @@ export default function CheckoutActions({ order, onRefresh, preferredMode }) {
       await initStripe({
         publishableKey: data.publishableKey,
         stripeAccountId: data.stripeAccountId,
-        urlScheme: 'delicrunch',
+        urlScheme: Constants.expoConfig?.extra?.stripeUrlScheme || 'delicrunch',
       });
       const { error: initError } = await initPaymentSheet({
         merchantDisplayName: 'DeliCrunch',
@@ -36,13 +37,17 @@ export default function CheckoutActions({ order, onRefresh, preferredMode }) {
         customerId: data.customerId,
         customerEphemeralKeySecret: data.customerEphemeralKeySecret,
         allowsDelayedPaymentMethods: false,
-        returnURL: 'delicrunch://stripe-redirect',
+        returnURL: `${Constants.expoConfig?.extra?.stripeUrlScheme || 'delicrunch'}://stripe-redirect`,
         appearance: { colors: { primary: COLORS.primary } },
       });
       if (initError) throw new Error(initError.message || 'No se pudo preparar el formulario de pago.');
       const { error } = await presentPaymentSheet();
       if (error) {
-        if (error.code !== 'Canceled') Alert.alert('No se pudo completar el pago', error.message || 'Revisa la tarjeta e intenta de nuevo.');
+        if (error.code === 'Canceled') {
+          Alert.alert('Pago interrumpido', 'Se cerró el formulario de pago. Consulta el estado de tu pedido antes de volver a intentarlo.');
+        } else {
+          Alert.alert('No se pudo completar el pago', error.message || 'Revisa la tarjeta e intenta de nuevo.');
+        }
         await refreshPayment().catch(() => {});
         return;
       }

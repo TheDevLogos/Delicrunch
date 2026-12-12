@@ -9,7 +9,7 @@ function StripeRedirects() {
   const { handleURLCallback } = useStripe();
   useEffect(() => {
     let active = true;
-    const handle = url => { if (active && url?.startsWith('delicrunch://stripe-redirect')) handleURLCallback(url).catch(() => {}); };
+    const handle = url => { if (active && url?.startsWith(`${Constants.expoConfig?.extra?.stripeUrlScheme || 'delicrunch'}://stripe-redirect`)) handleURLCallback(url).catch(() => {}); };
     Linking.getInitialURL().then(handle).catch(() => {});
     const subscription = Linking.addEventListener('url', ({ url }) => handle(url));
     return () => { active = false; subscription.remove(); };
@@ -17,5 +17,5 @@ function StripeRedirects() {
   return null;
 }
 export default function StripeRuntime({ children }) {
-  return <StripeProvider publishableKey={publishableKey} urlScheme="delicrunch"><StripeRedirects />{children}</StripeProvider>;
+  return <StripeProvider publishableKey={publishableKey} urlScheme={Constants.expoConfig?.extra?.stripeUrlScheme || 'delicrunch'}><StripeRedirects />{children}</StripeProvider>;
 }

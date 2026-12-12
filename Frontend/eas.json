@@ -35,6 +35,18 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://delicrunch.onrender.com/api"
       }
+    },
+    "stripe-test": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk",
+        "image": "latest"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://delicrunch-stripe-test.onrender.com/api",
+        "DELICRUNCH_STRIPE_TEST": "true"
+      },
+      "environment": "preview"
     }
   },
   "submit": {

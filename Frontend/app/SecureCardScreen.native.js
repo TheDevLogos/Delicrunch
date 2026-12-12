@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Text, TouchableOpacity, View } from 'react-native';
 import { initStripe, useStripe } from '@stripe/stripe-react-native';
@@ -15,12 +16,12 @@ export default function SecureCardScreen({ route, navigation }) {
       try {
         if (!route.params?.storeId) throw new Error('Selecciona un comercio antes de guardar la tarjeta.');
         const { data } = await api.post('/checkout/card-setup', { storeId: route.params.storeId, surface: 'native' });
-        await initStripe({ publishableKey: data.publishableKey, stripeAccountId: data.stripeAccountId, urlScheme: 'delicrunch' });
+        await initStripe({ publishableKey: data.publishableKey, stripeAccountId: data.stripeAccountId, urlScheme: Constants.expoConfig?.extra?.stripeUrlScheme || 'delicrunch' });
         const setup = {
           merchantDisplayName: 'DeliCrunch',
           setupIntentClientSecret: data.setupIntentClientSecret,
           customerId: data.customerId,
-          returnURL: 'delicrunch://stripe-redirect',
+          returnURL: `${Constants.expoConfig?.extra?.stripeUrlScheme || 'delicrunch'}://stripe-redirect`,
           appearance: { colors: { primary: COLORS.primary } },
         };
         if (data.customerEphemeralKeySecret) setup.customerEphemeralKeySecret = data.customerEphemeralKeySecret;
