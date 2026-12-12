@@ -8,6 +8,7 @@ import { useAuth } from '../contexts/AuthContext';
 // Importación de todas las pantallas necesarias
 import BrandLogo from '../components/BrandLogo';
 import SecureCardScreen from '../app/SecureCardScreen';
+import StripeConnectScreen from '../app/StripeConnectScreen';
 import ReferralWelcomeScreen from '../app/ReferralWelcomeScreen';
 import AccountSetupScreen from '../app/AccountSetupScreen';
 import AccountServicesScreen from '../app/AccountServicesScreen';
@@ -110,7 +111,8 @@ const AppStack = ({ userRole }) => (
     <Stack.Screen name="AdminReviews" component={AdminReviewsScreen} />
     <Stack.Screen name="ReferralWelcome" component={ReferralWelcomeScreen} options={{presentation:"modal",headerShown:false}} />
     <Stack.Screen name="AccountSetup" component={AccountSetupScreen} options={{presentation:"modal",headerShown:false}} />
-    <Stack.Screen name="SecureCard" component={SecureCardScreen} options={{title:"Tarjetas · Mercado Pago",headerShown:true}} />
+    <Stack.Screen name="SecureCard" component={SecureCardScreen} options={{title:"Tarjetas · Stripe",headerShown:true}} />
+    <Stack.Screen name="StripeConnect" component={StripeConnectScreen} options={{title:"Cuenta de cobro",headerShown:true}} />
     <Stack.Screen name="AccountServices" component={AccountServicesScreen} options={{title:"Avisos y tarjetas",headerShown:true}} />
     <Stack.Screen name="Notifications" component={NotificationsScreen} options={{title: 'Notificaciones',headerShown:true}} />
     <Stack.Screen name="AdminVisits" component={AdminVisitsScreen} />

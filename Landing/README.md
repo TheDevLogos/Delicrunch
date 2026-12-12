@@ -27,7 +27,6 @@ Los ejemplos están identificados como ilustrativos. Las funciones de pago y Spl
 
 Logotipo, mascota y video suministrados por el titular. Ilustración adicional creada para esta landing (mascota recogiendo una bolsa en una panadería local). Se conserva el original de marca. Las animaciones de la mascota, trazos y entradas se implementan con CSS/IntersectionObserver y respetan `prefers-reduced-motion`. El audio del clip requiere pulsar reproducir.
 
-Responsable y domicilio publicados según autorización: Alonso Villalobos Lara / TheDevLogos, Calle Circuito Valle de Acatlán, Colinas del Valle, Delicias, Chihuahua, México. Contacto vigente: alonsovl.logos@gmail.com.
 
 ## Comunicación y contacto comercial
 

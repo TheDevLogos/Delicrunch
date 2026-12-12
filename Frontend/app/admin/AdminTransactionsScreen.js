@@ -43,6 +43,7 @@ const AdminTransactionsScreen = () => {
         tipo: 'reserva',
         monto: parseFloat(order.total || 0),
         estado: order.estado || 'pendiente',
+        dispute_review_required: !!order.dispute_review_required,
         fecha: order.created_at || new Date().toISOString(),
         usuario: order.buyer_name || order.usuario_nombre || 'Usuario',
         comercio: order.store_name || order.comercio_nombre || 'Comercio',
@@ -167,7 +168,7 @@ const AdminTransactionsScreen = () => {
   };
 
   const renderTransactionCard = (transaction) => {
-    const statusStyle = getStatusStyle(transaction.estado);
+    const statusStyle = transaction.dispute_review_required ? {color:'#B54708',bg:'#FFF1DF',icon:'warning',label:'Pago en disputa'} : getStatusStyle(transaction.estado);
 
     return (
       <View key={transaction.id} style={styles.transactionCard}>

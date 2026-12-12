@@ -21,7 +21,9 @@ const checkDbConnection = async () => {
 
 // Middlewares
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ verify: (req, res, buf) => {
+    if (req.originalUrl === '/api/checkout/webhook') req.rawBody = Buffer.from(buf);
+} }));
 app.use(ensureJson); // Asegurar que todas las respuestas sean JSON
 
 // Servir archivos estáticos desde la carpeta 'uploads'

@@ -1,157 +1,517 @@
-const router=require('express').Router();
-const crypto=require('crypto');const pool=require('../db');const protect=require('../middleware/authMiddleware');const handle=require('../middleware/asyncHandler');
-const {mp,validSignature,matchingPayment}=require('../domain/mercadoPago');
-function configured(){return process.env.MP_ENABLED==='true'&&process.env.MP_ACCESS_TOKEN&&process.env.MP_COLLECTOR_ID&&process.env.MP_WEBHOOK_SECRET&&/^https:\/\//.test(process.env.PUBLIC_API_ORIGIN||'');}
-const {ensureCustomer,customerColumn,payerEmail}=require('../domain/mpCustomer');
-const split=require('../services/mpSplit');
-const {cardPermission}=require('../domain/mpPermissions');
-const origin=()=>process.env.PUBLIC_API_ORIGIN.replace(/\/$/,'');
-router.get('/capabilities',protect,handle(async(req,res)=>{
- let available=Boolean(configured()),reason,connectionId;
- if(split.enabled()){try{if(!req.query.storeId)throw Error('Selecciona un pack para consultar los pagos del comercio.');const conn=await split.forStore(req.query.storeId);connectionId=conn.id;if(Number(req.query.discount)>0)split.promotionQuote(Number(req.query.gross),Number(req.query.discount),conn.collector_id);else split.quote(Number(req.query.total)||100,conn.collector_id);}catch(e){available=false;reason=e.message;}}
- const cardPayments=Boolean(available&&process.env.MP_PUBLIC_KEY);
- const permission=cardPayments?await cardPermission(await split.clientFor(connectionId),connectionId||'platform'):{available:false};
- res.json({checkoutPro:available,cardPayments,savedCards:permission.available,cardReason:permission.reason,currency:'MXN',sandbox:process.env.MP_SANDBOX==='true',split:split.enabled(),reason});
-}));
-router.get('/sellers',protect,handle(async(req,res)=>{const r=split.enabled()?await pool.query('SELECT s.id,s.nombre_comercio FROM stores s JOIN mp_seller_connections c ON c.store_id=s.id WHERE c.active=true AND c.sandbox=$1 ORDER BY s.nombre_comercio',[split.sandbox()]):{rows:[]};res.json({split:split.enabled(),stores:r.rows});}));
+'use strict';
 
-async function reconcile(payment){
- const c=await pool.connect();try{await c.query('BEGIN');
- const r=await c.query(`SELECT o.*,cs.external_reference,cs.state AS session_state,cs.payment_id AS session_payment_id,cs.seller_connection_id,cs.collector_id,cs.platform_fee,cs.seller_net_target FROM orders o JOIN checkout_sessions cs ON cs.order_id=o.id WHERE cs.external_reference=$1 FOR UPDATE OF o,cs`,[payment.external_reference]);
- const o=r.rows[0];if(!o||!matchingPayment(o,o,payment))throw Error('El pago no coincide con la reserva.');
- await c.query(`INSERT INTO checkout_payment_events(payment_id,order_id,amount,state) VALUES($1,$2,$3,$4) ON CONFLICT(payment_id) DO UPDATE SET state=EXCLUDED.state`,[String(payment.id),o.id,payment.transaction_amount,payment.status]);
- if(payment.status==='approved'&&o.session_payment_id&&o.session_payment_id!==String(payment.id)){
- await c.query("UPDATE checkout_payment_events SET state='duplicate_refund_required' WHERE payment_id=$1",[String(payment.id)]);
- await c.query(`INSERT INTO notifications(user_id,tipo,titulo,mensaje,data,event_key) SELECT id,'pago','Revisar pago duplicado','Un pago adicional requiere revisión y reembolso. No vuelvas a cobrar al cliente.',jsonb_build_object('type','admin_order','orderId',$1::bigint),'duplicate-payment:'||$2::text FROM users WHERE rol='admin' ON CONFLICT(user_id,event_key) DO NOTHING`,[o.id,String(payment.id)]);
- await c.query('COMMIT');return o.id;
- }
- if(payment.status==='approved'&&!['refunded','charged_back'].includes(o.dc_payment_state)){
-  // Late payments require reconciliation/refund; never recreate stock or a cancelled order.
-  const state=o.estado==='cancelado'?'refund_required':'paid';
-  if(state==='refund_required')await c.query(`INSERT INTO notifications(user_id,tipo,titulo,mensaje,data,event_key) SELECT id,'pago','Pago recibido después del vencimiento','No recojas el pack; el pago requiere revisión y reembolso.',jsonb_build_object('type',CASE WHEN rol='admin' THEN 'admin_order' ELSE 'buyer_order' END,'orderId',$1::bigint),'late-payment:'||$2::text FROM users WHERE rol='admin' OR id=$3 ON CONFLICT(user_id,event_key) DO NOTHING`,[o.id,String(payment.id),o.user_id]);
-  await c.query(`UPDATE checkout_sessions SET state=$2,payment_id=$3,paid_at=CASE WHEN $2='paid' THEN COALESCE(paid_at,$4::timestamptz) ELSE paid_at END,updated_at=NOW() WHERE order_id=$1`,[o.id,state,String(payment.id),Number.isFinite(Date.parse(payment.date_approved))?payment.date_approved:new Date().toISOString()]);
-  await c.query(`UPDATE orders SET dc_payment_state=$2,estado=CASE WHEN estado='pendiente' THEN 'confirmado' ELSE estado END,updated_at=NOW() WHERE id=$1`,[o.id,state]);
- }else if(['refunded','charged_back'].includes(payment.status)){
-  await c.query('UPDATE orders SET dc_payment_state=$2 WHERE id=$1',[o.id,payment.status]);
-  await c.query('UPDATE checkout_sessions SET state=$2,updated_at=NOW() WHERE order_id=$1',[o.id,payment.status]);
- }
- if(o.collector_id&&payment.status==='approved'){
- const net=Number(payment.transaction_details?.net_received_amount);
- if(payment.transaction_details?.net_received_amount!=null&&Number.isFinite(net)){
-  let difference=Math.round((Number(o.seller_net_target)-net)*100)/100;
-  if(Number(o.admin_coupon_funding)>0){
-   const sub=await c.query('SELECT merchant_due,pricing_snapshot FROM coupon_subsidies WHERE order_id=$1',[o.id]),row=sub.rows[0];
-   if(!row)throw Error('Falta el registro contable de la promoción.');
-   const calc=require('../domain/promotionReconciliation').reconcilePromotion(row,Number(o.seller_net_target),net);
-   difference=calc.difference;
-   await c.query(`UPDATE coupon_subsidies SET merchant_due=$2,pricing_snapshot=$3::jsonb,mp_net_received=$4,mp_fee_actual=$5,reconciliation_state=$6,updated_at=now() WHERE order_id=$1`,[o.id,calc.due,JSON.stringify(calc.snapshot),net,Math.max(0,Math.round((Number(payment.transaction_amount)-Number(o.platform_fee||0)-net)*100)/100),Math.abs(difference)<=0.01?'verified':'review']);
-  }
-  await c.query('UPDATE checkout_sessions SET settlement_difference=$2 WHERE order_id=$1',[o.id,difference]);
-  if(Math.abs(difference)>0.01)await c.query(`INSERT INTO notifications(user_id,tipo,titulo,mensaje,data,event_key) SELECT id,'pago','Revisar reparto de Mercado Pago','El neto recibido por el comercio difiere del cálculo del pedido. Revisa la tarifa antes de liquidar su promoción.',jsonb_build_object('type','admin_order','orderId',$1::bigint),'split-review:'||$1::text FROM users WHERE rol='admin' ON CONFLICT(user_id,event_key) DO NOTHING`,[o.id]);
- }
+const router = require('express').Router();
+const crypto = require('crypto');
+const pool = require('../db');
+const protect = require('../middleware/authMiddleware');
+const handle = require('../middleware/asyncHandler');
+const connect = require('../services/stripeConnect');
 
- }
- await c.query('COMMIT');return o.id;
- }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+function invalid(message, statusCode = 400) {
+  return Object.assign(new Error(message), { statusCode });
 }
-router.get('/account',protect,handle(async(req,res)=>{
- const sandbox=process.env.MP_SANDBOX==='true';if(!configured())return res.json({enabled:false,sandbox,verified:false});
- const account=await mp('/users/me');const verified=String(account.id)===String(process.env.MP_COLLECTOR_ID);
- res.json({enabled:true,sandbox,verified,accountCheckout:true,message:verified?'Puedes pagar con tu cuenta de Mercado Pago desde el checkout.':'La cuenta receptora no coincide con la configuración.'});
-}));
-router.post('/webhook',handle(async(req,res)=>{
- if(!validSignature(req,process.env.MP_WEBHOOK_SECRET))return res.status(401).json({msg:'Firma inválida.'});
- if(req.query.type!=='payment'&&req.body?.type!=='payment')return res.sendStatus(200);
- const id=String(req.query['data.id']||'');if(!/^\d+$/.test(id))return res.sendStatus(400);
- const seller=String(req.body?.user_id||req.query.user_id||'');const conn=seller?await pool.query('SELECT id FROM mp_seller_connections WHERE collector_id=$1 ORDER BY created_at DESC LIMIT 1',[seller]):{rows:[]};const provider=await split.clientFor(conn.rows[0]?.id);await reconcile(await provider(`/v1/payments/${id}`));res.sendStatus(200);
-}));
-router.get('/return',(req,res)=>res.type('html').send('<!doctype html><html lang="es"><meta name="viewport" content="width=device-width"><title>DeliCrunch</title><body><h1>Vuelve a DeliCrunch</h1><p>Estamos verificando el pago. El estado confirmado aparecerá en Mis pedidos.</p><a href="delicrunch://payment-return">Volver a la app</a></body></html>'));
-router.post('/orders/:id/sync',protect,handle(async(req,res)=>{
- if(!configured())return res.status(503).json({msg:'Pagos no disponibles.'});
- const r=await pool.query('SELECT * FROM checkout_sessions WHERE order_id=$1 AND user_id=$2',[req.params.id,req.user.id]);const s=r.rows[0];if(!s)return res.sendStatus(404);
- const provider=await split.clientFor(s.seller_connection_id);
- if(s.payment_id)await reconcile(await provider(`/v1/payments/${encodeURIComponent(s.payment_id)}`));
- else{const found=await provider(`/v1/payments/search?external_reference=${encodeURIComponent(s.external_reference)}`);for(const payment of found.results||[])if(payment.status==='approved')await reconcile(payment);}
- res.json({ok:true});
-}));
-router.post('/orders/:id/preference',protect,handle(async(req,res)=>{
- if(!configured())return res.status(503).json({msg:'Los pagos en línea aún no están habilitados.'});
- const c=await pool.connect();try{await c.query('BEGIN');
- const {rows}=await c.query(`SELECT o.*,u.email FROM orders o JOIN users u ON u.id=o.user_id WHERE o.id=$1 AND o.user_id=$2 FOR UPDATE OF o`,[req.params.id,req.user.id]);const o=rows[0];
- if(!o||o.metodo_pago!=='mercadopago'||o.dc_payment_state!=='pending'||o.estado!=='pendiente')return await rollback(409,'Esta reserva no admite un nuevo pago.');
- const sessions=await c.query('SELECT * FROM checkout_sessions WHERE order_id=$1',[o.id]);let s=sessions.rows[0];
- if(!s||new Date(s.expires_at)<=new Date())return await rollback(409,'La reserva de pago expiró.');
- if(s.payment_channel&&s.payment_channel!=='pro'&&s.payment_id)return await rollback(409,'Esta reserva ya inició el pago con tarjeta.');
- if(s.payment_channel==='card'&&!s.payment_id)await c.query('UPDATE card_form_sessions SET used_at=NOW() WHERE order_id=$1 AND used_at IS NULL',[o.id]);
- if(s.checkout_url){await c.query('COMMIT');return res.json({url:s.checkout_url});}
- const provider=await split.clientFor(s.seller_connection_id);
- const p=await provider('/checkout/preferences',{method:'POST',body:{...(s.seller_connection_id?{...(Number(s.platform_fee)>0?{marketplace_fee:Number(s.platform_fee)}:{}),payment_methods:{installments:1,excluded_payment_types:[{id:'ticket'},{id:'atm'},{id:'bank_transfer'}]}}:{}),items:[{id:String(o.id),title:`Reserva DeliCrunch DC-${o.id}`,quantity:1,currency_id:'MXN',unit_price:Number(o.total)}],payer:{email:payerEmail(o.user_id,o.email)},external_reference:s.external_reference,notification_url:`${origin()}/api/checkout/webhook`,back_urls:{success:`${origin()}/api/checkout/return`,failure:`${origin()}/api/checkout/return`,pending:`${origin()}/api/checkout/return`},auto_return:'approved',expires:true,expiration_date_to:new Date(s.expires_at).toISOString()},key:`preference-${o.id}`});
- const url=process.env.MP_SANDBOX==='true'?p.sandbox_init_point:p.init_point;
- if(!/^https:\/\/([a-z0-9-]+\.)?mercadopago\.(com\.mx|com|com\.ar)\//i.test(url||''))throw Error('Respuesta de checkout inválida.');
- await c.query("UPDATE checkout_sessions SET preference_id=$2,checkout_url=$3,payment_channel='pro' WHERE order_id=$1",[o.id,p.id,url]);await c.query('COMMIT');res.json({url});
- async function rollback(code,msg){await c.query('ROLLBACK');return res.status(code).json({msg});}
- }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
-}));
-router.post('/card-form',protect,handle(async(req,res)=>{
- if(!configured()||!process.env.MP_PUBLIC_KEY)return res.status(503).json({msg:'Las tarjetas aún no están habilitadas.'});
- const orderId=req.body?.orderId||null;let connectionId=null;
- if(orderId){const q=await pool.query('SELECT seller_connection_id FROM checkout_sessions WHERE order_id=$1 AND user_id=$2',[orderId,req.user.id]);connectionId=q.rows[0]?.seller_connection_id;}
- else if(split.enabled()){if(!req.body?.storeId)return res.status(400).json({msg:'Selecciona el comercio para guardar la tarjeta.'});connectionId=(await split.forStore(req.body.storeId)).id;}
- if(orderId){const c=await pool.connect();try{await c.query('BEGIN');const r=await c.query(`SELECT o.id,s.payment_channel,s.seller_connection_id FROM orders o JOIN checkout_sessions s ON s.order_id=o.id WHERE o.id=$1 AND o.user_id=$2 AND o.estado='pendiente' AND o.dc_payment_state='pending' AND s.expires_at>NOW() FOR UPDATE OF o`,[orderId,req.user.id]);if(!r.rows.length||r.rows[0].payment_channel==='pro'){await c.query('ROLLBACK');return res.status(409).json({msg:'Reserva no disponible para pago con tarjeta; retoma el medio de pago elegido.'});}connectionId=r.rows[0].seller_connection_id||null;await c.query("UPDATE checkout_sessions SET payment_channel='card' WHERE order_id=$1",[orderId]);await c.query('COMMIT');}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}
- const token=crypto.randomBytes(32).toString('hex');await pool.query('INSERT INTO card_form_sessions(token_hash,user_id,order_id,seller_connection_id) VALUES($1,$2,$3,$4)',[digest(token),req.user.id,orderId,connectionId]);
- res.json({url:`${origin()}/api/checkout/card-form#${token}`});
-}));
-function digest(t){return crypto.createHash('sha256').update(t).digest('hex');}
-async function vault(req,res,next){try{if(!configured())return res.status(503).json({msg:'Pago no disponible.'});const t=req.headers['x-card-session'];if(!/^[a-f0-9]{64}$/.test(t||''))return res.sendStatus(401);
- const r=await pool.query('SELECT * FROM card_form_sessions WHERE token_hash=$1 AND expires_at>NOW() AND used_at IS NULL',[digest(t)]);if(!r.rows.length)return res.sendStatus(401);req.cardSession=r.rows[0];next();}catch(e){next(e);}}
-async function customer(userId,connectionId){if(!connectionId)return ensureCustomer(pool,mp,userId);const provider=await split.clientFor(connectionId),c=await pool.connect();try{await c.query('BEGIN');await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[userId]);const r=await c.query('SELECT customer_id FROM mp_customer_links WHERE user_id=$1 AND connection_id=$2',[userId,connectionId]);let id=r.rows[0]?.customer_id;
- if(!id){const u=await c.query('SELECT email FROM users WHERE id=$1',[userId]);const email=payerEmail(userId,u.rows[0].email);const found=await provider(`/v1/customers/search?email=${encodeURIComponent(email)}`);id=found.results?.find(x=>x.email===email)?.id;
- if(!id)id=(await provider('/v1/customers',{method:'POST',body:{email},key:`seller-customer-${connectionId}-${userId}`})).id;if(!id)throw Error('No se pudo crear el cliente del comercio.');await c.query('INSERT INTO mp_customer_links(user_id,connection_id,customer_id) VALUES($1,$2,$3)',[userId,connectionId,id]);}await c.query('COMMIT');return id;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}
-async function cardContext(req){if(!split.enabled())return {provider:mp};if(!req.query.storeId)throw Object.assign(Error('Selecciona un comercio.'),{statusCode:400});const conn=await split.forStore(req.query.storeId);return {connectionId:conn.id,provider:await split.clientFor(conn.id)};}
 
-const masked=cards=>cards.map(c=>({id:c.id,last_four_digits:c.last_four_digits,expiration_month:c.expiration_month,expiration_year:c.expiration_year,payment_method:c.payment_method}));
-router.get('/cards',protect,handle(async(req,res)=>{if(!configured()||!process.env.MP_PUBLIC_KEY)return res.json({cards:[],enabled:false});
- if(split.enabled()&&!req.query.storeId)return res.json({cards:[],enabled:false,selectStore:true});
- const context=await cardContext(req);const permission=await cardPermission(context.provider,context.connectionId||'platform');
- if(!permission.available)return res.json({cards:[],enabled:false,reason:permission.reason});
- if(context.connectionId){const r=await pool.query('SELECT customer_id FROM mp_customer_links WHERE user_id=$1 AND connection_id=$2',[req.user.id,context.connectionId]);const id=r.rows[0]?.customer_id;return res.json({enabled:true,cards:id?masked(await context.provider(`/v1/customers/${encodeURIComponent(id)}/cards`)):[]});}
- const r=await pool.query(`SELECT ${customerColumn()} AS mercadopago_customer_id FROM profiles WHERE user_id=$1`,[req.user.id]);const id=r.rows[0]?.mercadopago_customer_id;res.json({enabled:true,cards:id?masked(await context.provider(`/v1/customers/${encodeURIComponent(id)}/cards`)):[]});}));
-router.delete('/cards/:id',protect,handle(async(req,res)=>{const context=await cardContext(req);let id;if(context.connectionId){const r=await pool.query('SELECT customer_id FROM mp_customer_links WHERE user_id=$1 AND connection_id=$2',[req.user.id,context.connectionId]);id=r.rows[0]?.customer_id;}else{const r=await pool.query(`SELECT ${customerColumn()} AS id FROM profiles WHERE user_id=$1`,[req.user.id]);id=r.rows[0]?.id;}if(!id)return res.sendStatus(404);await context.provider(`/v1/customers/${encodeURIComponent(id)}/cards/${encodeURIComponent(req.params.id)}`,{method:'DELETE'});res.json({ok:true});}));
-router.get('/vault',vault,handle(async(req,res)=>{
- const provider=await split.clientFor(req.cardSession.seller_connection_id);let cards=[],saveAvailable=true,saveMessage;
- try{const id=await customer(req.cardSession.user_id,req.cardSession.seller_connection_id);cards=masked(await provider(`/v1/customers/${encodeURIComponent(id)}/cards`));}
- catch(e){if(e.providerStatus!==403)throw e;saveAvailable=false;saveMessage='Mercado Pago no permite guardar tarjetas con la cuenta configurada. Puedes pagar esta reserva sin guardarla.';}
- const o=req.cardSession.order_id?await pool.query('SELECT total FROM orders WHERE id=$1 AND user_id=$2',[req.cardSession.order_id,req.cardSession.user_id]):null;
- const u=await pool.query('SELECT email FROM users WHERE id=$1',[req.cardSession.user_id]);
- res.json({publicKey:process.env.MP_PUBLIC_KEY,cards,saveAvailable,saveMessage,amount:o?.rows[0]?.total||'1.00',pay:Boolean(o?.rows.length),email:payerEmail(req.cardSession.user_id,u.rows[0]?.email||''),sandbox:process.env.MP_SANDBOX==='true'});
+function customerPaymentMethods(list) {
+  return (list.data || []).map(method => ({
+    id: method.id,
+    brand: method.card && method.card.brand ? method.card.brand : '',
+    last4: method.card && method.card.last4 ? method.card.last4 : '',
+    exp_month: method.card && method.card.exp_month ? method.card.exp_month : null,
+    exp_year: method.card && method.card.exp_year ? method.card.exp_year : null,
+  }));
+}
+
+async function getCustomerLink(userId, accountId) {
+  const result = await pool.query(
+    'SELECT customer_id FROM public.stripe_customer_links WHERE user_id=$1 AND stripe_account_id=$2',
+    [userId, accountId]
+  );
+  return result.rows[0] && result.rows[0].customer_id ? result.rows[0].customer_id : null;
+}
+
+async function reconcilePaymentIntent(paymentIntent, accountId, eventId = null) {
+  if (!paymentIntent || !paymentIntent.id || !paymentIntent.metadata || !paymentIntent.metadata.order_id || !accountId) return { ignored: true };
+  const orderId = Number(paymentIntent.metadata.order_id);
+  if (!Number.isSafeInteger(orderId) || orderId <= 0) return { ignored: true };
+
+  const client = await pool.connect();
+  let lateRefund = null;
+  try {
+    await client.query('BEGIN');
+    const result = await client.query(
+      'SELECT o.*,cs.expires_at,cs.stripe_account_id,cs.stripe_customer_id,cs.stripe_payment_intent_id,cs.platform_fee_cents,cs.state AS session_state FROM public.orders o JOIN public.checkout_sessions cs ON cs.order_id=o.id WHERE o.id=$1 FOR UPDATE OF o,cs',
+      [orderId]
+    );
+    const order = result.rows[0];
+    if (!order) {
+      await client.query('ROLLBACK');
+      return { ignored: true };
+    }
+
+    const expectedFee = Number(order.platform_fee_cents || 0);
+    const providerFee = Number(paymentIntent.application_fee_amount || 0);
+    if (String(order.stripe_account_id) !== String(accountId)
+      || String(paymentIntent.metadata.order_id) !== String(order.id)
+      || String(paymentIntent.metadata.user_id) !== String(order.user_id)
+      || String(paymentIntent.metadata.store_id) !== String(order.store_id)
+      || Number(paymentIntent.amount) !== connect.cents(order.total)
+      || String(paymentIntent.currency).toLowerCase() !== 'mxn'
+      || providerFee !== expectedFee
+      || (order.stripe_payment_intent_id && String(order.stripe_payment_intent_id) !== String(paymentIntent.id))) {
+      throw invalid('El pago recibido no coincide con el pedido.', 409);
+    }
+
+    // Refund progress is monotonic even when Stripe retries older payment events.
+    if (['refunded', 'partially_refunded', 'refund_pending'].includes(order.dc_payment_state)) {
+      await client.query('COMMIT');
+      return { ok: true, ignored: true, reason: 'refund_in_progress_or_complete' };
+    }
+
+    await client.query(
+      'INSERT INTO public.checkout_payment_events(payment_id,order_id,amount,state) VALUES($1,$2,$3,$4) ON CONFLICT(payment_id) DO UPDATE SET state=EXCLUDED.state',
+      [paymentIntent.id, order.id, Number(order.total), paymentIntent.status]
+    );
+
+    if (paymentIntent.status === 'succeeded') {
+      const expired = order.dc_payment_state !== 'paid' && new Date(order.expires_at).getTime() <= Date.now();
+      const alreadyExpired = order.estado === 'cancelado'
+        || order.dc_payment_state === 'expired'
+        || order.session_state === 'expired'
+        || expired;
+      if (alreadyExpired) {
+        await client.query(
+          "UPDATE public.orders SET dc_payment_state='refund_required',updated_at=NOW() WHERE id=$1",
+          [order.id]
+        );
+        await client.query(
+          "UPDATE public.checkout_sessions SET state='refund_required',payment_id=$2,updated_at=NOW() WHERE order_id=$1",
+          [order.id, paymentIntent.id]
+        );
+        await client.query(
+          "INSERT INTO public.notifications(user_id,tipo,titulo,mensaje,data,event_key) SELECT id,'pago','Pago recibido después del vencimiento','No recojas este pack. Se está procesando la devolución del pago.',jsonb_build_object('type',CASE WHEN rol='admin' THEN 'admin_order' ELSE 'buyer_order' END,'orderId',$1::bigint),'stripe-late-payment:'||$2::text FROM public.users WHERE rol='admin' OR id=$3 ON CONFLICT(user_id,event_key) DO NOTHING",
+          [order.id, paymentIntent.id, order.user_id]
+        );
+        lateRefund = { paymentIntentId: paymentIntent.id, accountId };
+      } else if (order.dc_payment_state !== 'paid') {
+        await client.query(
+          "UPDATE public.orders SET dc_payment_state='paid',estado=CASE WHEN estado='pendiente' THEN 'confirmado' ELSE estado END,updated_at=NOW() WHERE id=$1",
+          [order.id]
+        );
+        await client.query(
+          "UPDATE public.checkout_sessions SET state='paid',payment_id=$2,updated_at=NOW() WHERE order_id=$1",
+          [order.id, paymentIntent.id]
+        );
+        // A successful intent confirms the charge, not the actual balance movements,
+        // processing fees or payout. Funded subsidies remain pending reconciliation.
+      }
+    } else if (paymentIntent.status === 'canceled') {
+      await client.query(
+        "UPDATE public.checkout_sessions SET state='payment_canceled',updated_at=NOW() WHERE order_id=$1 AND state<>'paid'",
+        [order.id]
+      );
+    } else if (paymentIntent.status === 'requires_payment_method'
+      || paymentIntent.status === 'requires_action'
+      || paymentIntent.status === 'processing') {
+      await client.query(
+        "UPDATE public.checkout_sessions SET state='payment_pending',payment_id=$2,updated_at=NOW() WHERE order_id=$1 AND state<>'paid'",
+        [order.id, paymentIntent.id]
+      );
+    }
+
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  if (lateRefund) {
+    try {
+      const refund = await connect.stripe().refunds.create({
+        payment_intent: lateRefund.paymentIntentId,
+        refund_application_fee: true,
+        reason: 'requested_by_customer',
+      }, {
+        stripeAccount: lateRefund.accountId,
+        idempotencyKey: 'delicrunch-late-refund-' + lateRefund.paymentIntentId,
+      });
+      const state = refund.status === 'succeeded' ? 'refunded' : 'refund_pending';
+      await pool.query('UPDATE public.orders SET dc_payment_state=$2,updated_at=NOW() WHERE id=$1', [orderId, state]);
+      await pool.query('UPDATE public.checkout_sessions SET state=$2,updated_at=NOW() WHERE order_id=$1', [orderId, state]);
+    } catch (error) {
+      console.error('Stripe late refund failed', { paymentIntentId: lateRefund.paymentIntentId, requestId: error && error.requestId ? error.requestId : null });
+      throw connect.safeProviderError(error, 'No se pudo confirmar la devolución automática. Administración debe revisar el pago.');
+    }
+  }
+
+  if (eventId) {
+    await pool.query(
+      'INSERT INTO public.stripe_webhook_events(event_id,event_type) VALUES($1,$2) ON CONFLICT(event_id) DO NOTHING',
+      [eventId, 'payment_intent.' + paymentIntent.status]
+    );
+  }
+  return { ok: true, status: paymentIntent.status };
+}
+
+router.get('/capabilities', protect, handle(async (req, res) => {
+  const result = {
+    stripeEnabled: false,
+    cardPayments: false,
+    savedCards: false,
+    currency: 'MXN',
+    reason: 'Los pagos electrónicos se habilitarán al terminar la configuración de Stripe.',
+  };
+  if (!connect.configured() || !req.query.storeId) return res.json(result);
+  if (req.query.total !== undefined && Number.isFinite(Number(req.query.total)) && Math.round(Number(req.query.total) * 100) < connect.MINIMUM_CHARGE_CENTS) {
+    return res.json({ ...result, reason: 'El pago con tarjeta requiere un total mínimo de $10 MXN. Elige efectivo para importes menores.', minimumOnlineAmountUnsupported: true });
+  }
+  if (Number(req.query.adminCouponFunding || 0) > 0 && !(process.env.NODE_ENV === 'test' && process.env.STRIPE_FUNDED_COUPON_TEST === 'true' && connect.modeFromSecret() === 'test')) {
+    return res.json({ ...result, reason: 'Los cupones financiados por Administración deben pagarse al recoger por ahora.', adminCouponFundingUnsupported: true });
+  }
+  try {
+    const account = await connect.forStore(req.query.storeId);
+    const ready = connect.accountReady(account);
+    return res.json({
+      stripeEnabled: ready,
+      cardPayments: ready,
+      savedCards: ready,
+      connectedAccountReady: ready,
+      platformPercent: 20,
+      merchantPercent: 80,
+      processingFeesPaidBy: 'platform',
+      currency: 'MXN',
+      reason: ready ? null : 'El comercio debe terminar la verificación de su cuenta de Stripe.',
+    });
+  } catch (error) {
+    return res.json({
+      ...result,
+      reason: error.statusCode === 409 ? error.message : 'Este comercio todavía no puede recibir pagos en línea.',
+    });
+  }
 }));
-router.post('/vault',vault,handle(async(req,res)=>{
- const {token,cardId,consent,action,paymentMethodId,issuerId}=req.body||{};
- if(typeof token!=='string'||! /^[a-zA-Z0-9_-]{8,200}$/.test(token))return res.status(400).json({msg:'Token inválido.'});
- const provider=await split.clientFor(req.cardSession.seller_connection_id);
- if(!req.cardSession.order_id||action==='save'){if(process.env.MP_CARD_VAULT_ENABLED!=='true')return res.status(503).json({msg:'Guardar tarjetas está pendiente de autorización y validación con Mercado Pago.'});if(consent!==true)return res.status(400).json({msg:'Autoriza guardar la tarjeta.'});const id=await customer(req.cardSession.user_id,req.cardSession.seller_connection_id);await provider(`/v1/customers/${encodeURIComponent(id)}/cards`,{method:'POST',body:{token},key:`card-${digest(token)}`});if(req.cardSession.order_id)return res.json({saved:true});}
- else{
- if(action==='pay-new'&&(!/^[a-z0-9_-]{1,40}$/i.test(paymentMethodId||'')||(issuerId!==undefined&&!/^\d{1,20}$/.test(String(issuerId)))))return res.status(400).json({msg:'Revisa el medio de pago y el emisor.'});
- let payment;const c=await pool.connect();try{await c.query('BEGIN');const r=await c.query(`SELECT o.*,u.email,s.external_reference,s.expires_at,s.payment_channel,s.seller_connection_id,s.collector_id,s.platform_fee FROM orders o JOIN users u ON u.id=o.user_id JOIN checkout_sessions s ON s.order_id=o.id WHERE o.id=$1 AND o.user_id=$2 FOR UPDATE OF o`,[req.cardSession.order_id,req.cardSession.user_id]);const o=r.rows[0];
- if(!o||o.payment_channel!=='card'||o.estado!=='pendiente'||o.dc_payment_state!=='pending'||new Date(o.expires_at)<=new Date())throw Error('La reserva no admite pago.');
- let method,issuer,payer;
- if(action==='pay-new'){method=paymentMethodId;issuer=issuerId;payer={email:payerEmail(req.cardSession.user_id,o.email)};}
- else{const id=await customer(req.cardSession.user_id,req.cardSession.seller_connection_id);const cards=await provider(`/v1/customers/${encodeURIComponent(id)}/cards`);const card=cards.find(x=>String(x.id)===String(cardId));if(!card)throw Error('Tarjeta no disponible.');method=card.payment_method.id;issuer=card.issuer?.id;payer={type:'customer',id};}
- payment=await provider('/v1/payments',{method:'POST',key:`order-${o.id}-card`,body:{transaction_amount:Number(o.total),...(o.seller_connection_id&&Number(o.platform_fee)>0?{application_fee:Number(o.platform_fee)}:{}),token,description:`Reserva DeliCrunch DC-${o.id}`,installments:1,three_d_secure_mode:'optional',capture:true,binary_mode:false,payment_method_id:method,issuer_id:issuer,payer,external_reference:o.external_reference,notification_url:`${origin()}/api/checkout/webhook`}});
- if(!matchingPayment(o,o,payment))throw Error('La respuesta de pago no coincide.');
- await c.query('UPDATE checkout_sessions SET payment_id=$2 WHERE order_id=$1',[o.id,String(payment.id)]);await c.query('COMMIT');
- }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
- await reconcile(payment);
- if(payment.status==='pending'&&payment.status_detail==='pending_challenge'){
- const info=payment.three_ds_info;let url;try{url=new URL(info.external_resource_url);}catch(e){throw Error('Desafío bancario inválido.');}
- if(url.protocol!=='https:'||url.username||url.password||typeof info.creq!=='string')throw Error('Desafío bancario inválido.');
- await pool.query('UPDATE card_form_sessions SET used_at=NOW() WHERE token_hash=$1',[req.cardSession.token_hash]);
- return res.json({challenge:{url:url.href,creq:info.creq}});
- }
- if(payment.status==='rejected')return res.status(402).json({msg:'Mercado Pago rechazó el pago. No se confirmó la reserva; espera su vencimiento antes de crear otra.'});
- }
- await pool.query('UPDATE card_form_sessions SET used_at=NOW() WHERE token_hash=$1',[req.cardSession.token_hash]);res.json({ok:true});
+
+router.get('/sellers', protect, handle(async (_req, res) => {
+  if (!connect.configured()) return res.json({ split: false, stores: [] });
+  const result = await pool.query(
+    'SELECT s.id,s.nombre_comercio FROM public.stores s JOIN public.stripe_connected_accounts c ON c.store_id=s.id WHERE s.activo=true AND c.active=true AND c.livemode=$1 AND c.charges_enabled=true AND c.payouts_enabled=true AND c.details_submitted=true ORDER BY s.nombre_comercio',
+    [connect.modeFromSecret() === 'live']
+  );
+  return res.json({ split: true, stores: result.rows });
 }));
-router.get('/card-form',(req,res)=>{res.set({'Content-Type':'text/html','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; script-src 'self' https://sdk.mercadopago.com; frame-src https:; form-action https:; connect-src 'self' https://*.mercadopago.com https://*.mercadolibre.com; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:"});res.sendFile(require('path').join(__dirname,'../public/card-form.html'));});
-router.get('/card-form.js',(req,res)=>res.sendFile(require('path').join(__dirname,'../public/card-form.js')));
-module.exports=router;module.exports.reconcile=reconcile;
+
+router.post('/orders/:id/payment-intent', protect, handle(async (req, res) => {
+  connect.assertEnabled();
+  if (!/^\d+$/.test(String(req.params.id || ''))) throw invalid('Pedido no válido.');
+  const result = await pool.query(
+    'SELECT o.*,u.email,cs.external_reference,cs.expires_at,cs.stripe_account_id,cs.stripe_customer_id,cs.stripe_payment_intent_id,cs.platform_fee_cents,cs.save_payment_method,cs.state AS session_state FROM public.orders o JOIN public.users u ON u.id=o.user_id JOIN public.checkout_sessions cs ON cs.order_id=o.id WHERE o.id=$1 AND o.user_id=$2 AND o.metodo_pago=$3',
+    [req.params.id, req.user.id, 'stripe']
+  );
+  const order = result.rows[0];
+  if (!order || order.estado !== 'pendiente' || order.dc_payment_state !== 'pending' || order.session_state === 'expired') {
+    throw invalid('Esta reserva no admite otro intento de pago.', 409);
+  }
+  if (new Date(order.expires_at).getTime() <= Date.now()) throw invalid('El tiempo para pagar esta reserva terminó.', 409);
+  if (Number(order.admin_coupon_funding || 0) > 0 && !(process.env.NODE_ENV === 'test' && process.env.STRIPE_FUNDED_COUPON_TEST === 'true' && connect.modeFromSecret() === 'test')) throw invalid('Los cupones financiados por Administración no admiten pago en línea por ahora.', 409);
+  if (!order.stripe_account_id) throw invalid('El comercio no tiene una cuenta de Stripe vinculada.', 409);
+
+  const connection = await connect.forStore(order.store_id);
+  if (String(connection.stripe_account_id) !== String(order.stripe_account_id) || !connect.accountReady(connection)) {
+    throw invalid('La cuenta de cobro del comercio necesita una actualización.', 409);
+  }
+
+  const quote = connect.quote(order.total);
+  if (Number(order.platform_fee_cents) !== quote.platformFeeCents) {
+    throw invalid('El importe de la comisión no coincide con la reserva. Crea una nueva reserva.', 409);
+  }
+
+  const customerId = order.stripe_customer_id
+    || await connect.ensureCustomer(req.user.id, order.stripe_account_id, order.email);
+  let intent = null;
+  if (order.stripe_payment_intent_id) {
+    try {
+      intent = await connect.stripe().paymentIntents.retrieve(
+        order.stripe_payment_intent_id,
+        {},
+        { stripeAccount: order.stripe_account_id }
+      );
+    } catch (error) {
+      throw connect.safeProviderError(error, 'No se pudo recuperar el intento de pago. Intenta de nuevo.');
+    }
+    if (intent.status === 'canceled') throw invalid('El intento de pago anterior se canceló. Vuelve a crear la reserva.', 409);
+  } else {
+    const params = {
+      amount: quote.amountCents,
+      currency: 'mxn',
+      customer: customerId,
+      payment_method_types: ['card'],
+      description: 'Reserva DeliCrunch DC-' + String(order.id),
+      receipt_email: order.email || undefined,
+      metadata: {
+        order_id: String(order.id),
+        user_id: String(req.user.id),
+        store_id: String(order.store_id),
+        external_reference: order.external_reference,
+      },
+      application_fee_amount: quote.platformFeeCents,
+    };
+    if (order.save_payment_method === true) params.setup_future_usage = 'off_session';
+    try {
+      intent = await connect.stripe().paymentIntents.create(params, {
+        stripeAccount: order.stripe_account_id,
+        idempotencyKey: 'delicrunch-order-' + String(order.id) + '-direct-v1',
+      });
+    } catch (error) {
+      throw connect.safeProviderError(error, 'Stripe no pudo iniciar el pago. Intenta de nuevo.');
+    }
+  }
+
+  const saved = await pool.query(
+    "UPDATE public.checkout_sessions SET stripe_customer_id=$2,stripe_payment_intent_id=$3,payment_id=$3,platform_fee_cents=$4,payment_channel=$5,state=$6,updated_at=NOW() WHERE order_id=$1 AND state<>'expired' AND expires_at>NOW() RETURNING order_id",
+    [order.id, customerId, intent.id, quote.platformFeeCents, 'stripe_card', intent.status === 'succeeded' ? 'paid' : intent.status]
+  );
+  if (!saved.rows.length) {
+    if (intent.status !== 'succeeded') {
+      await connect.stripe().paymentIntents.cancel(intent.id, {}, { stripeAccount: order.stripe_account_id }).catch(() => {});
+    } else {
+      await reconcilePaymentIntent(intent, order.stripe_account_id);
+    }
+    throw invalid('El tiempo para pagar esta reserva terminó.', 409);
+  }
+
+  if (intent.status === 'succeeded') await reconcilePaymentIntent(intent, order.stripe_account_id);
+  const isWeb = req.body && req.body.surface === 'web';
+  const [ephemeralKey, customerSession] = await Promise.all([
+    isWeb ? Promise.resolve(null) : connect.createEphemeralKey(customerId, order.stripe_account_id),
+    isWeb ? connect.createCustomerSession(customerId, order.stripe_account_id, order.save_payment_method === true) : Promise.resolve(null),
+  ]);
+  return res.json({
+    clientSecret: intent.client_secret,
+    customerId,
+    customerEphemeralKeySecret: ephemeralKey && ephemeralKey.secret,
+    customerSessionClientSecret: customerSession && customerSession.client_secret,
+    stripeAccountId: order.stripe_account_id,
+    publishableKey: process.env.STRIPE_PUBLISHABLE_KEY,
+    alreadyPaid: intent.status === 'succeeded',
+    amount: Number(order.total),
+    currency: 'MXN',
+    savePaymentMethod: order.save_payment_method === true,
+  });
+}));
+
+router.post('/orders/:id/sync', protect, handle(async (req, res) => {
+  connect.assertEnabled();
+  const result = await pool.query(
+    'SELECT cs.stripe_account_id,cs.stripe_payment_intent_id FROM public.checkout_sessions cs JOIN public.orders o ON o.id=cs.order_id WHERE cs.order_id=$1 AND cs.user_id=$2 AND o.metodo_pago=$3',
+    [req.params.id, req.user.id, 'stripe']
+  );
+  const session = result.rows[0];
+  if (!session) return res.sendStatus(404);
+  if (session.stripe_payment_intent_id) {
+    let intent;
+    try {
+      intent = await connect.stripe().paymentIntents.retrieve(
+        session.stripe_payment_intent_id,
+        {},
+        { stripeAccount: session.stripe_account_id }
+      );
+    } catch (error) {
+      throw connect.safeProviderError(error, 'No se pudo consultar Stripe. Intenta de nuevo.');
+    }
+    await reconcilePaymentIntent(intent, session.stripe_account_id);
+  }
+  const current = await pool.query(
+    'SELECT dc_payment_state,estado FROM public.orders WHERE id=$1 AND user_id=$2',
+    [req.params.id, req.user.id]
+  );
+  return res.json({ ok: true, ...(current.rows[0] || {}) });
+}));
+
+router.get('/cards', protect, handle(async (req, res) => {
+  if (!connect.configured()) return res.json({ cards: [], enabled: false });
+  if (!req.query.storeId) return res.json({ cards: [], enabled: false, selectStore: true });
+  let account;
+  try {
+    account = await connect.forStore(req.query.storeId);
+  } catch (error) {
+    return res.json({ cards: [], enabled: false, reason: error.message });
+  }
+  if (!connect.accountReady(account)) return res.json({ cards: [], enabled: false, reason: 'El comercio todavía no puede recibir pagos.' });
+  const customerId = await getCustomerLink(req.user.id, account.stripe_account_id);
+  if (!customerId) return res.json({ cards: [], enabled: true });
+  try {
+    const list = await connect.stripe().paymentMethods.list(
+      { customer: customerId, type: 'card' },
+      { stripeAccount: account.stripe_account_id }
+    );
+    return res.json({ enabled: true, cards: customerPaymentMethods(list) });
+  } catch (error) {
+    throw connect.safeProviderError(error, 'No se pudieron consultar las tarjetas guardadas.');
+  }
+}));
+
+router.post('/card-setup', protect, handle(async (req, res) => {
+  connect.assertEnabled();
+  if (!req.body || !req.body.storeId) throw invalid('Selecciona el comercio para guardar una tarjeta.');
+  const account = await connect.forStore(req.body.storeId);
+  if (!connect.accountReady(account)) throw invalid('El comercio todavía no puede recibir pagos.', 409);
+  const user = await pool.query('SELECT email FROM public.users WHERE id=$1', [req.user.id]);
+  const customerId = await connect.ensureCustomer(req.user.id, account.stripe_account_id, user.rows[0] && user.rows[0].email);
+  const isWeb = req.body.surface === 'web';
+  const [ephemeralKey, customerSession] = await Promise.all([
+    isWeb ? Promise.resolve(null) : connect.createEphemeralKey(customerId, account.stripe_account_id),
+    isWeb ? connect.createCustomerSession(customerId, account.stripe_account_id, true) : Promise.resolve(null),
+  ]);
+  let setupIntent;
+  try {
+    setupIntent = await connect.stripe().setupIntents.create({
+      customer: customerId,
+      usage: 'off_session',
+      payment_method_types: ['card'],
+      metadata: {
+        delicrunch_user_id: String(req.user.id),
+        store_id: String(req.body.storeId),
+      },
+    }, {
+      stripeAccount: account.stripe_account_id,
+      idempotencyKey: 'delicrunch-card-setup-' + crypto.randomUUID(),
+    });
+  } catch (error) {
+    throw connect.safeProviderError(error, 'Stripe no pudo preparar el guardado seguro de la tarjeta.');
+  }
+  return res.json({
+    setupIntentClientSecret: setupIntent.client_secret,
+    customerId,
+    customerEphemeralKeySecret: ephemeralKey && ephemeralKey.secret,
+    customerSessionClientSecret: customerSession && customerSession.client_secret,
+    stripeAccountId: account.stripe_account_id,
+    publishableKey: process.env.STRIPE_PUBLISHABLE_KEY,
+  });
+}));
+
+router.delete('/cards/:id', protect, handle(async (req, res) => {
+  if (!/^[a-zA-Z0-9_]+$/.test(String(req.params.id || '')) || !req.query.storeId) throw invalid('Tarjeta o comercio no válido.');
+  const account = await connect.forStore(req.query.storeId);
+  const customerId = await getCustomerLink(req.user.id, account.stripe_account_id);
+  if (!customerId) return res.sendStatus(404);
+  try {
+    const method = await connect.stripe().paymentMethods.retrieve(
+      req.params.id,
+      {},
+      { stripeAccount: account.stripe_account_id }
+    );
+    if (method.customer !== customerId) return res.sendStatus(404);
+    await connect.stripe().paymentMethods.detach(
+      req.params.id,
+      {},
+      { stripeAccount: account.stripe_account_id }
+    );
+    return res.json({ ok: true });
+  } catch (error) {
+    if (error && error.statusCode) throw error;
+    throw connect.safeProviderError(error, 'No se pudo eliminar la tarjeta guardada.');
+  }
+}));
+
+router.post('/webhook', async (req, res) => {
+  if (!process.env.STRIPE_SECRET_KEY || !process.env.STRIPE_WEBHOOK_SECRET || !req.rawBody) return res.sendStatus(400);
+  let event;
+  try {
+    event = connect.stripe().webhooks.constructEvent(
+      req.rawBody,
+      req.headers['stripe-signature'],
+      process.env.STRIPE_WEBHOOK_SECRET
+    );
+  } catch (_error) {
+    return res.status(400).send('Firma de Stripe inválida.');
+  }
+
+  if (Boolean(event.livemode) !== (connect.modeFromSecret() === 'live')) return res.status(400).send('Ambiente de Stripe incorrecto.');
+
+  try {
+    if (event.id) {
+      const existing = await pool.query('SELECT event_id FROM public.stripe_webhook_events WHERE event_id=$1', [event.id]);
+      if (existing.rows.length) return res.sendStatus(200);
+    }
+
+    if (event.type === 'account.updated') {
+      await connect.updateConnectedAccount(event.data.object, event.livemode);
+    } else if (event.type === 'payment_intent.succeeded'
+      || event.type === 'payment_intent.payment_failed'
+      || event.type === 'payment_intent.canceled') {
+      if (!event.account) return res.sendStatus(400);
+      await reconcilePaymentIntent(event.data.object, event.account, event.id);
+    } else if (event.type === 'charge.refunded') {
+      const charge = event.data.object;
+      const paymentIntentId = typeof charge.payment_intent === 'string'
+        ? charge.payment_intent
+        : charge.payment_intent && charge.payment_intent.id;
+      if (event.account && paymentIntentId) {
+        const client = await pool.connect();
+        try {
+          await client.query('BEGIN');
+          const session = await client.query(
+            'SELECT o.id,o.estado,o.coupon_id FROM public.orders o JOIN public.checkout_sessions cs ON cs.order_id=o.id WHERE cs.stripe_payment_intent_id=$1 AND cs.stripe_account_id=$2 FOR UPDATE OF o,cs',
+            [paymentIntentId, event.account]
+          );
+          if (session.rows[0]) {
+            const order = session.rows[0];
+            const state = charge.refunded ? 'refunded' : 'partially_refunded';
+            await client.query("UPDATE public.stripe_reconciliation_evidence SET invalidated_at=COALESCE(invalidated_at,NOW()),invalidation_reason=COALESCE(invalidation_reason,'refund') WHERE order_id=$1 AND invalidated_at IS NULL",[order.id]);
+            // Only an unfulfilled reservation owns stock. Canceled orders may have
+            // already released it, and collected orders must never be restocked.
+            if (charge.refunded && ['pendiente','confirmado','en_preparacion','preparando','listo'].includes(order.estado)) {
+              await client.query('UPDATE public.products p SET cantidad_disponible=p.cantidad_disponible+oi.cantidad FROM public.order_items oi WHERE oi.order_id=$1 AND oi.product_id=p.id', [order.id]);
+              if (order.coupon_id) await client.query("UPDATE public.user_coupons SET status=CASE WHEN expires_at>NOW() THEN 'active' ELSE 'expired' END,used_at=NULL,used_in_order_id=NULL WHERE id=$1 AND used_in_order_id=$2", [order.coupon_id, order.id]);
+              await client.query("UPDATE public.orders SET estado='cancelado' WHERE id=$1", [order.id]);
+            }
+            await client.query("UPDATE public.orders SET dc_payment_state=$2,updated_at=NOW() WHERE id=$1 AND (dc_payment_state<>'refunded' OR $2='refunded')", [order.id, state]);
+            await client.query("UPDATE public.checkout_sessions SET state=$2,updated_at=NOW() WHERE order_id=$1 AND (state<>'refunded' OR $2='refunded')", [order.id, state]);
+          }
+          await client.query('COMMIT');
+        } catch (error) {
+          await client.query('ROLLBACK');
+          throw error;
+        } finally { client.release(); }
+      }
+    } else if (event.type.startsWith('charge.dispute.')) {
+      const dispute=event.data.object;
+      const chargeId=typeof dispute.charge==='string'?dispute.charge:dispute.charge?.id;
+      if(event.account && chargeId){
+        const charge=await connect.stripe().charges.retrieve(chargeId,{}, {stripeAccount:event.account});
+        const paymentIntentId=typeof charge.payment_intent==='string'?charge.payment_intent:charge.payment_intent?.id;
+        if(paymentIntentId){
+          const client=await pool.connect();
+          try{
+            await client.query('BEGIN');
+            const session=await client.query('SELECT o.id FROM public.orders o JOIN public.checkout_sessions cs ON cs.order_id=o.id WHERE cs.stripe_payment_intent_id=$1 AND cs.stripe_account_id=$2 FOR UPDATE OF o,cs',[paymentIntentId,event.account]);
+            if(session.rows[0]){
+              await client.query('INSERT INTO public.stripe_dispute_guard(order_id,first_event_id) VALUES($1,$2) ON CONFLICT(order_id) DO NOTHING',[session.rows[0].id,event.id]);
+              if (event.id && typeof dispute.id==='string' && dispute.id) await client.query('INSERT INTO public.stripe_dispute_audit(event_id,order_id,stripe_account_id,dispute_id,event_type,dispute_status,stripe_created_at) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(event_id) DO NOTHING',[event.id,session.rows[0].id,event.account,dispute.id,event.type,typeof dispute.status==='string'?dispute.status:null,Number.isSafeInteger(event.created)?event.created:null]);
+              await client.query("UPDATE public.stripe_reconciliation_evidence SET invalidated_at=COALESCE(invalidated_at,NOW()),invalidation_reason=COALESCE(invalidation_reason,'dispute') WHERE order_id=$1 AND invalidated_at IS NULL",[session.rows[0].id]);
+            }
+            await client.query('COMMIT');
+          }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+        }
+      }
+    }
+
+    if (event.id) {
+      await pool.query(
+        'INSERT INTO public.stripe_webhook_events(event_id,event_type) VALUES($1,$2) ON CONFLICT(event_id) DO NOTHING',
+        [event.id, event.type]
+      );
+    }
+    return res.sendStatus(200);
+  } catch (error) {
+    console.error('Stripe webhook processing failed', {
+      eventId: event.id,
+      type: event.type,
+      message: error && error.message ? error.message : 'unknown',
+    });
+    return res.sendStatus(500);
+  }
+});
+
+module.exports = router;
+module.exports.reconcilePaymentIntent = reconcilePaymentIntent;

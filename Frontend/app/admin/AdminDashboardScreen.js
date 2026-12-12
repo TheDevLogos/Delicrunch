@@ -133,7 +133,7 @@ const AdminDashboardScreen = () => {
           id: o.id,
           type: 'order',
           title: `Pedido #${o.id}`,
-          subtitle: `${formatPrice(o.total)} - ${o.estado || 'pendiente'}`,
+          subtitle: `${formatPrice(o.total)} - ${o.dispute_review_required ? 'pago en disputa' : (o.estado || 'pendiente')}`,
           time: new Date(o.created_at).toLocaleString('es-MX', {
             hour: '2-digit',
             minute: '2-digit',

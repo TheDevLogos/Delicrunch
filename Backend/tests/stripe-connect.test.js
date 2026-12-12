@@ -1,0 +1,23 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+process.env.SUPABASE_URL ||= 'https://example.supabase.co';
+process.env.SUPABASE_SERVICE_KEY ||= 'test-service-key';
+const connect=require('../services/stripeConnect');
+test('Direct charge split takes 20 percent and leaves 80 percent on the merchant balance',()=>{const quote=connect.quote(75);assert.equal(quote.amountCents,7500);assert.equal(quote.platformFeeCents,1500);assert.equal(quote.sellerGrossCents,6000);assert.equal(quote.platformPercent,20);});
+test('Direct charge split rounds cents and enforces the MXN minimum',()=>{const quote=connect.quote(10.03);assert.equal(quote.amountCents,1003);assert.equal(quote.platformFeeCents,201);assert.equal(quote.sellerGrossCents,802);assert.throws(()=>connect.quote(9.99),/mínimo de \$10 MXN/);assert.throws(()=>connect.quote(0),/no es válido/);});
+test('Stripe keys must match test or live mode and activation remains opt-in',()=>{const previous={enabled:process.env.STRIPE_ENABLED,secret:process.env.STRIPE_SECRET_KEY,publishable:process.env.STRIPE_PUBLISHABLE_KEY,webhook:process.env.STRIPE_WEBHOOK_SECRET};try{process.env.STRIPE_ENABLED='false';process.env.STRIPE_SECRET_KEY='sk_test_unit';process.env.STRIPE_PUBLISHABLE_KEY='pk_test_unit';process.env.STRIPE_WEBHOOK_SECRET='whsec_unit';assert.equal(connect.configured(),false);process.env.STRIPE_ENABLED='true';assert.equal(connect.configured(),true);process.env.STRIPE_PUBLISHABLE_KEY='pk_live_wrong';assert.equal(connect.configured(),false);}finally{for(const [key,value] of [['STRIPE_ENABLED',previous.enabled],['STRIPE_SECRET_KEY',previous.secret],['STRIPE_PUBLISHABLE_KEY',previous.publishable],['STRIPE_WEBHOOK_SECRET',previous.webhook]])if(value===undefined)delete process.env[key];else process.env[key]=value;}});
+test('new merchant accounts use Accounts v2 with platform fees and Stripe loss responsibility',async()=>{
+ const old={enabled:process.env.STRIPE_ENABLED,secret:process.env.STRIPE_SECRET_KEY,public:process.env.STRIPE_PUBLISHABLE_KEY,webhook:process.env.STRIPE_WEBHOOK_SECRET};
+ Object.assign(process.env,{STRIPE_ENABLED:'true',STRIPE_SECRET_KEY:'sk_test_unit',STRIPE_PUBLISHABLE_KEY:'pk_test_unit',STRIPE_WEBHOOK_SECRET:'whsec_unit'});
+ const sdk=connect.stripe(),create=sdk.v2.core.accounts.create,retrieve=sdk.accounts.retrieve;let params,options;
+ sdk.v2.core.accounts.create=async(p,o)=>{params=p;options=o;return {id:'acct_v2_fixture',livemode:false};};
+ sdk.accounts.retrieve=async id=>({id,charges_enabled:false,payouts_enabled:false,details_submitted:false});
+ const db={query:async(sql,args)=>({rows:sql.startsWith('INSERT')?[{store_id:5,stripe_account_id:args[1],livemode:args[2]}]:[]})};
+ try{const saved=await connect.createConnectedAccount({id:5,nombre_comercio:'QA'},{email:'qa@example.com'},db);assert.equal(params.defaults.responsibilities.fees_collector,'application');assert.equal(params.defaults.responsibilities.losses_collector,'stripe');assert.equal(params.dashboard,'none');assert.equal(params.identity.country,'mx');assert.equal(options.apiVersion,'2026-11-18.endive');assert.equal(saved.stripe_account_id,'acct_v2_fixture');assert.equal(saved.livemode,false);}finally{sdk.v2.core.accounts.create=create;sdk.accounts.retrieve=retrieve;for(const [key,value] of [['STRIPE_ENABLED',old.enabled],['STRIPE_SECRET_KEY',old.secret],['STRIPE_PUBLISHABLE_KEY',old.public],['STRIPE_WEBHOOK_SECRET',old.webhook]])if(value===undefined)delete process.env[key];else process.env[key]=value;}
+});
+test('web checkout without card saving omits the incompatible save usage parameter',async()=>{
+ const previous=process.env.STRIPE_SECRET_KEY;process.env.STRIPE_SECRET_KEY='sk_test_unit';
+ const sdk=connect.stripe(),original=sdk.customerSessions.create;const calls=[];
+ sdk.customerSessions.create=async(p,o)=>{calls.push({p,o});if(p.components.payment_element.features.payment_method_save==='disabled'&&'payment_method_save_usage' in p.components.payment_element.features)throw Error('Stripe rejects save_usage when saving disabled');return {id:'css_fixture'};};
+ try{await connect.createCustomerSession('cus_fixture','acct_fixture',false);await connect.createCustomerSession('cus_fixture','acct_fixture',true);assert.equal(calls[0].p.components.payment_element.features.payment_method_save,'disabled');assert.equal(calls[1].p.components.payment_element.features.payment_method_save_usage,'off_session');assert.equal(calls[0].o.stripeAccount,'acct_fixture');}finally{sdk.customerSessions.create=original;if(previous===undefined)delete process.env.STRIPE_SECRET_KEY;else process.env.STRIPE_SECRET_KEY=previous;}
+});

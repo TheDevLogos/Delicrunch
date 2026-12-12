@@ -1,3 +1,4 @@
+import { canShowPickupCode, stripeRefundMessage } from '../services/stripeOrderState';
 import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
 import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 import OrderConversation from '../components/OrderConversation';
@@ -288,11 +289,12 @@ const OrderDetailScreen = () => {
           </View>
           <View style={styles.statusInfo}>
             <Text style={[styles.statusLabel, { color: statusInfo.color }]}>
-              {statusInfo.label}
+              {stripeRefundMessage(order)?.title || statusInfo.label}
             </Text>
+            {!!order.dispute_review_required && <Text>Administración está revisando el pago. La recogida permanece suspendida.</Text>}
             {order.flash_deal&&<View style={{backgroundColor:'#fff0dc',padding:16,borderRadius:16,marginBottom:14}}><Text style={{fontWeight:'900',color:COLORS.primary}}>⚡ Flash Deal · +75% XP</Text><Text>Bonificación válida al recoger y verificar la entrega{order.xp_preview?.totalXP?` · ${order.xp_preview.totalXP} XP estimados`:''}.</Text></View>}
         {!merchant&&<CheckoutActions order={order} onRefresh={() => fetchOrderDetails(false)}/>}
-            {order.codigo_recogida && order.estado!=='pendiente' && order.estado!=='cancelado' && (
+            {canShowPickupCode(order) && (
               <View style={styles.pickupCodeRow}>
                 <Text style={styles.pickupCodeLabel}>Código:</Text>
                 <Text style={styles.pickupCode}>{order.codigo_recogida}</Text>
@@ -301,7 +303,7 @@ const OrderDetailScreen = () => {
           </View>
         </View>
 
-        {order.fecha_recogida_programada&&<View style={{backgroundColor:COLORS.primarySoft,padding:18,borderRadius:16,marginBottom:16}}><Text style={{fontWeight:'800',fontSize:17,color:COLORS.primaryDark}}>Tu horario de recogida</Text><Text style={{fontSize:17,color:COLORS.text,marginTop:6}}>{new Date(order.fecha_recogida_programada).toLocaleString('es-MX',{timeZone:'America/Chihuahua',dateStyle:'medium',timeStyle:'short'})}</Text><Text style={{color:COLORS.textSecondary,marginTop:5}}>Hora de Delicias · presenta tu código al llegar</Text></View>}
+        {order.fecha_recogida_programada&&<View style={{backgroundColor:COLORS.primarySoft,padding:18,borderRadius:16,marginBottom:16}}><Text style={{fontWeight:'800',fontSize:17,color:COLORS.primaryDark}}>Tu horario de recogida</Text><Text style={{fontSize:17,color:COLORS.text,marginTop:6}}>{new Date(order.fecha_recogida_programada).toLocaleString('es-MX',{timeZone:'America/Chihuahua',dateStyle:'medium',timeStyle:'short'})}</Text><Text style={{color:COLORS.textSecondary,marginTop:5}}>{canShowPickupCode(order) ? 'Hora de Delicias · presenta tu código al llegar' : 'Hora de Delicias'}</Text></View>}
         {/* Store Info */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Tienda</Text>

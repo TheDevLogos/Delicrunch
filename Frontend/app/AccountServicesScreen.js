@@ -1,39 +1,225 @@
-import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
-import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
+import { AppView as View, AppScrollView as ScrollView, AppTouchableOpacity as TouchableOpacity } from '../theme/runtime';
+import { createAppStyles, withAppTheme, AppText as Text } from '../theme/runtime';
 import MarketingPreferences from '../components/MarketingPreferences';
-import React,{useCallback,useState} from 'react';
-import { ActivityIndicator, Alert, AppState, Linking, Platform, Switch } from 'react-native';
-import {useFocusEffect} from '@react-navigation/native';
+import React, { useCallback, useState } from 'react';
+import { ActivityIndicator, Alert, AppState, Platform, Switch } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import api from '../services/api';
-import {registerDevice,disableDevice} from '../services/devicePush';
-import {emitNewOrder} from '../services/orderEvents';
-import {COLORS} from '../src/constants/theme';
-function AccountServicesScreen({navigation}){
- const [prefs,setPrefs]=useState(null),[cards,setCards]=useState([]),[enabled,setEnabled]=useState(false),[busy,setBusy]=useState(false),[account,setAccount]=useState(null),[cardError,setCardError]=useState(''),[error,setError]=useState('');
- const [seller,setSeller]=useState(null),[sellerError,setSellerError]=useState(''),[stores,setStores]=useState([]),[storeId,setStoreId]=useState(null),[splitMode,setSplitMode]=useState(false);
- const load=useCallback(async()=>{
- const [a,b,c,d,e]=await Promise.allSettled([api.get('/notifications/preferences'),api.get('/checkout/cards',{params:{storeId}}),api.get('/checkout/account'),api.get('/seller-payments/status'),api.get('/checkout/sellers')]);
- if(d.status==='fulfilled'){setSeller(d.value.data);setSellerError('');}else setSellerError('No se pudo consultar la cuenta de cobro.');
- if(e.status==='fulfilled'){setStores(e.value.data.stores||[]);setSplitMode(e.value.data.split);}
- if(a.status==='fulfilled'){setPrefs(a.value.data);setError('');}else setError('No se pudieron cargar tus preferencias. Reintenta.');
- if(b.status==='fulfilled'){setCards(b.value.data.cards||[]);setEnabled(b.value.data.enabled);setCardError(b.value.data.reason||'');}else setCardError(b.reason.response?.data?.msg||'No pudimos consultar tus tarjetas.');
- if(c.status==='fulfilled')setAccount(c.value.data);else setAccount({verified:false,message:c.reason.response?.data?.msg||'No pudimos verificar Mercado Pago.'});
- },[storeId]);
- useFocusEffect(useCallback(()=>{load();const sub=AppState.addEventListener('change',state=>{if(state==='active')load();});return()=>sub.remove();},[load]));
- const toggle=async(key,value)=>{if(busy)return;setBusy(true);try{if(key==='push_enabled'&&value){if(!await registerDevice(true))throw Error(Platform.OS==='web'?'Activa push desde la app Android o iOS.':'Permite las notificaciones en los ajustes del dispositivo.');}const next={...prefs,[key]:value};await api.put('/notifications/preferences',next);if(key==='push_enabled'&&!value)await disableDevice();setPrefs(next);emitNewOrder();}catch(e){Alert.alert('No se pudo cambiar',e.response?.data?.msg||e.message);}finally{setBusy(false);}};
- const testPush=async()=>{setBusy(true);try{if(Platform.OS==='web')throw Error('Haz esta prueba desde la app Android o iOS.');await registerDevice(false);await api.post('/notifications/test-push');emitNewOrder();Alert.alert('Prueba en cola','Revisa la campana y las notificaciones del dispositivo.');}catch(e){Alert.alert('Notificaciones',e.response?.data?.msg||e.message);}finally{setBusy(false);}};
- const add=async()=>{setBusy(true);try{const {data}=await api.post('/checkout/card-form',{storeId});navigation.navigate('SecureCard',{url:data.url});}catch(e){Alert.alert('Tarjetas',e.response?.data?.msg||'No se pudo abrir el formulario seguro.');}finally{setBusy(false);}};
- const remove=id=>Alert.alert('Eliminar tarjeta','Se eliminará de tu perfil de pagos en DeliCrunch.',[{text:'Conservar',style:'cancel'},{text:'Eliminar',style:'destructive',onPress:async()=>{setBusy(true);try{await api.delete(`/checkout/cards/${id}`,{params:{storeId}});await load();}catch(e){Alert.alert('Error','No se pudo eliminar la tarjeta.');}finally{setBusy(false);}}}]);
- const connectSeller=async()=>{setBusy(true);try{const {data}=await api.post('/seller-payments/connect');await Linking.openURL(data.url);}catch(e){Alert.alert('Cuenta de cobro',e.response?.data?.msg||'No se pudo iniciar la vinculación.');}finally{setBusy(false);}};
- const disconnectSeller=()=>Alert.alert('Desvincular cobros','Las reservas ya iniciadas conservan su seguimiento de pago.',[{text:'Cancelar',style:'cancel'},{text:'Desvincular',style:'destructive',onPress:async()=>{setBusy(true);try{await api.post('/seller-payments/disconnect');await load();}catch(e){Alert.alert('Cuenta de cobro','No se pudo desvincular.');}finally{setBusy(false);}}}]);
- return <ScrollView contentContainerStyle={s.root}><Text style={s.title}>A tu manera</Text><Text style={s.copy}>Elige cómo recibir novedades y administra tus tarjetas.</Text>{Boolean(error)&&<Text style={{color:COLORS.error}}>{error}</Text>}
- <View style={s.card}><Text style={s.heading}>Avisos</Text>{prefs?[
- ['inbox_enabled','Novedades en mi bandeja'],['promotions_enabled','Promociones y ofertas'],['push_enabled','Notificaciones push en dispositivos']].map(([key,label])=><View key={key} style={s.row}><Text style={s.label}>{label}</Text><Switch accessibilityLabel={label} value={prefs[key]} disabled={busy} onValueChange={v=>toggle(key,v)} trackColor={{true:COLORS.primary}}/></View>):<ActivityIndicator/>}<Text style={s.copy}>Los avisos necesarios sobre pedidos y datos pendientes permanecen en la bandeja.</Text><TouchableOpacity style={s.button} disabled={busy||!prefs?.push_enabled} onPress={testPush}><Text style={s.action}>Probar notificaciones en este dispositivo</Text></TouchableOpacity><TouchableOpacity style={s.button} onPress={()=>navigation.navigate('Notifications')}><Text style={s.action}>Abrir bandeja</Text></TouchableOpacity></View>
- <MarketingPreferences promotionsEnabled={prefs?.promotions_enabled}/>{seller?.merchant&&<View style={s.card}><Text style={s.heading}>Cobros de mi comercio</Text><Text style={s.copy}>Sin cupones: 82% para tu comercio. Con promociones de Administración, la comisión se calcula sobre el precio previo al cupón y el reintegro posterior de la promoción descuenta el 18%. La tarifa e impuestos de Mercado Pago se absorben dentro de la comisión.</Text><Text style={s.copy}>La cuenta vinculada recibe tus ventas. Las tarjetas de esta sección se usan para compras; no son cuentas para recibir depósitos.</Text><Text style={s.copy}>{seller.connected?'Cuenta de cobro vinculada.':'Vincula tu cuenta de vendedor para recibir tus ventas.'} {!seller.splitEnabled?'El reparto está pendiente de validación.':''}</Text><TouchableOpacity disabled={busy||!seller.configured} style={s.button} onPress={seller.connected?disconnectSeller:connectSeller}><Text style={s.action}>{seller.connected?'Desvincular cuenta de cobro':'Vincular cuenta para recibir ventas'}</Text></TouchableOpacity>{!seller.configured&&<Text style={s.copy}>La vinculación estará disponible al completar la configuración de Mercado Pago.</Text>}</View>}{Boolean(sellerError)&&<Text style={s.copy}>{sellerError}</Text>}
- <View style={s.card}><Text style={s.heading}>Tu cuenta de Mercado Pago</Text><Text style={s.copy}>{account?.sandbox?'Ambiente de prueba · no uses tarjetas reales.':'Paga con tu cuenta de Mercado Pago desde una reserva.'}</Text><Text style={s.copy}>{account?.message||'Comprobando conexión…'}</Text><TouchableOpacity style={s.button} accessibilityRole="button" onPress={()=>Linking.openURL('https://www.mercadopago.com.mx/')}><Text style={s.action}>Abrir mi cuenta de Mercado Pago</Text></TouchableOpacity><Text style={s.copy}>Al pagar un pack, elige Mercado Pago e inicia sesión allí. DeliCrunch no guarda tu contraseña ni importa tus tarjetas personales de esa cuenta.</Text></View>
- <View style={s.card}><Text style={s.heading}>Tarjetas guardadas en DeliCrunch</Text>{splitMode&&<View><Text style={s.copy}>Selecciona el comercio. Tus tarjetas guardadas se administran por cuenta de cobro.</Text>{stores.map(store=><TouchableOpacity key={store.id} disabled={busy} style={s.button} accessibilityRole="radio" accessibilityState={{selected:String(storeId)===String(store.id)}} onPress={()=>{setCards([]);setEnabled(false);setStoreId(store.id);}}><Text style={s.action}>{String(storeId)===String(store.id)?"● ":"○ "}{store.nombre_comercio}</Text></TouchableOpacity>)}{!stores.length&&<Text style={s.copy}>Aún no hay comercios vinculados.</Text>}</View>}{Boolean(cardError)&&<Text style={{color:COLORS.error}}>{cardError}</Text>}<Text style={s.copy}>Mercado Pago guarda tu tarjeta. Para pagar se solicitará el código de seguridad.</Text>{cards.map(c=><View key={c.id} style={s.row}><Text style={s.label}>{c.payment_method?.name} •••• {c.last_four_digits}\n{c.expiration_month}/{c.expiration_year}</Text><TouchableOpacity disabled={busy} onPress={()=>remove(c.id)}><Text style={s.action}>Eliminar</Text></TouchableOpacity></View>)}{!cards.length&&<Text style={s.copy}>{enabled?'Aún no tienes tarjetas guardadas.':'Guardar tarjetas requiere autorización de Mercado Pago para esta cuenta.'}</Text>}<TouchableOpacity disabled={busy||!enabled} style={[s.button,{opacity:enabled?1:0.5}]} onPress={add}><Text style={s.action}>Agregar tarjeta con Mercado Pago</Text></TouchableOpacity><TouchableOpacity style={s.button} onPress={load}><Text style={s.action}>Actualizar tarjetas</Text></TouchableOpacity></View>
- </ScrollView>;
+import { registerDevice, disableDevice } from '../services/devicePush';
+import { emitNewOrder } from '../services/orderEvents';
+import { COLORS } from '../src/constants/theme';
+
+function AccountServicesScreen({ navigation }) {
+  const [prefs, setPrefs] = useState(null);
+  const [cards, setCards] = useState([]);
+  const [cardsEnabled, setCardsEnabled] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [cardError, setCardError] = useState('');
+  const [cardAction, setCardAction] = useState(null);
+  const [error, setError] = useState('');
+  const [seller, setSeller] = useState(null);
+  const [sellerError, setSellerError] = useState('');
+  const [stores, setStores] = useState([]);
+  const [storeId, setStoreId] = useState(null);
+
+  const load = useCallback(async () => {
+    const [preferencesResult, cardsResult, sellerResult, storesResult] = await Promise.allSettled([
+      api.get('/notifications/preferences'),
+      api.get('/checkout/cards', { params: { storeId } }),
+      api.get('/seller-payments/status'),
+      api.get('/checkout/sellers'),
+    ]);
+
+    if (preferencesResult.status === 'fulfilled') {
+      setPrefs(preferencesResult.value.data);
+      setError('');
+    } else {
+      setError('No se pudieron cargar tus preferencias. Reintenta.');
+    }
+
+    if (cardsResult.status === 'fulfilled') {
+      setCards(cardsResult.value.data.cards || []);
+      setCardsEnabled(Boolean(cardsResult.value.data.enabled));
+      setCardError(cardsResult.value.data.reason || '');
+    } else {
+      setCardError(cardsResult.reason.response?.data?.msg || 'No pudimos consultar tus tarjetas.');
+    }
+
+    if (sellerResult.status === 'fulfilled') {
+      setSeller(sellerResult.value.data);
+      setSellerError('');
+    } else {
+      setSellerError('No se pudo consultar la cuenta de cobro.');
+    }
+
+    if (storesResult.status === 'fulfilled') {
+      const availableStores = storesResult.value.data.stores || [];
+      setStores(availableStores);
+      if (!storeId && availableStores[0]) setStoreId(availableStores[0].id);
+    }
+  }, [storeId]);
+
+  useFocusEffect(useCallback(() => {
+    load();
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') load();
+    });
+    return () => sub.remove();
+  }, [load]));
+
+  const toggle = async (key, value) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (key === 'push_enabled' && value) {
+        if (!await registerDevice(true)) {
+          throw Error(Platform.OS === 'web' ? 'Activa las notificaciones desde la app Android o iOS.' : 'Permite las notificaciones en los ajustes del dispositivo.');
+        }
+      }
+      const next = { ...prefs, [key]: value };
+      await api.put('/notifications/preferences', next);
+      if (key === 'push_enabled' && !value) await disableDevice();
+      setPrefs(next);
+      emitNewOrder();
+    } catch (e) {
+      Alert.alert('No se pudo cambiar', e.response?.data?.msg || e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const testPush = async () => {
+    setBusy(true);
+    try {
+      if (Platform.OS === 'web') throw Error('Haz esta prueba desde la app Android o iOS.');
+      await registerDevice(false);
+      await api.post('/notifications/test-push');
+      emitNewOrder();
+      Alert.alert('Prueba en cola', 'Revisa la campana y las notificaciones del dispositivo.');
+    } catch (e) {
+      Alert.alert('Notificaciones', e.response?.data?.msg || e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addCard = () => {
+    if (!storeId) return;
+    if (Platform.OS === 'web') { setCardAction({ kind: 'add', storeId }); return; }
+    Alert.alert(
+      'Guardar tarjeta',
+      'La tarjeta se vinculará de forma segura a Stripe y solo estará disponible para futuras compras que confirmes con este comercio.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Continuar', onPress: () => navigation.navigate('SecureCard', { storeId }) },
+      ]
+    );
+  };
+
+  const deleteCard = async (id, selectedStore) => {
+    setBusy(true); setCardError('');
+    try {
+      await api.delete('/checkout/cards/' + id, { params: { storeId: selectedStore } });
+      setCardAction(null);
+      await load();
+    } catch (_e) { setCardError('No se pudo eliminar la tarjeta. Intenta de nuevo.'); }
+    finally { setBusy(false); }
+  };
+  const removeCard = id => {
+    if (Platform.OS === 'web') { setCardAction({ kind: 'remove', id, storeId }); return; }
+    Alert.alert('Eliminar tarjeta', 'Se eliminará de tu perfil de pagos para este comercio.', [
+      { text: 'Conservar', style: 'cancel' },
+      { text: 'Eliminar', style: 'destructive', onPress: () => deleteCard(id, storeId) },
+    ]);
+  };
+
+  const openStripeConnect = () => navigation.navigate('StripeConnect');
+
+  return (
+    <ScrollView contentContainerStyle={s.root}>
+      <Text style={s.title}>A tu manera</Text>
+      <Text style={s.copy}>Elige cómo recibir novedades, administra tus tarjetas y configura los cobros de tu comercio.</Text>
+      {Boolean(error) && <Text style={{ color: COLORS.error }}>{error}</Text>}
+
+      <View style={s.card}>
+        <Text style={s.heading}>Avisos</Text>
+        {prefs ? [
+          ['inbox_enabled', 'Novedades en mi bandeja'],
+          ['promotions_enabled', 'Promociones y ofertas'],
+          ['push_enabled', 'Notificaciones push en dispositivos'],
+        ].map(([key, label]) => (
+          <View key={key} style={s.row}>
+            <Text style={s.label}>{label}</Text>
+            <Switch accessibilityLabel={label} value={prefs[key]} disabled={busy} onValueChange={value => toggle(key, value)} trackColor={{ true: COLORS.primary }} />
+          </View>
+        )) : <ActivityIndicator />}
+        <Text style={s.copy}>Los avisos necesarios sobre pedidos y datos pendientes permanecen en la bandeja.</Text>
+        <TouchableOpacity style={s.button} disabled={busy || !prefs?.push_enabled} onPress={testPush}><Text style={s.action}>Probar notificaciones en este dispositivo</Text></TouchableOpacity>
+        <TouchableOpacity style={s.button} onPress={() => navigation.navigate('Notifications')}><Text style={s.action}>Abrir bandeja</Text></TouchableOpacity>
+      </View>
+
+      <MarketingPreferences promotionsEnabled={prefs?.promotions_enabled} />
+
+      {seller?.merchant && (
+        <View style={s.card}>
+          <Text style={s.heading}>Cobros de mi comercio</Text>
+          <Text style={s.copy}>Con Stripe Connect Direct, el pago se procesa en la cuenta de tu comercio: 80% para el comercio y 20% para DeliCrunch. TheDevLogos absorbe la tarifa de procesamiento de Stripe.</Text>
+          <Text style={s.copy}>{seller.ready ? 'Tu cuenta está habilitada para recibir pagos.' : seller.connected ? 'Termina la verificación de tu cuenta para recibir pagos.' : 'Vincula una cuenta de Stripe para recibir pagos con tarjeta.'}</Text>
+          <Text style={s.copy}>Los depósitos siguen el calendario de pagos de Stripe y se abonan a la cuenta bancaria que registres ahí.</Text>
+          <TouchableOpacity disabled={busy || !seller.configured} style={s.button} onPress={openStripeConnect}>
+            <Text style={s.action}>{seller.connected ? 'Abrir configuración de Stripe' : 'Vincular cuenta de Stripe'}</Text>
+          </TouchableOpacity>
+          {!seller.configured && <Text style={s.copy}>La vinculación estará disponible cuando Administración termine la configuración de Stripe.</Text>}
+        </View>
+      )}
+      {Boolean(sellerError) && <Text style={s.error}>{sellerError}</Text>}
+
+      <View style={s.card}>
+        <Text style={s.heading}>Tarjetas guardadas</Text>
+        <Text style={s.copy}>Elige el comercio. Cada tarjeta se guarda bajo la cuenta de cobro de ese comercio.</Text>
+        {stores.map(store => (
+          <TouchableOpacity key={store.id} disabled={busy} style={s.button} accessibilityRole="radio" accessibilityState={{ selected: String(storeId) === String(store.id) }} onPress={() => { setCards([]); setCardsEnabled(false); setStoreId(store.id); }}>
+            <Text style={s.action}>{String(storeId) === String(store.id) ? '● ' : '○ '}{store.nombre_comercio}</Text>
+          </TouchableOpacity>
+        ))}
+        {!stores.length && <Text style={s.copy}>Aún no hay comercios habilitados para pagos con Stripe.</Text>}
+        {cardAction && <View style={s.card} accessibilityRole="alert">
+          <Text style={s.heading}>{cardAction.kind === 'add' ? 'Guardar tarjeta' : 'Eliminar tarjeta'}</Text>
+          <Text style={s.copy}>{cardAction.kind === 'add' ? 'La tarjeta se vinculará de forma segura a Stripe y solo estará disponible para futuras compras que confirmes con este comercio.' : 'Se eliminará de tu perfil de pagos para este comercio.'}</Text>
+          <TouchableOpacity disabled={busy} style={s.button} onPress={() => setCardAction(null)}><Text style={s.action}>Cancelar</Text></TouchableOpacity>
+          <TouchableOpacity disabled={busy} style={s.button} onPress={() => {
+            if (cardAction.kind === 'add') { const selectedStore = cardAction.storeId; setCardAction(null); navigation.navigate('SecureCard', { storeId: selectedStore }); }
+            else deleteCard(cardAction.id, cardAction.storeId);
+          }}><Text style={s.action}>{cardAction.kind === 'add' ? 'Continuar' : 'Confirmar eliminación'}</Text></TouchableOpacity>
+        </View>}
+        {Boolean(cardError) && <Text style={s.error}>{cardError}</Text>}
+        {cards.map(card => (
+          <View key={card.id} style={s.row}>
+            <Text style={s.label}>{card.brand} •••• {card.last4}{'\n'}{card.exp_month}/{card.exp_year}</Text>
+            <TouchableOpacity disabled={busy} onPress={() => removeCard(card.id)}><Text style={s.action}>Eliminar</Text></TouchableOpacity>
+          </View>
+        ))}
+        {!cards.length && <Text style={s.copy}>{cardsEnabled ? 'Aún no tienes tarjetas guardadas para este comercio.' : 'Las tarjetas aparecerán aquí después de vincular un comercio habilitado.'}</Text>}
+        <TouchableOpacity disabled={busy || !cardsEnabled || !storeId} style={[s.button, { opacity: cardsEnabled && storeId ? 1 : 0.5 }]} onPress={addCard}>
+          <Text style={s.action}>Agregar tarjeta con Stripe</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={s.button} onPress={load}><Text style={s.action}>Actualizar tarjetas</Text></TouchableOpacity>
+      </View>
+    </ScrollView>
+  );
 }
-const s=createAppStyles({root:{padding:20,gap:20,backgroundColor:COLORS.background},title:{fontSize:28,fontWeight:'900',color:COLORS.text},copy:{fontSize:15,lineHeight:22,color:COLORS.textSecondary,marginVertical:8},card:{backgroundColor:'#fff',padding:20,borderRadius:24},heading:{fontSize:20,fontWeight:'800',color:COLORS.text},row:{flexDirection:'row',gap:12,alignItems:'center',paddingVertical:14},label:{flex:1,fontSize:16,color:COLORS.text},button:{minHeight:48,justifyContent:'center',paddingVertical:12},action:{color:COLORS.primary,fontWeight:'700',fontSize:16}});
+
+const s = createAppStyles({
+  root: { padding: 20, gap: 20, backgroundColor: COLORS.background },
+  title: { fontSize: 28, fontWeight: '900', color: COLORS.text },
+  copy: { fontSize: 15, lineHeight: 22, color: COLORS.textSecondary, marginVertical: 8 },
+  card: { backgroundColor: '#fff', padding: 20, borderRadius: 24 },
+  heading: { fontSize: 20, fontWeight: '800', color: COLORS.text },
+  row: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 14 },
+  label: { flex: 1, fontSize: 16, color: COLORS.text },
+  button: { minHeight: 48, justifyContent: 'center', paddingVertical: 12 },
+  action: { color: COLORS.primary, fontWeight: '700', fontSize: 16 },
+  error: { color: COLORS.error, fontSize: 14, marginVertical: 8 },
+});
 
 export default withAppTheme(AccountServicesScreen);
