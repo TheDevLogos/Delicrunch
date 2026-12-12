@@ -6,6 +6,22 @@ module.exports = async function testTransfer(accountId) {
  if (process.env.NODE_ENV !== 'test' || !db.hostname.startsWith('dpg-dcd3a6p42hec738vbl3g-a') || db.pathname !== '/delicrunch_stripe_test_db' || !String(process.env.STRIPE_SECRET_KEY || '').startsWith('sk_test_')) throw Error('TEST isolation required');
  if ((await pool.query('SELECT name FROM stripe_qa_runs WHERE name=$1 AND completed_at IS NOT NULL', ['transfer-capability-v1'])).rows.length) return;
  const stripe = require('./services/stripeConnect').stripe();
+ if(accountId!=='acct_1Ul0Dv7BLFPNcp8b') throw Error('Refusing capability update for an unrecognized QA account');
+ try {
+  const options={apiVersion:'2026-11-18.endive'};
+  const params={include:['configuration.recipient','requirements']};
+  let account=await stripe.v2.core.accounts.retrieve(accountId,params,options);
+  if(account.livemode!==false)throw Error('Refusing LIVE account capability request');
+  let capability=account.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers;
+  if(capability?.status!=='active' && capability?.requested!==true){
+   account=await stripe.v2.core.accounts.update(accountId,{configuration:{recipient:{capabilities:{stripe_balance:{stripe_transfers:{requested:true}}}}},include:['configuration.recipient','requirements']},options);
+   capability=account.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers;
+  }
+  console.log('STRIPE_TEST_TRANSFER capability='+JSON.stringify({requested:capability?.requested??null,status:capability?.status??null,requirements_count:account.requirements?.entries?.length??null}));
+ } catch(error) {
+  console.error('STRIPE_TEST_TRANSFER capability_request_failed',{code:error.code||null,type:error.type||null,message:error.message});
+  return;
+ }
  let balance = await stripe.balance.retrieve();
  let available = (balance.available || []).find(x => x.currency === 'mxn')?.amount || 0;
  if (available < 100) {
