@@ -37,7 +37,8 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
     const stripeConnect=method==='stripe'?require('../services/stripeConnect'):null;
     if(stripeConnect)stripeConnect.assertEnabled();
     const ready=await pool.query('SELECT onboarding_completed_at FROM profiles WHERE user_id=$1',[userId]);
-    if((method==='stripe'||process.env.REQUIRE_COMPLETE_PROFILE==='true')&&!ready.rows[0]?.onboarding_completed_at)return res.status(422).json({msg:'Completa tu perfil antes de reservar.',code:'PROFILE_REQUIRED'});
+    const allowIncompleteTestProfile = process.env.STRIPE_QA_OPTIONAL_PROFILE === 'true' && process.env.NODE_ENV === 'test' && String(process.env.STRIPE_SECRET_KEY || '').startsWith('sk_test_');
+    if(!allowIncompleteTestProfile && (method==='stripe'||process.env.REQUIRE_COMPLETE_PROFILE==='true')&&!ready.rows[0]?.onboarding_completed_at)return res.status(422).json({msg:'Completa tu perfil antes de reservar.',code:'PROFILE_REQUIRED'});
 
 
     if (!Number.isSafeInteger(Number(productId)) || Number(productId) <= 0 ||
