@@ -23,13 +23,13 @@ async function bootstrap(){
   const migration=fs.readFileSync(path.join(__dirname,'db/migrations/20261209_stripe_connect_direct.sql'),'utf8');
   // Render uses the database owner; Supabase-specific NOLOGIN roles do not exist here.
   await pool.query(migration.replace(/^(REVOKE|GRANT) .*;$/gm,''));
-  const evidenceMigration=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261212_stripe_reconciliation_evidence.sql'),'utf8');
+  const evidenceMigration=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261212193004_stripe_reconciliation_evidence.sql'),'utf8');
   await pool.query(evidenceMigration.replace(/^(REVOKE|GRANT) .*;$/gm,''));
-  const disputeMigration=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261212_stripe_dispute_guard.sql'),'utf8');
+  const disputeMigration=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261212192952_stripe_dispute_guard.sql'),'utf8');
   await pool.query(disputeMigration.replace(/^(REVOKE|GRANT) .*;$/gm,''));
-  const auditMigration=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261212_stripe_dispute_audit.sql'),'utf8');
+  const auditMigration=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261212192947_stripe_dispute_audit.sql'),'utf8');
   await pool.query(auditMigration.replace(/^(REVOKE|GRANT) .*;$/gm,''));
-  const reviewMigration=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261212_stripe_dispute_reviews.sql'),'utf8');
+  const reviewMigration=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261212192958_stripe_dispute_reviews.sql'),'utf8');
   await pool.query(reviewMigration.replace(/^(REVOKE|GRANT) .*;$/gm,''));
   await require('./scripts-stripe-test-ui-fixtures')(pool);
   console.log('Stripe TEST fixture initialized on isolated database; production untouched.');
