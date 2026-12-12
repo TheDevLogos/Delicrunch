@@ -43,7 +43,8 @@
         "image": "latest"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://delicrunch-stripe-test.onrender.com/api"
+        "EXPO_PUBLIC_API_URL": "https://delicrunch-stripe-test.onrender.com/api",
+        "DELICRUNCH_STRIPE_TEST": "true"
       },
       "environment": "preview"
     }
