@@ -39,6 +39,11 @@ router.post('/:id/stripe-reconciliation-evidence',handle(async(req,res)=>{
   await c.query('COMMIT');return res.status(201).json({...saved.rows[0],...comparison,advisory:true,payableChanged:false});
  }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
 }));
+router.get('/:id/dispute-events',handle(async(req,res)=>{
+ if(!/^\d+$/.test(req.params.id))return res.sendStatus(400);
+ const r=await pool.query('SELECT event_type,dispute_status,stripe_created_at,received_at FROM stripe_dispute_audit WHERE order_id=$1 ORDER BY stripe_created_at DESC NULLS LAST,received_at DESC,event_id DESC LIMIT 100',[req.params.id]);
+ res.json({events:r.rows,reviewRequired:true,automaticSettlement:false});
+}));
 router.get('/:id/history',handle(async(req,res)=>{
  if(!/^\d+$/.test(req.params.id))return res.sendStatus(400);
  const r=await pool.query(`SELECT amount,reference,batch_id,created_at,'outgoing' AS direction FROM coupon_subsidy_settlements WHERE order_id=$1 UNION ALL SELECT amount,reference,NULL AS batch_id,created_at,'incoming' AS direction FROM coupon_commission_receipts WHERE order_id=$1 UNION ALL SELECT amount,reference,NULL AS batch_id,created_at,'reported_review' AS direction FROM stripe_external_transfer_reports WHERE order_id=$1 ORDER BY created_at`,[req.params.id]);res.json(r.rows);

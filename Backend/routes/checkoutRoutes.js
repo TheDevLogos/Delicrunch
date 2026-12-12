@@ -487,6 +487,7 @@ router.post('/webhook', async (req, res) => {
             const session=await client.query('SELECT o.id FROM public.orders o JOIN public.checkout_sessions cs ON cs.order_id=o.id WHERE cs.stripe_payment_intent_id=$1 AND cs.stripe_account_id=$2 FOR UPDATE OF o,cs',[paymentIntentId,event.account]);
             if(session.rows[0]){
               await client.query('INSERT INTO public.stripe_dispute_guard(order_id,first_event_id) VALUES($1,$2) ON CONFLICT(order_id) DO NOTHING',[session.rows[0].id,event.id]);
+              if (event.id && typeof dispute.id==='string' && dispute.id) await client.query('INSERT INTO public.stripe_dispute_audit(event_id,order_id,stripe_account_id,dispute_id,event_type,dispute_status,stripe_created_at) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(event_id) DO NOTHING',[event.id,session.rows[0].id,event.account,dispute.id,event.type,typeof dispute.status==='string'?dispute.status:null,Number.isSafeInteger(event.created)?event.created:null]);
               await client.query("UPDATE public.stripe_reconciliation_evidence SET invalidated_at=COALESCE(invalidated_at,NOW()),invalidation_reason=COALESCE(invalidation_reason,'dispute') WHERE order_id=$1 AND invalidated_at IS NULL",[session.rows[0].id]);
             }
             await client.query('COMMIT');

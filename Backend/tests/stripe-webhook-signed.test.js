@@ -29,6 +29,7 @@ test.before(async()=>{await db.exec(`
  CREATE TABLE coupon_subsidies(order_id bigint PRIMARY KEY,reconciliation_state text,merchant_net_received numeric,updated_at timestamptz);
  CREATE TABLE stripe_reconciliation_evidence(order_id bigint,invalidated_at timestamptz,invalidation_reason text);
  CREATE TABLE stripe_dispute_guard(order_id bigint PRIMARY KEY,first_event_id text,first_seen_at timestamptz DEFAULT now());
+ CREATE TABLE stripe_dispute_audit(event_id text PRIMARY KEY,order_id bigint,stripe_account_id text,dispute_id text,event_type text,dispute_status text,stripe_created_at bigint,received_at timestamptz DEFAULT now());
  CREATE TABLE products(id bigint PRIMARY KEY,cantidad_disponible integer);
  CREATE TABLE order_items(order_id bigint,product_id bigint,cantidad integer);
  CREATE TABLE user_coupons(id bigint PRIMARY KEY,status text,expires_at timestamptz,used_at timestamptz,used_in_order_id bigint);
@@ -38,7 +39,7 @@ test.before(async()=>{await db.exec(`
  CREATE TABLE users(id bigint PRIMARY KEY,rol text);
  CREATE TABLE notifications(user_id bigint,tipo text,titulo text,mensaje text,data jsonb,event_key text,UNIQUE(user_id,event_key));
  `);});
-test.beforeEach(async()=>{await db.exec(`TRUNCATE orders,checkout_sessions,checkout_payment_events,stripe_webhook_events,notifications,products,order_items,user_coupons,coupon_subsidies,stripe_reconciliation_evidence,stripe_dispute_guard;
+test.beforeEach(async()=>{await db.exec(`TRUNCATE orders,checkout_sessions,checkout_payment_events,stripe_webhook_events,notifications,products,order_items,user_coupons,coupon_subsidies,stripe_reconciliation_evidence,stripe_dispute_guard,stripe_dispute_audit;
  INSERT INTO orders VALUES(1,2,3,75,'pendiente','pending',now(),9,0);
  INSERT INTO products VALUES(4,8); INSERT INTO order_items VALUES(1,4,2); INSERT INTO user_coupons VALUES(9,'used',now()+interval '1 day',now(),1);
  INSERT INTO checkout_sessions VALUES(1,now()+interval '10 minutes','acct_fixture','cus_fixture','pi_fixture',1500,'pending',NULL,now(),NULL);`);});
@@ -101,4 +102,19 @@ test('signed funded payment does not claim unverified reconciliation',async()=>{
  const s=(await db.query('SELECT reconciliation_state,merchant_net_received FROM coupon_subsidies WHERE order_id=1')).rows[0];
  assert.equal(s.reconciliation_state,'pending');assert.equal(s.merchant_net_received,null);
  assert.equal((await db.query('SELECT settlement_difference FROM checkout_sessions WHERE order_id=1')).rows[0].settlement_difference,null);
+});
+
+for (const status of ['won','lost','warning_closed']) test('signed dispute closure '+status+' is audited without lifting the guard',async()=>{
+ await deliver(event());await db.exec("INSERT INTO coupon_subsidies(order_id,reconciliation_state) VALUES(1,'pending'); INSERT INTO stripe_reconciliation_evidence(order_id) VALUES(1)");
+ const stripe=require('../services/stripeConnect').stripe(),original=stripe.charges.retrieve;stripe.charges.retrieve=async()=>({payment_intent:'pi_fixture'});
+ try {
+  const closed=event({id:'dp_fixture',charge:'ch_fixture',status},{type:'charge.dispute.closed',created:200});
+  assert.equal(await deliver(closed),200);assert.equal(await deliver(closed),200);
+  assert.equal(await deliver(event({id:'dp_fixture',charge:'ch_fixture',status:'needs_response'},{type:'charge.dispute.created',created:100})),200);
+  const rows=(await db.query('SELECT event_type,dispute_status FROM stripe_dispute_audit ORDER BY stripe_created_at DESC')).rows;
+  assert.deepEqual(rows,[{event_type:'charge.dispute.closed',dispute_status:status},{event_type:'charge.dispute.created',dispute_status:'needs_response'}]);
+  assert.equal((await db.query('SELECT count(*)::int n FROM stripe_dispute_guard')).rows[0].n,1);
+  assert.equal((await db.query('SELECT reconciliation_state FROM coupon_subsidies')).rows[0].reconciliation_state,'pending');
+  assert.equal((await db.query('SELECT invalidation_reason FROM stripe_reconciliation_evidence')).rows[0].invalidation_reason,'dispute');assert.equal(await state(),'paid');
+ }finally{stripe.charges.retrieve=original;}
 });

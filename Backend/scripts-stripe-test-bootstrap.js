@@ -27,6 +27,8 @@ async function bootstrap(){
   await pool.query(evidenceMigration.replace(/^(REVOKE|GRANT) .*;$/gm,''));
   const disputeMigration=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261212_stripe_dispute_guard.sql'),'utf8');
   await pool.query(disputeMigration.replace(/^(REVOKE|GRANT) .*;$/gm,''));
+  const auditMigration=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261212_stripe_dispute_audit.sql'),'utf8');
+  await pool.query(auditMigration.replace(/^(REVOKE|GRANT) .*;$/gm,''));
   await require('./scripts-stripe-test-ui-fixtures')(pool);
   console.log('Stripe TEST fixture initialized on isolated database; production untouched.');
  }finally{await pool.end();}
