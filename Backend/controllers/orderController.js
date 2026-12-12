@@ -177,7 +177,7 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
           if(total<=0)throw Object.assign(Error('Usa efectivo para una reserva sin importe pendiente.'),{statusCode:409});
           await client.query("UPDATE orders SET dc_payment_state='pending' WHERE id=$1",[newOrder.id]);
           const session=await client.query(
-            "INSERT INTO checkout_sessions(order_id,user_id,external_reference,expires_at,stripe_account_id,platform_fee_cents,save_payment_method) VALUES($1,$2,$3,LEAST(NOW()+INTERVAL '15 minutes',$4::timestamptz),$5,$6,$7) RETURNING expires_at",
+            "INSERT INTO checkout_sessions(order_id,user_id,external_reference,expires_at,stripe_account_id,platform_fee_cents,save_payment_method) VALUES($1,$2,$3,LEAST(NOW()+INTERVAL '5 minutes',$4::timestamptz),$5,$6,$7) RETURNING expires_at",
             [newOrder.id,userId,require('crypto').randomUUID(),selectedPickup.toISOString(),stripeConnection.stripe_account_id,stripeQuote.platformFeeCents,req.body.savePaymentMethod===true]
           );
           newOrder.dc_payment_state='pending';newOrder.payment_expires_at=session.rows[0].expires_at;
