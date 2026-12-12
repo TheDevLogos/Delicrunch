@@ -39,7 +39,8 @@
     "stripe-test": {
       "distribution": "internal",
       "android": {
-        "buildType": "apk"
+        "buildType": "apk",
+        "image": "latest"
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://delicrunch-stripe-test.onrender.com/api"
