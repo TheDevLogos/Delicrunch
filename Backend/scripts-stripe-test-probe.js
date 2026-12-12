@@ -27,6 +27,14 @@ async function probe(){
 
  await pool.query("INSERT INTO users(id,nombre,email,password_hash,rol) VALUES(900001,'Comercio QA Stripe','delicrunch-qa@example.com','disabled-test-login','comercio') ON CONFLICT(id) DO NOTHING");
  await pool.query("INSERT INTO stores(id,user_id,nombre_comercio,activo,latitud,longitud) VALUES(900001,900001,'DeliCrunch Comercio QA',true,28.191,-105.47) ON CONFLICT(id) DO NOTHING");
+ // Temporary isolated merchant access; the supplied password never enters source or logs.
+ const qaPassword=process.env.STRIPE_QA_ENABLE_MERCHANT_PASSWORD;
+ if(qaPassword){
+  if(!/^\d{6}$/.test(qaPassword))throw Error('Invalid QA password format');
+  const hash=await require('bcryptjs').hash(qaPassword,12);
+  const result=await pool.query("UPDATE users SET password_hash=$1,role_selected_at=COALESCE(role_selected_at,NOW()) WHERE id=900001 AND email='delicrunch-qa@example.com' AND rol='comercio' AND password_hash='disabled-test-login' AND EXISTS (SELECT 1 FROM stores WHERE id=900001 AND user_id=900001)",[hash]);
+  console.log('STRIPE_TEST_MERCHANT_ACCESS updated='+result.rowCount);
+ }
  // Enable API account creation only in this one probe process; the public service stays disabled.
  process.env.STRIPE_ENABLED='true';
  const connect=require('./services/stripeConnect');
