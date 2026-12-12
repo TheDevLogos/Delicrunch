@@ -45,6 +45,16 @@ router.get('/:id/dispute-events',handle(async(req,res)=>{
  res.json({events:r.rows,reviewRequired:true,automaticSettlement:false});
 }));
 // A review is an immutable observation, not an instruction to transfer or release funds.
+// Compare alternatives using saved values only; no decision or payment is recorded.
+router.get('/:id/dispute-scenarios',handle(async(req,res)=>{
+ if(!/^\d+$/.test(req.params.id))return res.sendStatus(400);
+ const r=await pool.query(`SELECT x.merchant_due,x.paid_amount,x.state,o.estado,o.total AS customer_paid,
+ (SELECT stripe_snapshot->>'dispute_status' FROM stripe_dispute_reviews WHERE order_id=o.id ORDER BY created_at DESC,id DESC LIMIT 1) AS dispute_status,
+ (SELECT (stripe_snapshot->>'amount_cents')::bigint FROM stripe_dispute_reviews WHERE order_id=o.id ORDER BY created_at DESC,id DESC LIMIT 1) AS disputed_cents
+ FROM orders o JOIN coupon_subsidies x ON x.order_id=o.id JOIN stripe_dispute_guard g ON g.order_id=o.id WHERE o.id=$1 AND o.metodo_pago='stripe'`,[req.params.id]);
+ if(!r.rows.length)return res.sendStatus(404);
+ res.json(require('../domain/disputeScenarios').scenarios(r.rows[0]));
+}));
 router.get('/:id/dispute-reviews',handle(async(req,res)=>{
  if(!/^\d+$/.test(req.params.id))return res.sendStatus(400);
  const r=await pool.query('SELECT id,note,stripe_snapshot,created_at FROM stripe_dispute_reviews WHERE order_id=$1 ORDER BY created_at DESC,id DESC LIMIT 100',[req.params.id]);res.json({reviews:r.rows});
