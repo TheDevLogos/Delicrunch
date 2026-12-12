@@ -44,6 +44,28 @@ router.get('/:id/dispute-events',handle(async(req,res)=>{
  const r=await pool.query('SELECT event_type,dispute_status,stripe_created_at,received_at FROM stripe_dispute_audit WHERE order_id=$1 ORDER BY stripe_created_at DESC NULLS LAST,received_at DESC,event_id DESC LIMIT 100',[req.params.id]);
  res.json({events:r.rows,reviewRequired:true,automaticSettlement:false});
 }));
+// A review is an immutable observation, not an instruction to transfer or release funds.
+router.get('/:id/dispute-reviews',handle(async(req,res)=>{
+ if(!/^\d+$/.test(req.params.id))return res.sendStatus(400);
+ const r=await pool.query('SELECT id,note,stripe_snapshot,created_at FROM stripe_dispute_reviews WHERE order_id=$1 ORDER BY created_at DESC,id DESC LIMIT 100',[req.params.id]);res.json({reviews:r.rows});
+}));
+router.post('/:id/dispute-reviews',handle(async(req,res)=>{
+ const note=String(req.body.note||'').trim(),key=String(req.body.reviewKey||'').trim();
+ if(!/^\d+$/.test(req.params.id)||note.length<10||note.length>500||!/^[-a-zA-Z0-9_]{16,100}$/.test(key))return res.status(400).json({msg:'Indica una nota de revisión de 10 a 500 caracteres y una referencia válida.'});
+ const c=await pool.connect();try{
+  await c.query('BEGIN');
+  const row=(await c.query(`SELECT o.total,o.metodo_pago,cs.stripe_account_id,cs.stripe_payment_intent_id FROM orders o JOIN checkout_sessions cs ON cs.order_id=o.id JOIN stripe_dispute_guard g ON g.order_id=o.id WHERE o.id=$1 FOR UPDATE OF o,cs`,[req.params.id])).rows[0];
+  if(!row||row.metodo_pago!=='stripe'){await c.query('ROLLBACK');return res.status(404).json({msg:'No existe una disputa Stripe asociada al pedido.'});}
+  const prior=(await c.query('SELECT id,order_id,note FROM stripe_dispute_reviews WHERE review_key=$1',[key])).rows[0];
+  if(prior){if(String(prior.order_id)!==req.params.id||prior.note!==note){await c.query('ROLLBACK');return res.status(409).json({msg:'La referencia ya corresponde a otra revisión.'});}await c.query('COMMIT');return res.json({id:prior.id,replayed:true,reviewRequired:true,paymentExecuted:false});}
+  const disputes=(await c.query('SELECT DISTINCT dispute_id FROM stripe_dispute_audit WHERE order_id=$1 AND stripe_account_id=$2',[req.params.id,row.stripe_account_id])).rows;
+  if(disputes.length!==1){await c.query('ROLLBACK');return res.status(409).json({msg:'Se requiere revisar las disputas directamente en Stripe.'});}
+  const connect=require('../services/stripeConnect');const observation=await require('../services/stripeDisputeReview').inspect(connect.stripe(),row,disputes[0].dispute_id,connect.modeFromSecret());
+  if(observation.status!=='observed'){await c.query('ROLLBACK');return res.status(409).json({msg:'Stripe no confirma un cierre coincidente; la revisión permanece pendiente.'});}
+  const saved=(await c.query('INSERT INTO stripe_dispute_reviews(order_id,recorded_by,review_key,note,stripe_snapshot) VALUES($1,$2,$3,$4,$5::jsonb) RETURNING id,created_at',[req.params.id,req.user.id,key,note,JSON.stringify(observation)])).rows[0];
+  await c.query('COMMIT');res.status(201).json({...saved,observation,reviewRequired:true,paymentExecuted:false});
+ }catch(e){await c.query('ROLLBACK');if(e.code==='23505')return res.status(409).json({msg:'La referencia de revisión ya está registrada.'});throw e;}finally{c.release();}
+}));
 router.get('/:id/history',handle(async(req,res)=>{
  if(!/^\d+$/.test(req.params.id))return res.sendStatus(400);
  const r=await pool.query(`SELECT amount,reference,batch_id,created_at,'outgoing' AS direction FROM coupon_subsidy_settlements WHERE order_id=$1 UNION ALL SELECT amount,reference,NULL AS batch_id,created_at,'incoming' AS direction FROM coupon_commission_receipts WHERE order_id=$1 UNION ALL SELECT amount,reference,NULL AS batch_id,created_at,'reported_review' AS direction FROM stripe_external_transfer_reports WHERE order_id=$1 ORDER BY created_at`,[req.params.id]);res.json(r.rows);
