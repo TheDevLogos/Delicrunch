@@ -40,6 +40,42 @@
           ]
         }
       }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1042705451323:android:7f7c1f491ad02491bd4f1e",
+        "android_client_info": {
+          "package_name": "com.delicrunch.app.test"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1042705451323-i8afmbpbg4jb59b6cg5udlj5vkrb0k77.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA60WUaQCvLuQc9sC1xYHO82JkZGHYqGDM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1042705451323-i8afmbpbg4jb59b6cg5udlj5vkrb0k77.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "1042705451323-ge2tag5cs2aese3926dm578p8ktl434l.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.delicrunch.app"
+              }
+            }
+          ]
+        }
+      }
     }
   ],
   "configuration_version": "1"
