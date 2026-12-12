@@ -36,6 +36,7 @@ async function probe(){
  await require('./scripts-stripe-test-active-order')(account.stripe_account_id);
  await require('./scripts-stripe-test-active-pickup')();
  await require('./scripts-stripe-test-dispute')(account.stripe_account_id);
+ await require('./scripts-stripe-test-dispute-guard')();
  await require('./scripts-stripe-test-payments')(account.stripe_account_id);
  await require('./scripts-stripe-test-3ds')(account.stripe_account_id);
  await require('./scripts-stripe-test-ui-refunds')(account.stripe_account_id);

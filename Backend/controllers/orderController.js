@@ -246,7 +246,7 @@ exports.getMerchantOrderById = asyncHandler(async (req, res) => {
         return res.status(400).json({ msg: 'Pedido inválido.' });
     }
     const result = await pool.query(
-        `SELECT o.id, o.estado, o.created_at, o.total, o.subtotal, o.fecha_recogida_real, o.fecha_recogida_programada, o.notas, o.metodo_pago, o.dc_payment_state,
+        `SELECT o.id, o.estado, o.created_at, o.total, o.subtotal, o.fecha_recogida_real, o.fecha_recogida_programada, o.notas, o.metodo_pago, o.dc_payment_state, EXISTS(SELECT 1 FROM stripe_dispute_guard dg WHERE dg.order_id=o.id) AS dispute_review_required,
                 u.nombre AS nombre_comprador, p.nombre AS nombre_producto, p.nombre AS product_name, p.imagen_url,
                 s.direccion AS street, s.telefono AS phone, s.nombre_comercio AS seller_name,
                 s.direccion, s.telefono, s.latitud, s.longitud, p.hora_recogida_inicio, p.hora_recogida_fin,
@@ -273,7 +273,7 @@ exports.getOrderById = asyncHandler(async (req, res, next) => {
     const userRole = (roleResult.rows[0]?.rol || '').toLowerCase();
 
     const orderResult = await pool.query(
-        `SELECT o.*,  
+        `SELECT o.*, EXISTS(SELECT 1 FROM stripe_dispute_guard dg WHERE dg.order_id=o.id) AS dispute_review_required,
                 s.nombre_comercio as seller_name, s.direccion as street, s.telefono as phone, 
                 s.latitud as latitude, s.longitud as longitude,
                 oi.product_id, oi.cantidad as quantity, oi.precio_unitario as unit_price,
@@ -299,7 +299,7 @@ exports.getOrderById = asyncHandler(async (req, res, next) => {
         return res.status(403).json({ msg: 'No tienes permiso para ver este pedido.' });
     }
 
-    res.json(order);
+    res.json(order.dispute_review_required ? {...order,codigo_recogida:null} : order);
 });
 
 // @desc    Obtener los pedidos del comprador logueado
@@ -320,7 +320,7 @@ exports.getMyOrders = asyncHandler(async (req, res, next) => {
             o.created_at, o.notas, o.total,o.admin_coupon_funding,o.ready_eta,o.eta_version,o.eta_accepted_version, o.flash_deal,o.flash_campaign_id,o.xp_preview, o.fecha_recogida_programada, oi.cantidad, p.imagen_url,
             p.hora_recogida_inicio, p.hora_recogida_fin,
             o.codigo_recogida,
-            o.metodo_pago, o.dc_payment_state,
+            o.metodo_pago, o.dc_payment_state, EXISTS(SELECT 1 FROM stripe_dispute_guard dg WHERE dg.order_id=o.id) AS dispute_review_required,
             -- Mapear estado 'recogido' a 'Recogido' para el frontend
             o.estado AS estado,
             -- Alias del total para compatibilidad con frontend
@@ -338,7 +338,7 @@ exports.getMyOrders = asyncHandler(async (req, res, next) => {
         ORDER BY o.created_at DESC`,
         [req.user.id]
     );
-    res.json(orders.rows);
+    res.json(orders.rows.map(order=>order.dispute_review_required?{...order,codigo_recogida:null}:order));
 });
 
 // @desc    Obtener los pedidos recibidos por la tienda del comercio logueado
@@ -354,7 +354,7 @@ exports.getStoreOrders = asyncHandler(async (req, res, next) => {
     // Obtener todos los pedidos de esa tienda con información completa (COLUMNAS EN ESPAÑOL)
     const orders = await pool.query(
         `SELECT 
-            o.*,
+            o.*, EXISTS(SELECT 1 FROM stripe_dispute_guard dg WHERE dg.order_id=o.id) AS dispute_review_required,
             u.nombre AS nombre_comprador, 
             u.email AS email_comprador,
             oi.cantidad as cantidad, 
@@ -422,6 +422,10 @@ exports.updateOrderStatus = asyncHandler(async (req, res, next) => {
             }
         }
 
+        if (order.metodo_pago === 'stripe' && (await client.query('SELECT 1 FROM stripe_dispute_guard WHERE order_id=$1',[id])).rows.length) {
+            await client.query('ROLLBACK');
+            return res.status(409).json({ msg: 'Este pago está en disputa. Administración debe revisarlo antes de continuar.' });
+        }
         if (order.metodo_pago !== 'efectivo' && order.dc_payment_state !== 'paid') {
             await client.query('ROLLBACK');
             return res.status(409).json({ msg: 'Los pedidos de pago anteriores son de solo lectura.' });

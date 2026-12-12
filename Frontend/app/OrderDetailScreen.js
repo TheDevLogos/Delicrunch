@@ -291,6 +291,7 @@ const OrderDetailScreen = () => {
             <Text style={[styles.statusLabel, { color: statusInfo.color }]}>
               {stripeRefundMessage(order)?.title || statusInfo.label}
             </Text>
+            {!!order.dispute_review_required && <Text>Administración está revisando el pago. La recogida permanece suspendida.</Text>}
             {order.flash_deal&&<View style={{backgroundColor:'#fff0dc',padding:16,borderRadius:16,marginBottom:14}}><Text style={{fontWeight:'900',color:COLORS.primary}}>⚡ Flash Deal · +75% XP</Text><Text>Bonificación válida al recoger y verificar la entrega{order.xp_preview?.totalXP?` · ${order.xp_preview.totalXP} XP estimados`:''}.</Text></View>}
         {!merchant&&<CheckoutActions order={order} onRefresh={() => fetchOrderDetails(false)}/>}
             {canShowPickupCode(order) && (

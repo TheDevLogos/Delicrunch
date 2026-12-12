@@ -444,7 +444,7 @@ const MerchantDashboardScreen = () => {
                       styles.orderStatusText,
                       { color: getStatusColor(order.estado) }
                     ]}>
-                      {order.estado}
+                      {order.dispute_review_required ? 'Pago en disputa · contactar administración' : order.estado}
                     </Text>
                   </View>
                 </View>

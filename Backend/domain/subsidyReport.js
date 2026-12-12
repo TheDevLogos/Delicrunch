@@ -10,7 +10,7 @@ function filters(q={}) {
 }
 // Parameters are bound by pg; date bounds are calendar periods in Delicias, not device time.
 const cte=`WITH bounds AS(SELECT CASE $1 WHEN 'day' THEN date_trunc('day',now() AT TIME ZONE '${ZONE}') WHEN 'week' THEN date_trunc('week',now() AT TIME ZONE '${ZONE}') WHEN 'month' THEN date_trunc('month',now() AT TIME ZONE '${ZONE}') WHEN 'custom' THEN $2::date::timestamp ELSE NULL END AS start_at, CASE $1 WHEN 'day' THEN date_trunc('day',now() AT TIME ZONE '${ZONE}')+interval '1 day' WHEN 'week' THEN date_trunc('week',now() AT TIME ZONE '${ZONE}')+interval '1 week' WHEN 'month' THEN date_trunc('month',now() AT TIME ZONE '${ZONE}')+interval '1 month' WHEN 'custom' THEN $3::date::timestamp+interval '1 day' ELSE NULL END AS end_at), base AS(
- SELECT x.*,s.nombre_comercio,o.estado,o.metodo_pago,o.dc_payment_state,o.subtotal AS price_before_discount,o.total AS customer_paid,o.comision_plataforma,
+ SELECT x.*,s.nombre_comercio,o.estado,o.metodo_pago,o.dc_payment_state,EXISTS(SELECT 1 FROM stripe_dispute_guard dg WHERE dg.order_id=o.id) AS dispute_review_required,o.subtotal AS price_before_discount,o.total AS customer_paid,o.comision_plataforma,
  COALESCE(x.recognized_at,o.fecha_recogida_real,x.created_at) AS report_at,
  COALESCE(x.pricing_snapshot->>'couponName',uc.name,'Promoción') AS coupon_name,
  COALESCE(x.pricing_snapshot->>'couponCode',uc.code,'') AS coupon_code,

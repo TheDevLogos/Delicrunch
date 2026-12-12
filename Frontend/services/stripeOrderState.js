@@ -1,8 +1,9 @@
 export function canShowPickupCode(order) {
-  return !!order?.codigo_recogida && !['pendiente', 'cancelado'].includes(order.estado)
+  return !!order?.codigo_recogida && !order.dispute_review_required && !['pendiente', 'cancelado'].includes(order.estado)
     && (order.metodo_pago === 'efectivo' || order.dc_payment_state === 'paid');
 }
 export function stripeRefundMessage(order) {
+  if (order?.dispute_review_required) return {title:'Pago en disputa',description:'Administración está revisando el pago. La recogida permanece suspendida.'};
   return {
     refunded: { title: 'Pago devuelto', description: 'Se devolvió el pago. Este pedido no tiene un código válido para recoger.' },
     partially_refunded: { title: 'Devolución parcial', description: 'Se devolvió parte del pago. Confirma con el comercio cómo continuará el pedido antes de recoger.' },
