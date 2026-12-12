@@ -43,10 +43,17 @@ module.exports = async function testTransfer(accountId) {
  }
  if (available < 100) { console.log('STRIPE_TEST_TRANSFER insufficient_platform_test_balance'); return; }
  try {
-  const transfer = await stripe.transfers.create({amount:100,currency:'mxn',destination:accountId,metadata:{purpose:'isolated_transfer_capability_test'}},{idempotencyKey:'delicrunch-qa-transfer-capability-v2'});
-  const reversed = await stripe.transfers.createReversal(transfer.id,{amount:100},{idempotencyKey:'delicrunch-qa-transfer-reversal-v1'});
+  const pending=await pool.query('SELECT result FROM stripe_qa_runs WHERE name=$1',['transfer-capability-v1']);
+  let transferId=pending.rows[0]?.result?.transfer;
+  if(!transferId){
+   const transfer=await stripe.transfers.create({amount:100,currency:'mxn',destination:accountId,metadata:{purpose:'isolated_transfer_capability_test'}},{idempotencyKey:'delicrunch-qa-transfer-capability-v2'});
+   transferId=transfer.id;
+   await pool.query('INSERT INTO stripe_qa_runs(name,result) VALUES($1,$2) ON CONFLICT(name) DO UPDATE SET result=EXCLUDED.result',['transfer-capability-v1',JSON.stringify({transfer:transferId,reversalPending:true})]);
+   console.log('STRIPE_TEST_TRANSFER transfer_created_reversal_pending=true');
+  }
+  const reversed = await stripe.transfers.createReversal(transferId,{amount:100},{idempotencyKey:'delicrunch-qa-transfer-reversal-v1'});
   if (reversed.amount !== 100) throw Error('TEST reversal amount mismatch');
-  await pool.query('INSERT INTO stripe_qa_runs(name,result,completed_at) VALUES($1,$2,now()) ON CONFLICT(name) DO UPDATE SET result=EXCLUDED.result,completed_at=now()', ['transfer-capability-v1',JSON.stringify({transfer:transfer.id,reversal:reversed.id})]);
+  await pool.query('INSERT INTO stripe_qa_runs(name,result,completed_at) VALUES($1,$2,now()) ON CONFLICT(name) DO UPDATE SET result=EXCLUDED.result,completed_at=now()', ['transfer-capability-v1',JSON.stringify({transfer:transferId,reversal:reversed.id})]);
   console.log('STRIPE_TEST_TRANSFER created_and_reversed=true');
  } catch (error) { console.error('STRIPE_TEST_TRANSFER failed', {code:error.code||null,type:error.type||null,message:error.message}); }
 };
