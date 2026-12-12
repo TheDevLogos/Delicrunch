@@ -300,36 +300,37 @@ const AdminStoresScreen = () => {
   const handleToggleStore = async (storeId, currentStatus) => {
     const newStatus = !currentStatus;
     const action = newStatus ? 'activar' : 'desactivar';
-
-    Alert.alert(
-      (action.charAt(0).toUpperCase() + action.slice(1)) + ' comercio?',
-      'El comercio ' + (newStatus ? 'podrá' : 'no podrá') + ' recibir pedidos.',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: newStatus ? 'Activar' : 'Desactivar',
-          style: newStatus ? 'default' : 'destructive',
-          onPress: async () => {
-            try {
-              setActionLoading(true);
-              await api.put('/admin/stores/' + storeId + '/toggle', { activo: newStatus });
-
-              const updatedStores = stores.map(s =>
-                s.id === storeId ? { ...s, activo: newStatus } : s
-              );
-              setStores(updatedStores);
-              applyFilters(updatedStores, searchQuery, activeFilter, advancedFilters);
-              setModalVisible(false);
-              Alert.alert('Éxito', 'Comercio ' + action + 'do correctamente');
-            } catch (error) {
-              Alert.alert('Error', 'No se pudo ' + action + ' el comercio');
-            } finally {
-              setActionLoading(false);
-            }
-          },
-        },
-      ]
-    );
+    const title = (action.charAt(0).toUpperCase() + action.slice(1)) + ' comercio?';
+    const message = 'El comercio ' + (newStatus ? 'podrá' : 'no podrá') + ' recibir pedidos.';
+    const notify = (title, message) => {
+      if (Platform.OS === 'web') window.alert(title + '\n' + message);
+      else Alert.alert(title, message);
+    };
+    const execute = async () => {
+      try {
+        setActionLoading(true);
+        await api.put('/admin/stores/' + storeId + '/toggle', { activo: newStatus });
+        const updatedStores = stores.map(s =>
+          s.id === storeId ? { ...s, activo: newStatus } : s
+        );
+        setStores(updatedStores);
+        applyFilters(updatedStores, searchQuery, activeFilter, advancedFilters);
+        setModalVisible(false);
+        notify('Éxito', 'Comercio ' + (newStatus ? 'activado' : 'desactivado') + ' correctamente');
+      } catch (error) {
+        notify('Error', 'No se pudo ' + action + ' el comercio');
+      } finally {
+        setActionLoading(false);
+      }
+    };
+    if (Platform.OS === 'web') {
+      if (window.confirm(title + '\n' + message)) await execute();
+      return;
+    }
+    Alert.alert(title, message, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: newStatus ? 'Activar' : 'Desactivar', style: newStatus ? 'default' : 'destructive', onPress: execute },
+    ]);
   };
 
   const filterTabs = [
