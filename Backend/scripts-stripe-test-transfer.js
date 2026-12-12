@@ -51,7 +51,22 @@ module.exports = async function testTransfer(accountId) {
    await pool.query('INSERT INTO stripe_qa_runs(name,result) VALUES($1,$2) ON CONFLICT(name) DO UPDATE SET result=EXCLUDED.result',['transfer-capability-v1',JSON.stringify({transfer:transferId,reversalPending:true})]);
    console.log('STRIPE_TEST_TRANSFER transfer_created_reversal_pending=true');
   }
-  const reversed = await stripe.transfers.createReversal(transferId,{amount:100},{idempotencyKey:'delicrunch-qa-transfer-reversal-v1'});
+  let merchantBalance=await stripe.balance.retrieve({},{stripeAccount:accountId});
+  let merchantAvailable=(merchantBalance.available||[]).find(x=>x.currency==='mxn')?.amount||0;
+  if(merchantAvailable<100){
+   const name='transfer-merchant-funding-v1';
+   const funding=await pool.query('SELECT name FROM stripe_qa_runs WHERE name=$1 AND completed_at IS NOT NULL',[name]);
+   if(!funding.rows.length){
+    const pi=await stripe.paymentIntents.create({amount:10000,currency:'mxn',payment_method:'pm_card_bypassPendingInternational',confirm:true,payment_method_types:['card'],metadata:{purpose:'isolated_qa_merchant_balance'}},{stripeAccount:accountId,idempotencyKey:'delicrunch-qa-merchant-balance-v1'});
+    if(pi.livemode!==false||pi.status!=='succeeded'||pi.currency!=='mxn')throw Error('TEST merchant funding was not confirmed');
+    await pool.query('INSERT INTO stripe_qa_runs(name,result,completed_at) VALUES($1,$2,now()) ON CONFLICT(name) DO NOTHING',[name,JSON.stringify({paymentIntent:pi.id})]);
+    console.log('STRIPE_TEST_TRANSFER synthetic_merchant_funding_created=true');
+   }
+   merchantBalance=await stripe.balance.retrieve({},{stripeAccount:accountId});
+   merchantAvailable=(merchantBalance.available||[]).find(x=>x.currency==='mxn')?.amount||0;
+  }
+  if(merchantAvailable<100){console.log('STRIPE_TEST_TRANSFER merchant_balance_pending=true');return;}
+  const reversed = await stripe.transfers.createReversal(transferId,{amount:100},{idempotencyKey:'delicrunch-qa-transfer-reversal-v2'});
   if (reversed.amount !== 100) throw Error('TEST reversal amount mismatch');
   await pool.query('INSERT INTO stripe_qa_runs(name,result,completed_at) VALUES($1,$2,now()) ON CONFLICT(name) DO UPDATE SET result=EXCLUDED.result,completed_at=now()', ['transfer-capability-v1',JSON.stringify({transfer:transferId,reversal:reversed.id})]);
   console.log('STRIPE_TEST_TRANSFER created_and_reversed=true');
