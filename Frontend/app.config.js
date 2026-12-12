@@ -18,13 +18,14 @@ module.exports = ({ config }) => {
     : null;
   
   // Configuración nativa de Android
+  const isStripeTest = process.env.DELICRUNCH_STRIPE_TEST === 'true';
   const androidConfig = {
     ...config.android,
     adaptiveIcon: {
       foregroundImage: "./assets/adaptive-icon.png",
       backgroundColor: "#FFF7E6"
     },
-    package: "com.delicrunch.app",
+    package: isStripeTest ? "com.delicrunch.app.test" : "com.delicrunch.app",
     permissions: [
       "ACCESS_FINE_LOCATION",
       "ACCESS_COARSE_LOCATION"
@@ -44,6 +45,8 @@ module.exports = ({ config }) => {
   
   return {
     ...config,
+    name: isStripeTest ? 'Delicrunch TEST' : config.name,
+    scheme: isStripeTest ? 'delicrunchtst' : config.scheme,
     android: androidConfig,
     plugins: [
       ...(config.plugins || []),
@@ -55,6 +58,7 @@ module.exports = ({ config }) => {
     extra: {
       ...(config.extra || {}),
       apiUrl: apiUrl,
+      stripeUrlScheme: isStripeTest ? 'delicrunchtst' : 'delicrunch',
       stripePublishableKey,
       googleAuth: {
         webClientId: googleWebClientId,
