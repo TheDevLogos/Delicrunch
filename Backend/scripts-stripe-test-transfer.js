@@ -6,8 +6,25 @@ module.exports = async function testTransfer(accountId) {
  if (process.env.NODE_ENV !== 'test' || !db.hostname.startsWith('dpg-dcd3a6p42hec738vbl3g-a') || db.pathname !== '/delicrunch_stripe_test_db' || !String(process.env.STRIPE_SECRET_KEY || '').startsWith('sk_test_')) throw Error('TEST isolation required');
  if ((await pool.query('SELECT name FROM stripe_qa_runs WHERE name=$1 AND completed_at IS NOT NULL', ['transfer-capability-v1'])).rows.length) return;
  const stripe = require('./services/stripeConnect').stripe();
- const balance = await stripe.balance.retrieve();
- const available = (balance.available || []).find(x => x.currency === 'mxn')?.amount || 0;
+ let balance = await stripe.balance.retrieve();
+ let available = (balance.available || []).find(x => x.currency === 'mxn')?.amount || 0;
+ if (available < 100) {
+  try {
+   const name='transfer-test-funding-v1';
+   const existing=await pool.query('SELECT name FROM stripe_qa_runs WHERE name=$1 AND completed_at IS NOT NULL',[name]);
+   if(!existing.rows.length){
+    const pi=await stripe.paymentIntents.create({amount:10000,currency:'mxn',payment_method:'pm_card_bypassPendingInternational',confirm:true,payment_method_types:['card'],metadata:{purpose:'isolated_qa_platform_balance'}},{idempotencyKey:'delicrunch-qa-platform-balance-v1'});
+    if(pi.livemode!==false||pi.status!=='succeeded'||pi.currency!=='mxn')throw Error('TEST funding was not confirmed');
+    await pool.query('INSERT INTO stripe_qa_runs(name,result,completed_at) VALUES($1,$2,now()) ON CONFLICT(name) DO NOTHING',[name,JSON.stringify({paymentIntent:pi.id,amount:pi.amount,currency:pi.currency})]);
+    console.log('STRIPE_TEST_TRANSFER synthetic_platform_funding_created=true');
+   }
+   balance=await stripe.balance.retrieve();
+   available=(balance.available||[]).find(x=>x.currency==='mxn')?.amount||0;
+  } catch(error) {
+   console.error('STRIPE_TEST_TRANSFER synthetic_funding_failed',{code:error.code||null,type:error.type||null,message:error.message});
+   return;
+  }
+ }
  if (available < 100) { console.log('STRIPE_TEST_TRANSFER insufficient_platform_test_balance'); return; }
  try {
   const transfer = await stripe.transfers.create({amount:100,currency:'mxn',destination:accountId,metadata:{purpose:'isolated_transfer_capability_test'}},{idempotencyKey:'delicrunch-qa-transfer-capability-v1'});
