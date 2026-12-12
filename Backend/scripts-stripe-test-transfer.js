@@ -13,7 +13,7 @@ module.exports = async function testTransfer(accountId) {
   let account=await stripe.v2.core.accounts.retrieve(accountId,params,options);
   if(account.livemode!==false)throw Error('Refusing LIVE account capability request');
   let capability=account.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers;
-  if(capability?.status!=='active' && capability?.requested!==true){
+  if(capability?.requested!==true){
    account=await stripe.v2.core.accounts.update(accountId,{configuration:{recipient:{capabilities:{stripe_balance:{stripe_transfers:{requested:true}}}}},include:['configuration.recipient','requirements']},options);
    capability=account.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers;
   }
