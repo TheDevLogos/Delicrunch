@@ -10,7 +10,12 @@ function assessRefund({charge, fee, expectedAccount, expectedFeeCents, livemode}
   if (charge.amount_refunded === 0) return { status: 'review', reason: 'no_customer_refund' };
   if (charge.amount_refunded !== charge.amount || !charge.refunded) return { status: 'review', reason: 'partial_refund' };
   if (fee.amount_refunded !== fee.amount || !fee.refunded) return { status: 'review', reason: 'platform_fee_not_refunded' };
+  const refunds = charge.refunds;
+  if (!refunds || refunds.has_more || !Array.isArray(refunds.data) || refunds.data.length === 0 ||
+      refunds.data.some(r => r.status !== 'succeeded' || r.currency !== 'mxn' || id(r.charge) !== charge.id || !money(r.amount)) ||
+      refunds.data.reduce((sum, r) => sum + r.amount, 0) !== charge.amount_refunded) return { status: 'review', reason: 'customer_refund_not_final' };
   return { status: 'matched', reason: null };
 }
 
 module.exports = { assessRefund };
+
