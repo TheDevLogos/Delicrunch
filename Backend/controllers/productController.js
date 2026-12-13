@@ -2,6 +2,7 @@ const pool = require('../db');
 const asyncHandler = require('../middleware/asyncHandler');
 const {uploadProductImage}=require('../services/productImages');
 const path = require('path');
+const crypto = require('crypto');
 const validTime=value=>typeof value==='string'&&/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(value);
 const bool=value=>value===true||value==='true';
 
@@ -65,12 +66,22 @@ exports.createProduct = asyncHandler(async (req, res, next) => {
 
     const weight=req.body.peso_estimado_kg==null||req.body.peso_estimado_kg===''?null:Number(req.body.peso_estimado_kg);
     if(weight!==null&&(!Number.isFinite(weight)||weight<=0||weight>20))return res.status(400).json({msg:'El peso por pack debe ser mayor que 0 y hasta 20 kg.'});
+    const requestKey = req.get('Idempotency-Key') || null;
+    if (requestKey && !/^[a-zA-Z0-9_-]{16,128}$/.test(requestKey)) {
+        return res.status(400).json({msg:'Clave de publicación no válida.'});
+    }
+    const imageDigest = req.file && req.file.buffer ? crypto.createHash('sha256').update(req.file.buffer).digest('hex') : null;
+    const digest = requestKey ? crypto.createHash('sha256').update(JSON.stringify([
+        productName, productDescription, productPrice, productComparePrice, productStock, productCategory,
+        start, end, bool(req.body.producto_listo), weight, imageDigest, imagenUrlBody || imageUrlBody || null
+    ])).digest('hex') : null;
     const finalImageUrl=req.file?await uploadProductImage(req.file,storeId):(imagenUrlBody||imageUrlBody||null);
     // Insertar el nuevo producto en la base de datos con columnas en español
     const newProduct = await pool.query(
         `INSERT INTO products (store_id, nombre, descripcion, precio_descuento, precio_original, 
-            cantidad_disponible, categoria, imagen_url, activo, hora_recogida_inicio, hora_recogida_fin, producto_listo,peso_estimado_kg)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true, $9, $10, $11,$12)
+            cantidad_disponible, categoria, imagen_url, activo, hora_recogida_inicio, hora_recogida_fin, producto_listo,peso_estimado_kg,publication_request_key,publication_request_digest)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true, $9, $10, $11,$12,$13,$14)
+            ON CONFLICT (store_id, publication_request_key) WHERE publication_request_key IS NOT NULL DO NOTHING
             RETURNING 
                 id,
                 nombre,
@@ -83,9 +94,19 @@ exports.createProduct = asyncHandler(async (req, res, next) => {
                 activo,
                 created_at`,
         [storeId, productName, productDescription, productPrice, productComparePrice, 
-         productStock, productCategory, finalImageUrl, start, end, bool(req.body.producto_listo),weight]
+         productStock, productCategory, finalImageUrl, start, end, bool(req.body.producto_listo),weight, requestKey, digest]
     );
 
+    if (!newProduct.rows[0] && requestKey) {
+        const previous = await pool.query(
+            'SELECT id,nombre,descripcion,precio_descuento,precio_original,cantidad_disponible,categoria,imagen_url,activo,created_at,publication_request_digest FROM products WHERE store_id=$1 AND publication_request_key=$2',
+            [storeId, requestKey]
+        );
+        const product = previous.rows[0];
+        if (!product || product.publication_request_digest !== digest) return res.status(409).json({msg:'La clave ya se usó para otro pack.'});
+        delete product.publication_request_digest;
+        return res.status(200).json(product);
+    }
     res.status(201).json(newProduct.rows[0]);
 });
 
