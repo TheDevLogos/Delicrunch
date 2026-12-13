@@ -132,3 +132,9 @@ test('provider failure while checking refunded fee returns retryable error',asyn
    assert.equal(await deliver(event(fee,{type:'application_fee.refunded',account:undefined})),500);
  } finally {stripe.charges.retrieve=previous;}
 });
+
+test('platform webhook accepts only its own signature and platform scope',async()=>{
+ process.env.STRIPE_PLATFORM_WEBHOOK_SECRET='whsec_platform_fixture';
+ const send=async(e,secret)=>{const payload=JSON.stringify(e),signature=sdk.webhooks.generateTestHeaderString({payload,secret});let status=200;const res={status(c){status=c;return this},send(){return this},sendStatus(c){status=c;return this}};await handler({rawBody:Buffer.from(payload),headers:{'stripe-signature':signature}},res);return status};
+ try {assert.equal(await send(event({}, {type:'unknown.event',account:undefined}),process.env.STRIPE_PLATFORM_WEBHOOK_SECRET),200);assert.equal(await send(event({}, {type:'unknown.event'}),process.env.STRIPE_PLATFORM_WEBHOOK_SECRET),400);assert.equal(await send(event({}, {type:'unknown.event',account:undefined}),process.env.STRIPE_WEBHOOK_SECRET),400);}finally{delete process.env.STRIPE_PLATFORM_WEBHOOK_SECRET;}
+});
