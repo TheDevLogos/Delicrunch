@@ -447,15 +447,21 @@ router.delete('/cards/:id', protect, handle(async (req, res) => {
 router.post('/webhook', async (req, res) => {
   if (!process.env.STRIPE_SECRET_KEY || !process.env.STRIPE_WEBHOOK_SECRET || !req.rawBody) return res.sendStatus(400);
   let event;
-  try {
-    event = connect.stripe().webhooks.constructEvent(
-      req.rawBody,
-      req.headers['stripe-signature'],
-      process.env.STRIPE_WEBHOOK_SECRET
-    );
-  } catch (_error) {
-    return res.status(400).send('Firma de Stripe inválida.');
+  let source;
+  const secrets = [
+    ['connected', process.env.STRIPE_WEBHOOK_SECRET],
+    ['platform', process.env.STRIPE_PLATFORM_WEBHOOK_SECRET],
+  ].filter(([, secret]) => /^whsec_/.test(secret || ''));
+  for (const [scope, secret] of secrets) {
+    try {
+      event = connect.stripe().webhooks.constructEvent(req.rawBody, req.headers['stripe-signature'], secret);
+      source = scope;
+      break;
+    } catch (_error) { /* Try the other explicitly configured endpoint secret. */ }
   }
+  if (!event) return res.status(400).send('Firma de Stripe inválida.');
+  if (source === 'platform' && event.account) return res.status(400).send('Origen de evento incorrecto.');
+  if (source === 'connected' && process.env.STRIPE_PLATFORM_WEBHOOK_SECRET && !event.account) return res.status(400).send('Origen de evento incorrecto.');
 
   if (Boolean(event.livemode) !== (connect.modeFromSecret() === 'live')) return res.status(400).send('Ambiente de Stripe incorrecto.');
 
