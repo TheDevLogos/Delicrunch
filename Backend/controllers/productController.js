@@ -75,6 +75,18 @@ exports.createProduct = asyncHandler(async (req, res, next) => {
         productName, productDescription, productPrice, productComparePrice, productStock, productCategory,
         start, end, bool(req.body.producto_listo), weight, imageDigest, imagenUrlBody || imageUrlBody || null
     ])).digest('hex') : null;
+    if (requestKey) {
+        const prior = await pool.query(
+            'SELECT id,nombre,descripcion,precio_descuento,precio_original,cantidad_disponible,categoria,imagen_url,activo,created_at,publication_request_digest FROM products WHERE store_id=$1 AND publication_request_key=$2',
+            [storeId, requestKey]
+        );
+        if (prior.rows[0]) {
+            const product = prior.rows[0];
+            if (product.publication_request_digest !== digest) return res.status(409).json({msg:'La clave ya se usó para otro pack.'});
+            delete product.publication_request_digest;
+            return res.status(200).json(product);
+        }
+    }
     const finalImageUrl=req.file?await uploadProductImage(req.file,storeId):(imagenUrlBody||imageUrlBody||null);
     // Insertar el nuevo producto en la base de datos con columnas en español
     const newProduct = await pool.query(
