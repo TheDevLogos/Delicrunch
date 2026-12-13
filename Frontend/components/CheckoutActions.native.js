@@ -76,7 +76,7 @@ export default function CheckoutActions({ order, onRefresh, preferredMode }) {
         {refundMessage ? refundMessage.description : order.dc_payment_state === 'paid'
           ? 'Stripe confirmó el pago. No vuelvas a pagar en el comercio.'
           : pending
-            ? 'La reserva se confirma cuando Stripe verifica el pago. El apartado de stock vence en un máximo de 15 minutos.'
+            ? 'La reserva se confirma cuando Stripe verifica el pago. El apartado de stock vence aproximadamente a los 5 minutos.'
             : order.dc_payment_state === 'refund_required'
               ? 'El pago llegó después de vencer la reserva. No recojas este pedido; Administración revisará la devolución.'
               : 'Consulta el estado actualizado antes de recoger.'}
