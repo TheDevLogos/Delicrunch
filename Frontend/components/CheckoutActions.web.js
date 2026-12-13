@@ -17,6 +17,12 @@ function WebPaymentForm({ order, intent, onClose, onRefresh }) {
     setBusy(true);
     setError('');
     try {
+      const { data: latestOrder } = await api.get('/orders/' + order.id);
+      if (latestOrder.estado !== 'pendiente' || latestOrder.dc_payment_state === 'paid') {
+        if (onRefresh) await onRefresh();
+        onClose();
+        return;
+      }
       const submitted = await elements.submit();
       if (submitted.error) throw new Error(submitted.error.message || 'Revisa los datos de pago.');
       const result = await stripe.confirmPayment({
@@ -90,6 +96,13 @@ export default function CheckoutActions({ order, onRefresh }) {
     if (pending) refreshPayment().catch(() => {});
   }, [pending, order?.id]);
 
+  useEffect(() => {
+    if (!pending && intent) {
+      setIntent(null);
+      setStripePromise(null);
+    }
+  }, [pending, intent]);
+
   if (order?.metodo_pago !== 'stripe') return null;
   const close = () => {
     setIntent(null);
@@ -105,7 +118,9 @@ export default function CheckoutActions({ order, onRefresh }) {
         {refundMessage ? refundMessage.description : order.dc_payment_state === 'paid'
           ? 'Stripe confirmó el pago. No vuelvas a pagar en el comercio.'
           : pending
-            ? 'La reserva se confirma cuando Stripe verifica el pago. El apartado de stock vence en un máximo de 15 minutos.'
+            ? 'La reserva se confirma cuando Stripe verifica el pago. El apartado de stock vence aproximadamente a los 5 minutos.'
+            : order.estado === 'cancelado'
+              ? 'La reserva ya no está disponible. Vuelve al catálogo para crear una nueva.'
             : order.dc_payment_state === 'refund_required'
               ? 'El pago llegó después de vencer la reserva. No recojas este pedido; Administración revisará la devolución.'
               : 'Consulta el estado actualizado antes de recoger.'}
