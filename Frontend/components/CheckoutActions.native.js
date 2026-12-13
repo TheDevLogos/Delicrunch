@@ -1,12 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { ActivityIndicator, Alert, AppState, Text, TouchableOpacity, View } from 'react-native';
 import { initStripe, useStripe } from '@stripe/stripe-react-native';
 import api from '../services/api';
 import { stripeRefundMessage } from '../services/stripeOrderState';
 import { COLORS } from '../src/constants/theme';
 
-export default function CheckoutActions({ order, onRefresh, preferredMode }) {
+export default function CheckoutActions({ order, onRefresh, preferredMode, autoStart = false }) {
   const { initPaymentSheet, presentPaymentSheet } = useStripe();
+  const started = useRef(null);
   const [busy, setBusy] = useState(false);
   const refundMessage = stripeRefundMessage(order);
   const pending = order?.metodo_pago === 'stripe' && order?.estado === 'pendiente' && !refundMessage;
@@ -65,6 +66,10 @@ export default function CheckoutActions({ order, onRefresh, preferredMode }) {
     });
     return () => listener.remove();
   }, [pending, order?.id]);
+
+  useEffect(() => {
+    if (autoStart && pending && started.current !== order.id) { started.current = order.id; pay(); }
+  }, [autoStart, pending, order?.id]);
 
   if (order?.metodo_pago !== 'stripe') return null;
   return (
