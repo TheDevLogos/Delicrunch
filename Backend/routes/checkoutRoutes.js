@@ -42,6 +42,8 @@ async function refreshRefundFeeReview(accountId, chargeId, livemode) {
   if (!paymentIntentId) { await client.query('COMMIT'); return; }
   const result = await client.query('SELECT order_id,platform_fee_cents FROM public.checkout_sessions WHERE stripe_payment_intent_id=$1 AND stripe_account_id=$2', [paymentIntentId, accountId]);
   if (!result.rows[0]) { await client.query('COMMIT'); return; }
+  // Retrieve refund evidence explicitly; Charge responses may omit the embedded list.
+  charge.refunds = await stripe.refunds.list({ charge: chargeId, limit: 100 }, { stripeAccount: accountId });
   const feeId = typeof charge.application_fee === 'string' ? charge.application_fee : charge.application_fee?.id;
   const fee = feeId ? await stripe.applicationFees.retrieve(feeId) : null;
   const review = assessRefund({charge, fee, expectedAccount: accountId, expectedFeeCents: Number(result.rows[0].platform_fee_cents), livemode});
