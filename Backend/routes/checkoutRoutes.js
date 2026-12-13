@@ -6,6 +6,7 @@ const pool = require('../db');
 const protect = require('../middleware/authMiddleware');
 const handle = require('../middleware/asyncHandler');
 const connect = require('../services/stripeConnect');
+const { assessRefund } = require('../domain/refundFeeReview');
 
 function invalid(message, statusCode = 400) {
   return Object.assign(new Error(message), { statusCode });
@@ -29,6 +30,34 @@ async function getCustomerLink(userId, accountId) {
   return result.rows[0] && result.rows[0].customer_id ? result.rows[0].customer_id : null;
 }
 
+async function refreshRefundFeeReview(accountId, chargeId, livemode) {
+  if (!accountId || !chargeId) return;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [accountId + ':' + chargeId]);
+  const stripe = connect.stripe();
+  const charge = await stripe.charges.retrieve(chargeId, {}, { stripeAccount: accountId });
+  const paymentIntentId = typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id;
+  if (!paymentIntentId) { await client.query('COMMIT'); return; }
+  const result = await client.query('SELECT order_id,platform_fee_cents FROM public.checkout_sessions WHERE stripe_payment_intent_id=$1 AND stripe_account_id=$2', [paymentIntentId, accountId]);
+  if (!result.rows[0]) { await client.query('COMMIT'); return; }
+  const feeId = typeof charge.application_fee === 'string' ? charge.application_fee : charge.application_fee?.id;
+  const fee = feeId ? await stripe.applicationFees.retrieve(feeId) : null;
+  const review = assessRefund({charge, fee, expectedAccount: accountId, expectedFeeCents: Number(result.rows[0].platform_fee_cents), livemode});
+  await client.query(`INSERT INTO public.stripe_refund_fee_review (order_id,stripe_account_id,charge_id,fee_id,status,reason,charge_refunded_cents,fee_refunded_cents,checked_at)
+  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NOW()) ON CONFLICT (order_id) DO UPDATE SET
+  status=EXCLUDED.status,reason=EXCLUDED.reason,fee_id=EXCLUDED.fee_id,
+  charge_refunded_cents=EXCLUDED.charge_refunded_cents,fee_refunded_cents=EXCLUDED.fee_refunded_cents,checked_at=NOW()`,
+  [result.rows[0].order_id,accountId,chargeId,feeId||null,review.status,review.reason,charge.amount_refunded,fee?.amount_refunded ?? null]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
 async function reconcilePaymentIntent(paymentIntent, accountId, eventId = null) {
   if (!paymentIntent || !paymentIntent.id || !paymentIntent.metadata || !paymentIntent.metadata.order_id || !accountId) return { ignored: true };
   const orderId = Number(paymentIntent.metadata.order_id);
@@ -473,7 +502,13 @@ router.post('/webhook', async (req, res) => {
           await client.query('ROLLBACK');
           throw error;
         } finally { client.release(); }
+        await refreshRefundFeeReview(event.account, charge.id, event.livemode);
       }
+    } else if (event.type === 'application_fee.refunded') {
+      const fee=event.data.object;
+      const accountId=typeof fee.account==='string'?fee.account:fee.account?.id;
+      const chargeId=typeof fee.charge==='string'?fee.charge:fee.charge?.id;
+      if (accountId && chargeId) await refreshRefundFeeReview(accountId,chargeId,event.livemode);
     } else if (event.type.startsWith('charge.dispute.')) {
       const dispute=event.data.object;
       const chargeId=typeof dispute.charge==='string'?dispute.charge:dispute.charge?.id;
@@ -515,3 +550,4 @@ router.post('/webhook', async (req, res) => {
 
 module.exports = router;
 module.exports.reconcilePaymentIntent = reconcilePaymentIntent;
+
