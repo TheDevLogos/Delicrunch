@@ -18,7 +18,7 @@ async function ownStore(userId) {
 
 router.get('/status', handle(async (req, res) => {
   const store = await ownStore(req.user.id);
-  if (!store) return res.json({ merchant: false, configured: connect.configured() });
+  if (!store) return res.json({ merchant: false, configured: connect.onboardingConfigured() });
   const result = await pool.query(
     'SELECT livemode,active,charges_enabled,payouts_enabled,details_submitted FROM public.stripe_connected_accounts WHERE store_id=$1 AND livemode=$2',
     [store.id, connect.modeFromSecret() === 'live']
@@ -30,7 +30,7 @@ router.get('/status', handle(async (req, res) => {
     merchant: true,
     storeId: store.id,
     storeName: store.nombre_comercio,
-    configured: connect.configured(),
+    configured: connect.onboardingConfigured(),
     connected: Boolean(account && account.active && matchingMode),
     ready,
     chargesEnabled: Boolean(account && account.charges_enabled),
@@ -40,14 +40,14 @@ router.get('/status', handle(async (req, res) => {
     merchantPercent: 80,
     processingFeesPaidBy: 'platform',
     negativeBalancesPaidBy: 'stripe',
-    publishableKey: connect.configured() ? process.env.STRIPE_PUBLISHABLE_KEY : null,
+    publishableKey: connect.onboardingConfigured() ? process.env.STRIPE_PUBLISHABLE_KEY : null,
     currency: 'MXN',
     mode: connect.modeFromSecret(),
   });
 }));
 
 router.post('/connect', handle(async (req, res) => {
-  connect.assertEnabled();
+  connect.assertOnboardingEnabled();
   const store = await ownStore(req.user.id);
   if (!store) return res.status(403).json({ msg: 'No encontramos un comercio activo asociado a tu perfil.' });
   const ownerResult = await pool.query(
@@ -62,7 +62,7 @@ router.post('/connect', handle(async (req, res) => {
 }));
 
 router.post('/account-session', handle(async (req, res) => {
-  connect.assertEnabled();
+  connect.assertOnboardingEnabled();
   const store = await ownStore(req.user.id);
   if (!store) return res.status(403).json({ msg: 'No encontramos un comercio activo asociado a tu perfil.' });
   const account = await connect.forStore(store.id);
