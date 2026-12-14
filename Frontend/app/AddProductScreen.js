@@ -2,6 +2,7 @@ import {chooseProductPhoto} from '../services/pickProductPhoto';
 import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
 import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 import React, { useState, useRef } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert, Image, Platform, StatusBar, KeyboardAvoidingView, Modal } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { Ionicons } from '@expo/vector-icons';
@@ -102,11 +103,22 @@ const AddProductScreen = ({ navigation }) => {
         await appendProductImage(formData,image);
       }
 
+      // Keep the same request identity if the response is lost and the form is retried.
+      const fingerprint = JSON.stringify([nombre, descripcion, precioOriginal, precioDescuento, cantidad, categoria, pesoKg, horaInicio || '19:00', horaFin || '20:00', productoListo, image]);
+      const storageKey = '@delicrunch/pending-product-publication';
+      let saved;
+      try { saved = JSON.parse((await AsyncStorage.getItem(storageKey)) || 'null'); } catch (_) { saved = null; }
+      const requestKey = saved?.fingerprint === fingerprint && saved?.key
+        ? saved.key
+        : 'pack_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+      await AsyncStorage.setItem(storageKey, JSON.stringify({ fingerprint, key: requestKey }));
       await api.post('/products', formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
+          'Idempotency-Key': requestKey,
         },
       });
+      await AsyncStorage.removeItem(storageKey).catch(() => {});
 
       if (Platform.OS === 'web') {
         navigation.goBack();

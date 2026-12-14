@@ -31,6 +31,9 @@ async function bootstrap(){
   await pool.query(auditMigration.replace(/^(REVOKE|GRANT) .*;$/gm,''));
   const reviewMigration=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261212192958_stripe_dispute_reviews.sql'),'utf8');
   await pool.query(reviewMigration.replace(/^(REVOKE|GRANT) .*;$/gm,''));
+  for (const name of ['20261213_product_request_idempotency.sql','20261213_refund_fee_review.sql']) {
+   await pool.query(fs.readFileSync(path.join(__dirname,'db/migrations',name),'utf8'));
+  }
   await require('./scripts-stripe-test-ui-fixtures')(pool);
   console.log('Stripe TEST fixture initialized on isolated database; production untouched.');
  }finally{await pool.end();}

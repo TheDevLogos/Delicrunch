@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { ActivityIndicator, Alert, Modal, Text, TouchableOpacity, View } from 'react-native';
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { loadStripe } from '@stripe/stripe-js';
@@ -44,12 +44,12 @@ function WebPaymentForm({ order, intent, onClose, onRefresh }) {
 
   return (
     <View style={{ backgroundColor: '#fff', borderRadius: 18, padding: 18 }}>
-      <Text style={{ fontSize: 19, fontWeight: '800', color: COLORS.text, marginBottom: 8 }}>Pago seguro con Stripe</Text>
-      <Text style={{ color: COLORS.textSecondary, lineHeight: 21, marginBottom: 16 }}>El cobro se procesa directamente para el comercio. Tus tarjetas guardadas solo aparecen para este comercio.</Text>
+      <Text style={{ fontSize: 19, fontWeight: '800', color: COLORS.text, marginBottom: 8 }}>Pago con tarjeta</Text>
+      <Text style={{ color: COLORS.textSecondary, lineHeight: 21, marginBottom: 16 }}>Elige una tarjeta guardada o agrega otra.</Text>
       <PaymentElement options={{ layout: 'tabs' }} />
       {!!error && <Text accessibilityRole="alert" style={{ color: COLORS.error, marginTop: 12 }}>{error}</Text>}
       <TouchableOpacity disabled={busy || !stripe} onPress={confirm} style={{ backgroundColor: COLORS.primary, borderRadius: 12, minHeight: 50, marginTop: 18, justifyContent: 'center', alignItems: 'center', opacity: busy ? 0.65 : 1 }}>
-        {busy ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '800' }}>Confirmar pago</Text>}
+        {busy ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '800' }}>Pagar ahora</Text>}
       </TouchableOpacity>
       <TouchableOpacity disabled={busy} onPress={onClose} style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center' }}>
         <Text style={{ color: COLORS.primary, fontWeight: '700' }}>Cerrar</Text>
@@ -58,7 +58,8 @@ function WebPaymentForm({ order, intent, onClose, onRefresh }) {
   );
 }
 
-export default function CheckoutActions({ order, onRefresh }) {
+export default function CheckoutActions({ order, onRefresh, inline = false, autoStart = false }) {
+  const started = useRef(null);
   const [busy, setBusy] = useState(false);
   const [intent, setIntent] = useState(null);
   const [stripePromise, setStripePromise] = useState(null);
@@ -103,6 +104,10 @@ export default function CheckoutActions({ order, onRefresh }) {
     }
   }, [pending, intent]);
 
+  useEffect(() => {
+    if (autoStart && pending && started.current !== order.id) { started.current = order.id; startPayment(); }
+  }, [autoStart, pending, order?.id]);
+
   if (order?.metodo_pago !== 'stripe') return null;
   const close = () => {
     setIntent(null);
@@ -125,7 +130,7 @@ export default function CheckoutActions({ order, onRefresh }) {
               ? 'El pago llegó después de vencer la reserva. No recojas este pedido; Administración revisará la devolución.'
               : 'Consulta el estado actualizado antes de recoger.'}
       </Text>
-      {pending && (
+      {pending && !intent && (
         <TouchableOpacity disabled={busy} onPress={startPayment} style={{ minHeight: 50, justifyContent: 'center', marginTop: 12, opacity: busy ? 0.65 : 1 }}>
           {busy ? <ActivityIndicator color={COLORS.primary} /> : <Text style={{ color: COLORS.primary, fontWeight: '800' }}>Pagar con tarjeta · Stripe</Text>}
         </TouchableOpacity>
@@ -133,7 +138,11 @@ export default function CheckoutActions({ order, onRefresh }) {
       <TouchableOpacity disabled={busy} onPress={() => refreshPayment().catch(() => Alert.alert('Pago', 'No se pudo actualizar el estado.'))} style={{ minHeight: 44, justifyContent: 'center' }}>
         <Text style={{ color: COLORS.primary, fontWeight: '800' }}>Actualizar estado del pago</Text>
       </TouchableOpacity>
-      <Modal visible={Boolean(intent && stripePromise)} animationType="slide" transparent onRequestClose={close}>
+      {inline ? <View style={{marginTop:12}}>            {intent && stripePromise && (
+              <Elements stripe={stripePromise} options={{ clientSecret: intent.clientSecret, customerSessionClientSecret: intent.customerSessionClientSecret, appearance: { theme: 'stripe', variables: { colorPrimary: COLORS.primary } } }}>
+                <WebPaymentForm order={order} intent={intent} onClose={close} onRefresh={onRefresh} />
+              </Elements>
+            )}</View> : (      <Modal visible={Boolean(intent && stripePromise)} animationType="slide" transparent onRequestClose={close}>
         <View style={{ flex: 1, backgroundColor: 'rgba(28,22,18,0.55)', justifyContent: 'center', padding: 16 }}>
           <View style={{ width: '100%', maxWidth: 540, alignSelf: 'center' }}>
             {intent && stripePromise && (
@@ -143,7 +152,8 @@ export default function CheckoutActions({ order, onRefresh }) {
             )}
           </View>
         </View>
-      </Modal>
+      </Modal>)}
+
     </View>
   );
 }
