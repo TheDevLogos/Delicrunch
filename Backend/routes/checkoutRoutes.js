@@ -451,13 +451,14 @@ router.post('/webhook', async (req, res) => {
   const secrets = [
     ['connected', process.env.STRIPE_WEBHOOK_SECRET],
     ['platform', process.env.STRIPE_PLATFORM_WEBHOOK_SECRET],
+    ['platform_v2', process.env.STRIPE_PLATFORM_V2_WEBHOOK_SECRET],
   ].filter(([, secret]) => /^whsec_/.test(secret || ''));
   for (const [scope, secret] of secrets) {
     try {
       try {
         event = connect.stripe().webhooks.constructEvent(req.rawBody, req.headers['stripe-signature'], secret);
       } catch (error) {
-        if (scope !== 'platform') throw error;
+        if (scope !== 'platform' && scope !== 'platform_v2') throw error;
         event = connect.stripe().parseEventNotification(req.rawBody, req.headers['stripe-signature'], secret);
       }
       source = scope;
@@ -465,7 +466,8 @@ router.post('/webhook', async (req, res) => {
     } catch (_error) { /* Try the other explicitly configured endpoint secret. */ }
   }
   if (!event) return res.status(400).send('Firma de Stripe inválida.');
-  if (source === 'platform' && event.account) return res.status(400).send('Origen de evento incorrecto.');
+  if (source === 'platform_v2' && event.object !== 'v2.core.event') return res.sendStatus(400);
+  if ((source === 'platform' || source === 'platform_v2') && event.account) return res.status(400).send('Origen de evento incorrecto.');
   if (source === 'connected' && process.env.STRIPE_PLATFORM_WEBHOOK_SECRET && !event.account) return res.status(400).send('Origen de evento incorrecto.');
 
   if (Boolean(event.livemode) !== (connect.modeFromSecret() === 'live')) return res.status(400).send('Ambiente de Stripe incorrecto.');
@@ -484,7 +486,7 @@ router.post('/webhook', async (req, res) => {
       'v2.core.account.closed',
     ]);
     if (accountV2Events.has(event.type)) {
-      if (source !== 'platform' || event.object !== 'v2.core.event'
+      if (!['platform', 'platform_v2'].includes(source) || event.object !== 'v2.core.event'
         || event.related_object?.type !== 'v2.core.account'
         || !/^acct_[a-zA-Z0-9]+$/.test(event.related_object?.id || '')) return res.sendStatus(400);
       const accountId = event.related_object.id;
