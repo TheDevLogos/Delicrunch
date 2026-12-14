@@ -160,3 +160,11 @@ test('signed Accounts v2 notification refreshes only a linked account and retrie
   assert.equal((await db.query("SELECT active FROM stripe_connected_accounts WHERE stripe_account_id='acct_v2fixture'")).rows[0].active,false);
  } finally {client.accounts.retrieve=old;}
 });
+
+
+test('dedicated v2 secret verifies thin notifications and rejects snapshot events',async()=>{
+ const old=process.env.STRIPE_PLATFORM_V2_WEBHOOK_SECRET; process.env.STRIPE_PLATFORM_V2_WEBHOOK_SECRET='whsec_v2_fixture';
+ const send=async(e,secret)=>{const payload=JSON.stringify(e),signature=sdk.webhooks.generateTestHeaderString({payload,secret});let code=200;const res={status(c){code=c;return this},send(){return this},sendStatus(c){code=c;return this}};await handler({rawBody:Buffer.from(payload),headers:{'stripe-signature':signature}},res);return code;};
+ const thin={id:'evt_v2_separate',object:'v2.core.event',type:'v2.core.account.updated',livemode:false,related_object:{id:'acct_unknown',type:'v2.core.account'}};
+ try {assert.equal(await send(thin,'whsec_v2_fixture'),200);assert.equal(await send({...thin,id:'evt_v2_bad'},'whsec_wrong'),400);assert.equal(await send(event({}, {type:'unknown.event',account:undefined}),'whsec_v2_fixture'),400);} finally {if(old===undefined)delete process.env.STRIPE_PLATFORM_V2_WEBHOOK_SECRET;else process.env.STRIPE_PLATFORM_V2_WEBHOOK_SECRET=old;}
+});
