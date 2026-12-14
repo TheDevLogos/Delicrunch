@@ -5,6 +5,7 @@ const { PGlite } = require('@electric-sql/pglite');
 const Stripe = require('stripe');
 process.env.STRIPE_SECRET_KEY = 'sk_test_fixture';
 process.env.STRIPE_WEBHOOK_SECRET = 'whsec_fixture';
+process.env.STRIPE_PLATFORM_WEBHOOK_SECRET = 'whsec_platform_fixture';
 const db = new PGlite();
 const pool = { query: (sql,args)=>db.query(sql,args), connect:async()=>({query:(sql,args)=>db.query(sql,args),release(){}}) };
 const dbPath = require.resolve('../db');
@@ -17,7 +18,7 @@ const intent = (extra={})=>({id:'pi_fixture',amount:7500,currency:'mxn',applicat
 const event = (object=intent(),extra={})=>({id:'evt_'+(++n),type:'payment_intent.succeeded',livemode:false,account:'acct_fixture',data:{object},...extra});
 async function deliver(e,{signature=true,alter=false}={}){
  const payload=JSON.stringify(e);
- const header=signature?sdk.webhooks.generateTestHeaderString({payload,secret:process.env.STRIPE_WEBHOOK_SECRET}):undefined;
+ const header=signature?sdk.webhooks.generateTestHeaderString({payload,secret:e.account ? process.env.STRIPE_WEBHOOK_SECRET : process.env.STRIPE_PLATFORM_WEBHOOK_SECRET}):undefined;
  let code=200;
  const res={status(c){code=c;return this;},send(){return this;},sendStatus(c){code=c;return this;}};
  await handler({rawBody:Buffer.from(payload+(alter?' ':'')),headers:{'stripe-signature':header}},res);
