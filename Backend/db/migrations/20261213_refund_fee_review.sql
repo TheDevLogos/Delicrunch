@@ -9,3 +9,7 @@ CREATE TABLE IF NOT EXISTS public.stripe_refund_fee_review (
   fee_refunded_cents bigint,
   checked_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Refund reconciliation is server-only.
+ALTER TABLE public.stripe_refund_fee_review ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.stripe_refund_fee_review FROM PUBLIC, anon, authenticated;
