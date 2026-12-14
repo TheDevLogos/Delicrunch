@@ -26,6 +26,7 @@ async function deliver(e,{signature=true,alter=false}={}){
 }
 async function state(){return (await db.query('SELECT dc_payment_state FROM orders WHERE id=1')).rows[0].dc_payment_state;}
 test.before(async()=>{await db.exec(`
+ CREATE TABLE stripe_connected_accounts(stripe_account_id text PRIMARY KEY,livemode boolean,active boolean,charges_enabled boolean,payouts_enabled boolean,details_submitted boolean,updated_at timestamptz);
  CREATE TABLE orders(id bigint PRIMARY KEY,user_id bigint,store_id bigint,total numeric,estado text,dc_payment_state text,updated_at timestamptz,coupon_id bigint,admin_coupon_funding numeric DEFAULT 0);
  CREATE TABLE coupon_subsidies(order_id bigint PRIMARY KEY,reconciliation_state text,merchant_net_received numeric,updated_at timestamptz);
  CREATE TABLE stripe_reconciliation_evidence(order_id bigint,invalidated_at timestamptz,invalidation_reason text);
@@ -138,4 +139,24 @@ test('platform webhook accepts only its own signature and platform scope',async(
  process.env.STRIPE_PLATFORM_WEBHOOK_SECRET='whsec_platform_fixture';
  const send=async(e,secret)=>{const payload=JSON.stringify(e),signature=sdk.webhooks.generateTestHeaderString({payload,secret});let status=200;const res={status(c){status=c;return this},send(){return this},sendStatus(c){status=c;return this}};await handler({rawBody:Buffer.from(payload),headers:{'stripe-signature':signature}},res);return status};
  try {assert.equal(await send(event({}, {type:'unknown.event',account:undefined}),process.env.STRIPE_PLATFORM_WEBHOOK_SECRET),200);assert.equal(await send(event({}, {type:'unknown.event'}),process.env.STRIPE_PLATFORM_WEBHOOK_SECRET),400);assert.equal(await send(event({}, {type:'unknown.event',account:undefined}),process.env.STRIPE_WEBHOOK_SECRET),400);}finally{delete process.env.STRIPE_PLATFORM_WEBHOOK_SECRET;}
+});
+
+
+test('signed Accounts v2 notification refreshes only a linked account and retries provider failure',async()=>{
+ process.env.STRIPE_PLATFORM_WEBHOOK_SECRET='whsec_platform_fixture';
+ await db.query("INSERT INTO stripe_connected_accounts VALUES('acct_v2fixture',false,true,false,false,false,now())");
+ const client=require('../services/stripeConnect').stripe(),old=client.accounts.retrieve;
+ const e={id:'evt_v2refresh',object:'v2.core.event',type:'v2.core.account[configuration.merchant].capability_status_updated',livemode:false,related_object:{id:'acct_v2fixture',type:'v2.core.account',url:'https://invalid.example'}};
+ try {
+  client.accounts.retrieve=async()=>{throw Error('temporary provider failure')};
+  assert.equal(await deliver(e),500);
+  assert.equal((await db.query("SELECT * FROM stripe_webhook_events WHERE event_id=$1",[e.id])).rows.length,0);
+  client.accounts.retrieve=async id=>({id,charges_enabled:true,payouts_enabled:true,details_submitted:true});
+  assert.equal(await deliver(e),200);
+  assert.equal((await db.query("SELECT charges_enabled FROM stripe_connected_accounts WHERE stripe_account_id='acct_v2fixture'")).rows[0].charges_enabled,true);
+  client.accounts.retrieve=async()=>{throw Error('duplicate must not retrieve')};
+  assert.equal(await deliver(e),200);
+  assert.equal(await deliver({...e,id:'evt_v2closed',type:'v2.core.account.closed'}),200);
+  assert.equal((await db.query("SELECT active FROM stripe_connected_accounts WHERE stripe_account_id='acct_v2fixture'")).rows[0].active,false);
+ } finally {client.accounts.retrieve=old;}
 });
