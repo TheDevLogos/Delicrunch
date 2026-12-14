@@ -20,16 +20,27 @@ function modeFromSecret() {
   return null;
 }
 
-function configured() {
+function credentialsConfigured() {
   const secretMode = modeFromSecret();
   const publicKey = process.env.STRIPE_PUBLISHABLE_KEY || '';
   const publicMode = publicKey.startsWith('pk_live_') ? 'live' : publicKey.startsWith('pk_test_') ? 'test' : null;
   const mobileVersionValid = /^\d{4}-\d{2}-\d{2}$/.test(MOBILE_API_VERSION);
-  return process.env.STRIPE_ENABLED === 'true'
-    && !!secretMode
+  return !!secretMode
     && secretMode === publicMode
     && /^whsec_/.test(process.env.STRIPE_WEBHOOK_SECRET || '')
     && mobileVersionValid;
+}
+
+function configured() {
+  return process.env.STRIPE_ENABLED === 'true' && credentialsConfigured();
+}
+
+function onboardingConfigured() {
+  return (process.env.STRIPE_CONNECT_ONBOARDING_ENABLED === 'true' || process.env.STRIPE_ENABLED === 'true') && credentialsConfigured();
+}
+
+function assertOnboardingEnabled() {
+  if (!onboardingConfigured()) throw fee('La configuración de cuentas de Stripe todavía no está habilitada.');
 }
 
 function stripe() {
@@ -100,7 +111,7 @@ function accountReady(account) {
 }
 
 async function createConnectedAccount(store, owner, db = pool) {
-  assertEnabled();
+  assertOnboardingEnabled();
   const existing = await db.query(
     'SELECT store_id,stripe_account_id,livemode,active,charges_enabled,payouts_enabled,details_submitted FROM public.stripe_connected_accounts WHERE store_id=$1 AND livemode=$2',
     [store.id, modeFromSecret() === 'live']
@@ -141,7 +152,7 @@ async function createConnectedAccount(store, owner, db = pool) {
 }
 
 async function createAccountSession(accountId) {
-  assertEnabled();
+  assertOnboardingEnabled();
   try {
     return await stripe().accountSessions.create({
       account: accountId,
@@ -234,6 +245,8 @@ module.exports = {
   MINIMUM_CHARGE_CENTS,
   accountReady,
   assertEnabled,
+  assertOnboardingEnabled,
+  onboardingConfigured,
   cents,
   configured,
   createAccountSession,
