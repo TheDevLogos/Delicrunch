@@ -13,7 +13,4 @@ CREATE TABLE IF NOT EXISTS public.stripe_refund_fee_review (
 -- Refund reconciliation is server-only.
 ALTER TABLE public.stripe_refund_fee_review ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.stripe_refund_fee_review FROM PUBLIC;
-DO $ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN REVOKE ALL ON TABLE public.stripe_refund_fee_review FROM anon; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN REVOKE ALL ON TABLE public.stripe_refund_fee_review FROM authenticated; END IF;
-END $;
+REVOKE ALL ON TABLE public.stripe_refund_fee_review FROM anon, authenticated;
