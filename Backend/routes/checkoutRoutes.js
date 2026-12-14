@@ -454,7 +454,12 @@ router.post('/webhook', async (req, res) => {
   ].filter(([, secret]) => /^whsec_/.test(secret || ''));
   for (const [scope, secret] of secrets) {
     try {
-      event = connect.stripe().webhooks.constructEvent(req.rawBody, req.headers['stripe-signature'], secret);
+      try {
+        event = connect.stripe().webhooks.constructEvent(req.rawBody, req.headers['stripe-signature'], secret);
+      } catch (error) {
+        if (scope !== 'platform') throw error;
+        event = connect.stripe().parseEventNotification(req.rawBody, req.headers['stripe-signature'], secret);
+      }
       source = scope;
       break;
     } catch (_error) { /* Try the other explicitly configured endpoint secret. */ }
@@ -471,7 +476,34 @@ router.post('/webhook', async (req, res) => {
       if (existing.rows.length) return res.sendStatus(200);
     }
 
-    if (event.type === 'account.updated') {
+    const accountV2Events = new Set([
+      'v2.core.account.updated',
+      'v2.core.account[configuration.merchant].capability_status_updated',
+      'v2.core.account[configuration.recipient].capability_status_updated',
+      'v2.core.account[requirements].updated',
+      'v2.core.account.closed',
+    ]);
+    if (accountV2Events.has(event.type)) {
+      if (source !== 'platform' || event.object !== 'v2.core.event'
+        || event.related_object?.type !== 'v2.core.account'
+        || !/^acct_[a-zA-Z0-9]+$/.test(event.related_object?.id || '')) return res.sendStatus(400);
+      const accountId = event.related_object.id;
+      const linked = await pool.query(
+        'SELECT stripe_account_id FROM public.stripe_connected_accounts WHERE stripe_account_id=$1 AND livemode=$2',
+        [accountId, event.livemode]
+      );
+      if (linked.rows.length) {
+        if (event.type === 'v2.core.account.closed') {
+          await pool.query('UPDATE public.stripe_connected_accounts SET active=false,charges_enabled=false,payouts_enabled=false,updated_at=NOW() WHERE stripe_account_id=$1 AND livemode=$2', [accountId, event.livemode]);
+        } else {
+          // Retrieve by validated ID; never follow a URL supplied in a notification.
+          // The v1 compatibility view exposes the flags used by checkout.
+          const account = await connect.stripe().accounts.retrieve(accountId);
+          if (account.id !== accountId || (typeof account.livemode === 'boolean' && account.livemode !== event.livemode)) return res.sendStatus(400);
+          await connect.updateConnectedAccount(account, event.livemode);
+        }
+      }
+    } else if (event.type === 'account.updated') {
       await connect.updateConnectedAccount(event.data.object, event.livemode);
     } else if (event.type === 'payment_intent.succeeded'
       || event.type === 'payment_intent.payment_failed'
