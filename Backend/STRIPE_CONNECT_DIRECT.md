@@ -2,85 +2,128 @@
 
 ## Alcance
 
-Base de código: DeliCrunch 1.9.0, versionCode 31. La integración procesa pagos de tarjeta como cargos directos en la cuenta conectada del comercio. De cada pago cobrado, Stripe aplica 20% como comisión de plataforma y deja 80% en el saldo del comercio. La tarifa de procesamiento se carga a TheDevLogos. Stripe fija un mínimo de $10 MXN para cargos en MXN; los importes menores conservan la opción de efectivo. No se cambia el flujo de efectivo al recoger.
+DeliCrunch usa Stripe como único procesador de pagos electrónicos. Las reservas nuevas aceptan efectivo al recoger o Stripe. El reparto comercial es 20% de comisión de aplicación para DeliCrunch y 80% para el comercio, calculado en centavos sobre el total cobrado.
 
-Un cargo directo se crea con la cuenta del comercio como contexto Stripe y `application_fee_amount` por el 20% del total en centavos. La plataforma asume la tarifa de procesamiento. Con cuentas Express, la configuración también asigna a la plataforma la responsabilidad por saldos negativos; valorar ese riesgo al operar y al definir reservas y devoluciones. El reparto contable de fondos no determina por sí solo el tratamiento fiscal de las partes.
+El pago es un cargo directo en la cuenta conectada del comercio:
 
-## Variables
+- Stripe crea el cargo en la cuenta del comercio.
+- DeliCrunch recibe una comisión de aplicación del 20%.
+- El comercio conserva inicialmente el 80% del importe en su saldo de Stripe.
+- TheDevLogos cubre la tarifa de procesamiento según la configuración de la cuenta del comercio.
+- Stripe asume la responsabilidad por pérdidas y saldos negativos configurada para las cuentas creadas por la aplicación.
+- El mínimo para pago con tarjeta es 10 MXN. Los importes menores pueden pagarse en efectivo.
+- La comisión comercial no equivale al ingreso neto final: tarifas reales, impuestos, devoluciones y depósitos se concilian por separado.
 
-Servidor (`Backend/.env`):
+## Variables del backend
+
+Copiar los nombres desde `Backend/.env.example`; los valores se cargan exclusivamente en el gestor de secretos del servicio.
 
 ```dotenv
 STRIPE_ENABLED=false
-STRIPE_SECRET_KEY=sk_test_...
-STRIPE_PUBLISHABLE_KEY=pk_test_...
-STRIPE_WEBHOOK_SECRET=whsec_...
+STRIPE_CONNECT_ONBOARDING_ENABLED=false
+STRIPE_SECRET_KEY=sk_test_replace_me
+STRIPE_PUBLISHABLE_KEY=pk_test_replace_me
+STRIPE_WEBHOOK_SECRET=whsec_replace_me
+STRIPE_PLATFORM_WEBHOOK_SECRET=
+STRIPE_PLATFORM_V2_WEBHOOK_SECRET=
 STRIPE_API_VERSION=2026-09-30.endive
 STRIPE_MOBILE_API_VERSION=2020-08-27
 ```
 
-Aplicación (`Frontend/.env`):
+- `STRIPE_SECRET_KEY` y `STRIPE_PUBLISHABLE_KEY` deben pertenecer al mismo ambiente.
+- `STRIPE_WEBHOOK_SECRET` pertenece al destino de eventos de cuentas conectadas.
+- `STRIPE_PLATFORM_WEBHOOK_SECRET` es opcional si no se crea el destino de eventos de plataforma en formato de instantánea.
+- `STRIPE_PLATFORM_V2_WEBHOOK_SECRET` es opcional si no se crea el destino de notificaciones delgadas de Accounts v2.
+- Un secreto opcional informado debe empezar por `whsec_`; si está mal escrito, Stripe no se considera configurado.
+- `STRIPE_ENABLED=true` solo habilita cobros cuando todas las credenciales requeridas son válidas.
+- `STRIPE_CONNECT_ONBOARDING_ENABLED=true` permite vincular comercios sin habilitar todavía sus cobros.
+
+Mantener `STRIPE_ENABLED=false` y `STRIPE_CONNECT_ONBOARDING_ENABLED=false` en producción hasta completar las pruebas de la fase correspondiente. Nunca versionar valores reales.
+
+## Variables de la aplicación
 
 ```dotenv
-EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_...
-EXPO_PUBLIC_API_URL=https://delicrunch.onrender.com/api
+EXPO_PUBLIC_API_URL=http://localhost:5001
+EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_replace_me
 ```
 
-La llave secreta y la llave publicable deben pertenecer al mismo ambiente. Configurar primero llaves `test`; mantener `STRIPE_ENABLED=false` hasta completar la validación. Nunca guardar secretos en el frontend ni en Git.
+La aplicación solo recibe la clave publicable del mismo ambiente. Las claves secretas y los secretos de firma nunca se incluyen en Expo, web, respuestas HTTP ni repositorios.
 
-## Preparación de base de datos
+## Base de datos
 
-Aplicar la migración aditiva desde `Backend`:
+Desde `Backend`:
 
-```sh
+```bash
 npm run migrate:stripe
 ```
 
-Agrega cuentas conectadas por comercio y ambiente, enlaces cliente-cuenta, datos Stripe de checkout y registro de webhooks. Conserva columnas y operaciones históricas. El archivo `Backend/database/schema.sql` quedó retirado porque contenía `DROP TABLE`; no debe ejecutarse.
+La migración agrega cuentas conectadas por comercio y ambiente, vínculos de clientes de Stripe, datos Stripe del checkout, evidencia de conciliación y eventos procesados. Es aditiva y repetible. No ejecutar archivos de esquema que contengan eliminación de tablas.
 
-## Endpoint de webhook
+## Destinos de webhook
 
-En el Dashboard de Stripe, registrar el endpoint público:
+El endpoint compartido es:
 
 ```text
 https://delicrunch.onrender.com/api/checkout/webhook
 ```
 
-Habilitar eventos de la cuenta y eventos Connect para:
+Registrar destinos separados en Stripe Workbench:
 
-- `account.updated`
-- `payment_intent.succeeded`
-- `payment_intent.payment_failed`
-- `payment_intent.canceled`
-- `charge.refunded`
+1. **Cuentas conectadas**
 
-Copiar el secreto de firma de ese endpoint en `STRIPE_WEBHOOK_SECRET`. El backend verifica la firma sobre el cuerpo original. Probar entrega, reintento y deduplicación desde el panel de eventos.
+   Secreto: `STRIPE_WEBHOOK_SECRET`.
 
-## Validación antes de activar producción
+   Eventos: `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.canceled`, `charge.refunded`, `application_fee.refunded` y `charge.dispute.*`.
 
-1. Confirmar que el acuerdo de plataforma Connect está aceptado y que la capacidad Connect está habilitada para la cuenta de Stripe de TheDevLogos.
-2. Aplicar la migración aditiva en la base de datos de producción después de revisar respaldo y conexión.
-3. Configurar llaves de prueba y `STRIPE_ENABLED=true` solo en el entorno de prueba.
-4. Completar onboarding de al menos un comercio de prueba; confirmar `charges_enabled`, `payouts_enabled` y `details_submitted`.
-5. Confirmar que un cobro de prueba MXN deja 80% en el saldo del comercio y genera una comisión de aplicación de 20%; revisar además que la tarifa se facture a la plataforma.
-6. Probar guardar, reutilizar y eliminar una tarjeta, con consentimiento explícito; revisar que PaymentSheet/Payment Element muestran únicamente tarjetas asociadas a ese comercio.
-7. Probar pago aprobado, rechazado, autenticación bancaria, vencimiento, evento repetido, cancelación y devolución tardía. Confirmar la devolución de la comisión de aplicación y el comportamiento de saldos.
-8. Comprobar el resumen de ventas del comercio, las métricas administrativas y los pedidos históricos.
-9. Revisar el aviso de privacidad y condiciones de servicio antes de publicar.
-10. Solo tras completar lo anterior, sustituir por llaves `live`, configurar un webhook Live separado, activar `STRIPE_ENABLED=true` y subir un nuevo build nativo. El AAB 1.9.0 / code 31 no incluye este cambio.
+2. **Cuenta de plataforma, eventos de instantánea**
 
-## Tarjetas guardadas
+   Secreto: `STRIPE_PLATFORM_WEBHOOK_SECRET`.
 
-El backend crea un Customer separado por usuario y comercio conectado. La app recopila consentimiento antes de crear un SetupIntent o solicitar que el PaymentIntent guarde el método con `off_session`. DeliCrunch conserva IDs y metadatos enmascarados; Stripe tokeniza los datos. No se importan tarjetas de otro procesador. El cliente tendrá que ingresar y guardar otra vez su tarjeta.
+   Evento requerido por la implementación actual: `account.updated`.
 
-## Alcance histórico
+   Si no se usa este formato, dejar la variable vacía.
 
-Las reservas nuevas solo aceptan `efectivo` o `stripe`. Las referencias antiguas se conservan para reportes y conciliación. Los filtros de pagos en línea agrupan registros nuevos y anteriores, sin reactivar la integración anterior.
+3. **Cuenta de plataforma, notificaciones delgadas Accounts v2**
+
+   Secreto: `STRIPE_PLATFORM_V2_WEBHOOK_SECRET`.
+
+   Eventos: actualización de cuenta, capacidades de comercio o receptor, requisitos y cierre de cuenta. Este destino requiere un secreto distinto de los otros dos.
+
+Cada destino TEST y LIVE tiene secretos propios. El backend prueba las firmas con los secretos configurados para su ambiente y rechaza eventos de otro modo, firma alterada, cuerpo modificado o ámbito equivocado. El cuerpo original se captura antes de analizar JSON.
+
+## Operación de Stripe
+
+- Las cuentas de comercio se crean con Accounts v2 y onboarding alojado por Stripe.
+- DeliCrunch no recibe ni almacena documentos de identidad, datos bancarios o números completos de tarjeta.
+- Cada comprador tiene un Customer separado en la cuenta conectada de cada comercio.
+- Las tarjetas se guardan solo con consentimiento y se muestran enmascaradas.
+- El pago web usa Customer Session y Payment Element; Android usa PaymentSheet con clave efímera.
+- Un pago se confirma por webhook o consulta autenticada al proveedor, nunca por el simple regreso a la aplicación.
+- Las reservas pendientes vencen a los cinco minutos y restauran stock y cupón una sola vez.
+
+## Reembolsos, disputas y cupones
+
+La devolución total de una reserva no recogida la cancela y restaura inventario y cupón una sola vez. Una devolución parcial o posterior a la recogida no restituye inventario. El reembolso del cargo y el de la comisión de aplicación se comprueban por separado.
+
+Una disputa bloquea la entrega y permanece sujeta a revisión administrativa. Las herramientas administrativas registran evidencia; no desbloquean automáticamente el pedido ni convierten un saldo pendiente en disponible.
+
+Los cupones financiados por Administración están bloqueados para pago con tarjeta. Antes de habilitarlos debe demostrarse que la plataforma puede financiar y revertir transferencias en el ambiente correspondiente y debe existir conciliación por pedido.
+
+## Pruebas
+
+```bash
+cd Backend
+npm ci --no-audit --no-fund
+npm test
+```
+
+La integración de referencia aprueba 180 pruebas de backend. Las pruebas automatizadas con proveedor simulado no demuestran por sí solas el funcionamiento de la cuenta LIVE. Seguir [PLAN_CIERRE_STRIPE_CONNECT.md](PLAN_CIERRE_STRIPE_CONNECT.md) para el recorrido de aceptación y lanzamiento.
 
 ## Referencias oficiales
 
 - https://docs.stripe.com/connect/charges
+- https://docs.stripe.com/connect/accounts-v2
 - https://docs.stripe.com/connect/account-sessions
 - https://docs.stripe.com/connect/embedded-components
 - https://docs.stripe.com/payments/save-and-reuse-cards
-- https://docs.stripe.com/connect/connected-account-configuration
+- https://docs.stripe.com/webhooks
