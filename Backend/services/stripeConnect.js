@@ -25,9 +25,12 @@ function credentialsConfigured() {
   const publicKey = process.env.STRIPE_PUBLISHABLE_KEY || '';
   const publicMode = publicKey.startsWith('pk_live_') ? 'live' : publicKey.startsWith('pk_test_') ? 'test' : null;
   const mobileVersionValid = /^\d{4}-\d{2}-\d{2}$/.test(MOBILE_API_VERSION);
+  const optionalSecretsValid = ['STRIPE_PLATFORM_WEBHOOK_SECRET', 'STRIPE_PLATFORM_V2_WEBHOOK_SECRET']
+    .every(name => !process.env[name] || /^whsec_/.test(process.env[name]));
   return !!secretMode
     && secretMode === publicMode
     && /^whsec_/.test(process.env.STRIPE_WEBHOOK_SECRET || '')
+    && optionalSecretsValid
     && mobileVersionValid;
 }
 

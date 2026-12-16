@@ -5,6 +5,7 @@ require('dotenv').config({ path: path.join(__dirname, '.env') });
 const pool = require('./db/index.js'); // CORRECCIÓN: Usar la ruta correcta y consistente
 const errorHandler = require('./middleware/errorHandler');
 const ensureJson = require('./middleware/ensureJson');
+const { releaseInfo } = require('./domain/releaseInfo');
 
 const app = express();
 const PORT = process.env.PORT || 5001
@@ -46,6 +47,7 @@ app.get('/health', (req, res) => {
     res.json({
         success: true,
         status: 'healthy',
+        ...releaseInfo(),
         uptime: process.uptime(),
         timestamp: new Date().toISOString()
     });
@@ -55,6 +57,7 @@ app.get('/api/health', (req, res) => {
     res.json({
         success: true,
         status: 'healthy',
+        ...releaseInfo(),
         uptime: process.uptime(),
         timestamp: new Date().toISOString()
     });
