@@ -1,5 +1,12 @@
 # 📋 Lista de Tareas Activas - Delicrunch
 
+## Pendiente: selección de cuenta de Google en Android
+
+- [ ] Investigar por qué el AAB inicia sesión con la última cuenta de Google sin ofrecer elegir otra.
+- [ ] Ajustar el flujo nativo para ofrecer selección de cuenta en cada inicio, sin cerrar sesiones de otras aplicaciones.
+- [ ] Verificar con dos cuentas de Google en un AAB instalado desde Google Play y comprobar cambio de cuenta, cancelación y regreso a la app.
+
+
 > **Última actualización:** 31 de marzo de 2026 — V.A Portada + V.B Promo Modal ✅ COMPLETADO · Render redeploy en progreso · E2E testing pendiente
 > **Estado del proyecto:** Backend en producción ✅ · Leaderboard real ✅ · Cupones schema pending ⚠️ · Portada tiendas visible ✅ · Promo modal integrado ✅
 > **Próximo objetivo:** E2E test completo + Google Play build → Lanzamiento

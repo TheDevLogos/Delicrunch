@@ -5,6 +5,7 @@ require('dotenv').config({ path: path.join(__dirname, '.env') });
 const pool = require('./db/index.js'); // CORRECCIÓN: Usar la ruta correcta y consistente
 const errorHandler = require('./middleware/errorHandler');
 const ensureJson = require('./middleware/ensureJson');
+const { releaseInfo } = require('./domain/releaseInfo');
 
 const app = express();
 const PORT = process.env.PORT || 5001
@@ -21,7 +22,9 @@ const checkDbConnection = async () => {
 
 // Middlewares
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ verify: (req, res, buf) => {
+    if (req.originalUrl === '/api/checkout/webhook') req.rawBody = Buffer.from(buf);
+} }));
 app.use(ensureJson); // Asegurar que todas las respuestas sean JSON
 
 // Servir archivos estáticos desde la carpeta 'uploads'
@@ -44,6 +47,7 @@ app.get('/health', (req, res) => {
     res.json({
         success: true,
         status: 'healthy',
+        ...releaseInfo(),
         uptime: process.uptime(),
         timestamp: new Date().toISOString()
     });
@@ -53,6 +57,7 @@ app.get('/api/health', (req, res) => {
     res.json({
         success: true,
         status: 'healthy',
+        ...releaseInfo(),
         uptime: process.uptime(),
         timestamp: new Date().toISOString()
     });

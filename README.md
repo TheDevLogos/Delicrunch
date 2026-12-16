@@ -1,8 +1,8 @@
 # 🚀 Delicrunch - Expo SDK 54
 
-## 📱 App de Marketplace Local con Mercado Pago
+## 📱 App de Marketplace Local con Stripe Connect
 
-**Delicrunch** es una aplicación móvil de marketplace que conecta compradores con tiendas locales. Ahora actualizada a **Expo SDK 54** con integración completa de Mercado Pago.
+**Delicrunch** es una aplicación móvil de marketplace que conecta compradores con tiendas locales. Usa **Expo SDK 54** y ofrece pagos con tarjeta mediante **Stripe Connect Direct** con reparto 20/80, además de efectivo al recoger.
 
 ---
 
@@ -11,18 +11,11 @@
 ### 🚀 Inicio Automático (Recomendado)
 
 ```bash
-# Iniciar todo (Backend + Frontend + PostgreSQL)
+# Iniciar Backend y Expo con la configuración existente
 ./start-delicrunch.sh
 ```
 
-**Este script automáticamente:**
-- ✅ Detecta GitHub Codespaces y configura puertos públicos
-- ✅ Inicia PostgreSQL (Docker o existente)  
-- ✅ Configura la base de datos y ejecuta migraciones
-- ✅ Inicia el Backend API con Mercado Pago
-- ✅ Pobla datos de prueba (comercios, productos, usuarios)
-- ✅ Inicia el Frontend en modo tunnel
-- ✅ Configura URLs públicas automáticamente
+El script inicia el Backend y Expo con las dependencias y variables ya configuradas. No escribe archivos `.env`, no reinicia la base de datos, no ejecuta seeds y no abre túneles. Las migraciones se aplican por separado con `npm run migrate:stripe` después de revisar la conexión y el respaldo del ambiente.
 
 ### 🔍 Diagnóstico de Problemas
 
@@ -39,39 +32,41 @@
 ```
 
 ### Requisitos Previos
-- Node.js v22.21.1 o superior
-- npm 9.8.1 o superior
-- Docker (para PostgreSQL)
-- **Expo Go** app en tu dispositivo Android (desde Google Play)
+- Node.js 22 LTS
+- npm
+- PostgreSQL configurado en `Backend/.env`
+- Android con un development build o Expo Go, según las dependencias nativas que use el perfil
 
 ### 1. Clonar e Instalar
 
 ```bash
 # Clonar el repositorio
-git clone <tu-repo>
+git clone https://github.com/TheDevLogos/Delicrunch.git
 cd Delicrunch
 
 # Instalar dependencias del backend
 cd Backend
-npm install
+npm ci --no-audit --no-fund
 
 # Instalar dependencias del frontend
 cd ../Frontend
-npm install
+npm ci --no-audit --no-fund
 ```
 
 ### 2. Iniciar la Aplicación
 
-#### Opción A: Todo junto (Backend + Frontend)
+#### Opción A: Backend y Frontend juntos
 ```bash
-cd /workspaces/Delicrunch
-bash ./scripts/start-dev.sh
+./start-delicrunch.sh
 ```
 
-#### Opción B: Solo Frontend (Expo SDK 54)
+#### Opción B: Inicio manual en dos terminales
 ```bash
-cd /workspaces/Delicrunch
-bash ./scripts/start-expo-sdk54.sh
+cd Backend
+npm start
+
+cd Frontend
+npm start
 ```
 
 Luego escanea el código QR con **Expo Go** en tu dispositivo Android.
@@ -101,11 +96,11 @@ Luego escanea el código QR con **Expo Go** en tu dispositivo Android.
 ## 📋 Stack Tecnológico
 
 ### Frontend (SDK 54)
-- **Expo SDK**: 54.0.30
+- **Expo SDK**: 54.0.32
 - **React**: 19.1.0
 - **React Native**: 0.81.5
 - **React Navigation**: 6.x (Stack, Tabs, Drawer)
-- **Stripe React Native**: 0.50.3
+- **Stripe React Native**: 0.85.1
 - **React Native Maps**: 1.20.1
 - **Axios**: HTTP client
 
@@ -116,6 +111,7 @@ Luego escanea el código QR con **Expo Go** en tu dispositivo Android.
 - **JWT**: Autenticación
 - **Bcrypt**: Hash de contraseñas
 - **Stripe**: Pagos y Connect
+- **Stripe Node**: 23.3.0
 
 ---
 
@@ -154,15 +150,20 @@ Delicrunch/
 ```env
 DATABASE_URL=CONFIGURE_IN_PROVIDER
 JWT_SECRET=CONFIGURE_IN_PROVIDER
-STRIPE_SECRET_KEY=tu_stripe_secret_key
-STRIPE_WEBHOOK_SECRET=tu_stripe_webhook_secret
-PORT=3000
+STRIPE_ENABLED=false
+STRIPE_CONNECT_ONBOARDING_ENABLED=false
+STRIPE_SECRET_KEY=sk_test_replace_me
+STRIPE_PUBLISHABLE_KEY=pk_test_replace_me
+STRIPE_WEBHOOK_SECRET=whsec_replace_me
+STRIPE_PLATFORM_WEBHOOK_SECRET=
+STRIPE_PLATFORM_V2_WEBHOOK_SECRET=
+PORT=5001
 ```
 
 **Frontend** (`Frontend/.env`):
 ```env
-EXPO_PUBLIC_API_URL=http://tu-ip:3000
-EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY=tu_stripe_publishable_key
+EXPO_PUBLIC_API_URL=http://localhost:5001
+EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_replace_me
 ```
 
 ---
@@ -219,16 +220,18 @@ El sistema de autenticación incluye:
 ## 💳 Integración de Pagos
 
 ### Stripe Connect
-- Onboarding de vendedores
-- Pagos directos a vendedores
-- Gestión de cuentas connect
-- Webhooks para eventos
+- Cargo directo en la cuenta conectada de cada comercio
+- Comisión de aplicación 20% para DeliCrunch y 80% para el comercio
+- Onboarding alojado con Accounts v2
+- Webhooks firmados de cuentas conectadas, plataforma y notificaciones Accounts v2
 
 ### Stripe Payments
-- Checkout con tarjeta
-- Guardado de métodos de pago
-- Procesamiento seguro
-- Historial de transacciones
+- PaymentSheet en Android y Payment Element en web
+- Tarjetas guardadas por comercio con consentimiento
+- Vencimiento de reservas, devolución de inventario y reembolso de comisión
+- Conciliación de tarifas reales, devoluciones y disputas
+
+La integración vive en `feat/stripe-connect-delicrunch-direct` y permanece desactivada para cobros productivos hasta completar [el plan de cierre](Backend/PLAN_CIERRE_STRIPE_CONNECT.md). La guía técnica está en [Backend/STRIPE_CONNECT_DIRECT.md](Backend/STRIPE_CONNECT_DIRECT.md).
 
 ---
 

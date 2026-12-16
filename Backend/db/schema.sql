@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS stores (
     stripe_account_id VARCHAR(255),
     stripe_onboarding_complete BOOLEAN DEFAULT FALSE,
     -- Configuración de la tienda
-    comision_plataforma DECIMAL(5,2) DEFAULT 25.00, -- Porcentaje para Delicrunch
+    comision_plataforma DECIMAL(5,2) DEFAULT 20.00, -- Comisión actual de plataforma; Stripe Connect Direct aplica 20/80
     activo BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -129,7 +129,7 @@ CREATE TABLE IF NOT EXISTS orders (
     codigo_recogida VARCHAR(10) NOT NULL,
     -- Totales y pagos
     subtotal DECIMAL(10, 2) NOT NULL,
-    comision_plataforma DECIMAL(10, 2) NOT NULL, -- 25% para Delicrunch
+    comision_plataforma DECIMAL(10, 2) NOT NULL, -- Comisión de plataforma
     total DECIMAL(10, 2) NOT NULL,
     -- Estado del pedido
     estado VARCHAR(50) NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'pagado', 'confirmado', 'en_preparacion', 'listo', 'recogido', 'cancelado', 'reembolsado')),

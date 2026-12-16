@@ -7,6 +7,7 @@
     "start": "node server.js",
     "dev": "nodemon server.js",
     "migrate": "node db/migrate.js",
+    "migrate:stripe": "node db/migrate-stripe-connect.js",
     "seed": "node db/seed.js",
     "seed:delicias": "node db/seed-delicias.js",
     "setup": "npm run migrate && npm run seed",
@@ -28,7 +29,8 @@
     "mongoose": "^9.1.5",
     "multer": "^2.0.2",
     "nodemailer": "^7.0.6",
-    "pg": "^8.16.3"
+    "pg": "^8.16.3",
+    "stripe": "23.3.0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.1",

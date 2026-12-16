@@ -102,7 +102,7 @@ jobs:
           DELICRUNCH_UPLOAD_STORE_PASSWORD: ${{ secrets.DELICRUNCH_UPLOAD_STORE_PASSWORD }}
           DELICRUNCH_UPLOAD_KEY_ALIAS: ${{ secrets.DELICRUNCH_UPLOAD_KEY_ALIAS }}
           DELICRUNCH_UPLOAD_KEY_PASSWORD: ${{ secrets.DELICRUNCH_UPLOAD_KEY_PASSWORD }}
-        run: cd android && bash ./gradlew --no-daemon bundleRelease
+        run: cd android && bash ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs='-Xmx4096m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' bundleRelease
       - name: Verify signed bundle
         run: |
           set -euo pipefail

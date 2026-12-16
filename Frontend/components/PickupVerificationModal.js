@@ -11,7 +11,7 @@ const PickupVerificationModal = ({ orderId, onClose, onVerified, onError }) => {
   const [paymentReceived,setPaymentReceived] = useState(false);
   const [paidOnline,setPaidOnline]=useState(false);
   const [ready,setReady]=useState(false);
-  useEffect(()=>{let active=true;setReady(false);setPaidOnline(false);setPaymentReceived(false);if(orderId)api.get(`/orders/${orderId}/merchant`).then(({data})=>{if(active){setPaidOnline(data.metodo_pago==='mercadopago'&&data.dc_payment_state==='paid');setReady(true);}}).catch(()=>{});return()=>{active=false;};},[orderId]);
+  useEffect(()=>{let active=true;setReady(false);setPaidOnline(false);setPaymentReceived(false);if(orderId)api.get(`/orders/${orderId}/merchant`).then(({data})=>{if(active){setPaidOnline(data.metodo_pago!=='efectivo'&&data.dc_payment_state==='paid');setReady(true);}}).catch(()=>{});return()=>{active=false;};},[orderId]);
 
   const verify = async () => {
     if (!code.trim() || busy || !ready || (!paymentReceived&&!paidOnline)) return;

@@ -33,10 +33,12 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
     const { productId, cantidad = 1, couponId = null, notas = '', requestId = null, pickupAt = null } = req.body;
     const userId = req.user.id;
     const method=req.body.paymentMethod||'efectivo';
-    if(!['efectivo','mercadopago'].includes(method))return res.status(400).json({msg:'Medio de pago inválido.'});
-    if(method==='mercadopago'&&!(process.env.MP_ENABLED==='true'&&process.env.MP_ACCESS_TOKEN&&process.env.MP_COLLECTOR_ID&&process.env.MP_WEBHOOK_SECRET&&process.env.PUBLIC_API_ORIGIN))return res.status(503).json({msg:'Pago en línea no disponible.'});
+    if(!['efectivo','stripe'].includes(method))return res.status(400).json({msg:'Medio de pago inválido.'});
+    const stripeConnect=method==='stripe'?require('../services/stripeConnect'):null;
+    if(stripeConnect)stripeConnect.assertEnabled();
     const ready=await pool.query('SELECT onboarding_completed_at FROM profiles WHERE user_id=$1',[userId]);
-    if((method==='mercadopago'||process.env.REQUIRE_COMPLETE_PROFILE==='true')&&!ready.rows[0]?.onboarding_completed_at)return res.status(422).json({msg:'Completa tu perfil antes de reservar.',code:'PROFILE_REQUIRED'});
+    const allowIncompleteTestProfile = process.env.STRIPE_QA_OPTIONAL_PROFILE === 'true' && process.env.NODE_ENV === 'test' && String(process.env.STRIPE_SECRET_KEY || '').startsWith('sk_test_');
+    if(!allowIncompleteTestProfile && (method==='stripe'||process.env.REQUIRE_COMPLETE_PROFILE==='true')&&!ready.rows[0]?.onboarding_completed_at)return res.status(422).json({msg:'Completa tu perfil antes de reservar.',code:'PROFILE_REQUIRED'});
 
 
     if (!Number.isSafeInteger(Number(productId)) || Number(productId) <= 0 ||
@@ -110,10 +112,15 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
             if(coupon.funded_by!=='merchant')couponFunding=discount;
         }
         const total = Math.round((subtotal - discount) * 100) / 100;
-        let splitConnection=null,splitQuote=null;
-        const split=require('../services/mpSplit');
-        if(method==='mercadopago'&&couponFunding>0&&!split.enabled())throw Error('Para este cupón financiado por Administración elige pago al recoger hasta habilitar el reparto del comercio.');
-        if(method==='mercadopago'&&split.enabled()){splitConnection=await split.forStore(product.store_id,client);splitQuote=couponFunding>0?split.promotionQuote(subtotal,couponFunding,splitConnection.collector_id):split.quote(total,splitConnection.collector_id);comisionPlataforma=splitQuote.grossFee;}
+        let stripeConnection=null,stripeQuote=null,splitQuote=null;
+        if(method==='stripe'){
+          if(couponFunding>0 && !(process.env.NODE_ENV==='test' && process.env.STRIPE_FUNDED_COUPON_TEST==='true' && stripeConnect.modeFromSecret()==='test'))throw Object.assign(Error('Los cupones financiados por Administración deben pagarse al recoger por ahora.'),{statusCode:409});
+          stripeConnection=await stripeConnect.forStore(product.store_id,client);
+          if(!stripeConnect.accountReady(stripeConnection))throw Object.assign(Error('El comercio debe terminar la verificación de Stripe antes de recibir pagos.'),{statusCode:409});
+          stripeQuote=stripeConnect.quote(total);
+          if(couponFunding>0) splitQuote=require('../domain/promotionFunding').stripeFundedSnapshot(subtotal,couponFunding);
+          comisionPlataforma=stripeQuote.platformFee;
+        }
 
         if(method==='efectivo'&&couponFunding>0){splitQuote=require('../domain/promotionFunding').cashRecoveryQuote(subtotal,couponFunding);comisionPlataforma=splitQuote.grossFee;}
         const impact=estimateImpact(product,Number(cantidad));
@@ -153,7 +160,7 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
                 subtotal, 
                 total,
                 comisionPlataforma,
-                method==='mercadopago'?'pendiente':'confirmado',
+                method==='stripe'?'pendiente':'confirmado',
                 method,
                 couponId,
                 discount,
@@ -166,11 +173,13 @@ exports.createOrder = asyncHandler(async (req, res, next) => {
         await client.query('UPDATE orders SET flash_deal=$2,flash_campaign_id=$3,xp_preview=$4 WHERE id=$1',[newOrder.id,!!flashId,flashId,rewards]);
         if(couponFunding>0)await client.query('UPDATE orders SET admin_coupon_funding=$2 WHERE id=$1',[newOrder.id,couponFunding]);
         Object.assign(newOrder,{admin_coupon_funding:couponFunding,flash_deal:!!flashId,flash_campaign_id:flashId,xp_preview:rewards});
-        if(method==='mercadopago'){
-          if(total<=0)throw new Error('Usa efectivo para una reserva sin importe pendiente.');
+        if(method==='stripe'){
+          if(total<=0)throw Object.assign(Error('Usa efectivo para una reserva sin importe pendiente.'),{statusCode:409});
           await client.query("UPDATE orders SET dc_payment_state='pending' WHERE id=$1",[newOrder.id]);
-          const session=await client.query(`INSERT INTO checkout_sessions(order_id,user_id,external_reference,expires_at) VALUES($1,$2,$3,LEAST(NOW()+INTERVAL '15 minutes',$4::timestamptz)) RETURNING expires_at`,[newOrder.id,userId,require('crypto').randomUUID(),selectedPickup.toISOString()]);
-          if(splitConnection)await client.query('UPDATE checkout_sessions SET seller_connection_id=$2,collector_id=$3,platform_fee=$4,processing_fee_quote=$5,seller_net_target=$6 WHERE order_id=$1',[newOrder.id,splitConnection.id,splitConnection.collector_id,splitQuote.applicationFee,splitQuote.processingFee,splitQuote.sellerNet]);
+          const session=await client.query(
+            "INSERT INTO checkout_sessions(order_id,user_id,external_reference,expires_at,stripe_account_id,platform_fee_cents,save_payment_method) VALUES($1,$2,$3,LEAST(NOW()+INTERVAL '5 minutes',$4::timestamptz),$5,$6,$7) RETURNING expires_at",
+            [newOrder.id,userId,require('crypto').randomUUID(),selectedPickup.toISOString(),stripeConnection.stripe_account_id,stripeQuote.platformFeeCents,req.body.savePaymentMethod===true]
+          );
           newOrder.dc_payment_state='pending';newOrder.payment_expires_at=session.rows[0].expires_at;
         }
 
@@ -238,7 +247,7 @@ exports.getMerchantOrderById = asyncHandler(async (req, res) => {
         return res.status(400).json({ msg: 'Pedido inválido.' });
     }
     const result = await pool.query(
-        `SELECT o.id, o.estado, o.created_at, o.total, o.subtotal, o.fecha_recogida_real, o.fecha_recogida_programada, o.notas, o.metodo_pago, o.dc_payment_state,
+        `SELECT o.id, o.estado, o.created_at, o.total, o.subtotal, o.fecha_recogida_real, o.fecha_recogida_programada, o.notas, o.metodo_pago, o.dc_payment_state, EXISTS(SELECT 1 FROM stripe_dispute_guard dg WHERE dg.order_id=o.id) AS dispute_review_required,
                 u.nombre AS nombre_comprador, p.nombre AS nombre_producto, p.nombre AS product_name, p.imagen_url,
                 s.direccion AS street, s.telefono AS phone, s.nombre_comercio AS seller_name,
                 s.direccion, s.telefono, s.latitud, s.longitud, p.hora_recogida_inicio, p.hora_recogida_fin,
@@ -265,7 +274,7 @@ exports.getOrderById = asyncHandler(async (req, res, next) => {
     const userRole = (roleResult.rows[0]?.rol || '').toLowerCase();
 
     const orderResult = await pool.query(
-        `SELECT o.*,  
+        `SELECT o.*, EXISTS(SELECT 1 FROM stripe_dispute_guard dg WHERE dg.order_id=o.id) AS dispute_review_required,
                 s.nombre_comercio as seller_name, s.direccion as street, s.telefono as phone, 
                 s.latitud as latitude, s.longitud as longitude,
                 oi.product_id, oi.cantidad as quantity, oi.precio_unitario as unit_price,
@@ -291,7 +300,7 @@ exports.getOrderById = asyncHandler(async (req, res, next) => {
         return res.status(403).json({ msg: 'No tienes permiso para ver este pedido.' });
     }
 
-    res.json(order);
+    res.json(order.dispute_review_required ? {...order,codigo_recogida:null} : order);
 });
 
 // @desc    Obtener los pedidos del comprador logueado
@@ -312,7 +321,7 @@ exports.getMyOrders = asyncHandler(async (req, res, next) => {
             o.created_at, o.notas, o.total,o.admin_coupon_funding,o.ready_eta,o.eta_version,o.eta_accepted_version, o.flash_deal,o.flash_campaign_id,o.xp_preview, o.fecha_recogida_programada, oi.cantidad, p.imagen_url,
             p.hora_recogida_inicio, p.hora_recogida_fin,
             o.codigo_recogida,
-            o.metodo_pago,
+            o.metodo_pago, o.dc_payment_state, EXISTS(SELECT 1 FROM stripe_dispute_guard dg WHERE dg.order_id=o.id) AS dispute_review_required,
             -- Mapear estado 'recogido' a 'Recogido' para el frontend
             o.estado AS estado,
             -- Alias del total para compatibilidad con frontend
@@ -330,7 +339,7 @@ exports.getMyOrders = asyncHandler(async (req, res, next) => {
         ORDER BY o.created_at DESC`,
         [req.user.id]
     );
-    res.json(orders.rows);
+    res.json(orders.rows.map(order=>order.dispute_review_required?{...order,codigo_recogida:null}:order));
 });
 
 // @desc    Obtener los pedidos recibidos por la tienda del comercio logueado
@@ -346,7 +355,7 @@ exports.getStoreOrders = asyncHandler(async (req, res, next) => {
     // Obtener todos los pedidos de esa tienda con información completa (COLUMNAS EN ESPAÑOL)
     const orders = await pool.query(
         `SELECT 
-            o.*,
+            o.*, EXISTS(SELECT 1 FROM stripe_dispute_guard dg WHERE dg.order_id=o.id) AS dispute_review_required,
             u.nombre AS nombre_comprador, 
             u.email AS email_comprador,
             oi.cantidad as cantidad, 
@@ -414,6 +423,10 @@ exports.updateOrderStatus = asyncHandler(async (req, res, next) => {
             }
         }
 
+        if (order.metodo_pago === 'stripe' && (await client.query('SELECT 1 FROM stripe_dispute_guard WHERE order_id=$1',[id])).rows.length) {
+            await client.query('ROLLBACK');
+            return res.status(409).json({ msg: 'Este pago está en disputa. Administración debe revisarlo antes de continuar.' });
+        }
         if (order.metodo_pago !== 'efectivo' && order.dc_payment_state !== 'paid') {
             await client.query('ROLLBACK');
             return res.status(409).json({ msg: 'Los pedidos de pago anteriores son de solo lectura.' });
@@ -506,8 +519,8 @@ exports.updateOrderStatus = asyncHandler(async (req, res, next) => {
                 [newLevel, profile.current_streak, order.user_id]
             );
             await client.query(
-                `INSERT INTO xp_transactions (user_id, amount, reason, type, description, order_id, multiplier)
-                 VALUES ($1, $2, 'pickup', 'pickup', 'Rescate verificado al recoger · incluye bono Flash Deal si aplica', $3, $4)`,
+                `INSERT INTO xp_transactions (user_id, amount, type, description, order_id, multiplier)
+                 VALUES ($1, $2, 'pickup', 'Rescate verificado al recoger · incluye bono Flash Deal si aplica', $3, $4)`,
                 [order.user_id, xp, order.id, multiplier]
             );
         }

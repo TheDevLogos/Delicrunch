@@ -1,3 +1,4 @@
+import { canShowPickupCode, stripeRefundMessage } from '../services/stripeOrderState';
 import {AppView as View,AppTouchableOpacity as TouchableOpacity,AppFlatList as FlatList} from '../theme/runtime';
 import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
 import React, { useState, useCallback } from 'react';
@@ -58,7 +59,7 @@ const OrderItem = ({ item }) => {
         <View style={[styles.statusBadge, { backgroundColor: statusInfo.color + '15' }]}>
           <Ionicons name={statusInfo.icon} size={14} color={statusInfo.color} />
           <Text style={[styles.statusText, { color: statusInfo.color }]}>
-            {statusInfo.label}
+            {stripeRefundMessage(item)?.title || statusInfo.label}
           </Text>
         </View>
       </View>
@@ -69,7 +70,7 @@ const OrderItem = ({ item }) => {
           {item.nombre_producto || 'Surprise Bag'}
         </Text>
 
-        {item.codigo_recogida && item.estado!=='pendiente' && item.estado!=='cancelado' && (
+        {canShowPickupCode(item) && (
           <View style={styles.pickupCodeContainer}>
             <Ionicons name="key-outline" size={14} color={COLORS.primary} />
             <Text style={styles.pickupCodeLabel}>Código de recogida:</Text>

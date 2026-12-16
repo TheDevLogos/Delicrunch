@@ -1,3 +1,4 @@
+import { canShowPickupCode, stripeRefundMessage } from '../services/stripeOrderState';
 import {showDeliIntro} from '../services/introEvents';
 import {AppView as View,AppScrollView as ScrollView,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
 import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
@@ -33,13 +34,13 @@ const OrderConfirmationScreen = ({ route, navigation }) => {
         <View style={styles.icon}>
           <Ionicons name="ticket-outline" size={42} color={COLORS.primary} />
         </View>
-        <Text style={styles.title}>{order.estado==='pendiente'?'Pago pendiente':order.estado==='cancelado'?'Reserva cancelada':'Reserva confirmada'}</Text>
+        <Text style={styles.title}>{stripeRefundMessage(order)?.title || (order.estado==='pendiente'?'Pago pendiente':order.estado==='cancelado'?'Reserva cancelada':'Reserva confirmada')}</Text>
         <Text style={styles.subtitle}>DC-{String(order.id).padStart(6, '0')}</Text>
 
-        {order.fecha_recogida_programada&&<View style={{backgroundColor:COLORS.primarySoft,padding:18,borderRadius:16,marginBottom:16}}><Text style={{fontWeight:'800',fontSize:17,color:COLORS.primaryDark}}>Tu horario de recogida</Text><Text style={{fontSize:17,color:COLORS.text,marginTop:6}}>{new Date(order.fecha_recogida_programada).toLocaleString('es-MX',{timeZone:'America/Chihuahua',dateStyle:'medium',timeStyle:'short'})}</Text><Text style={{color:COLORS.textSecondary,marginTop:5}}>Hora de Delicias · presenta tu código al llegar</Text></View>}
+        {order.fecha_recogida_programada&&<View style={{backgroundColor:COLORS.primarySoft,padding:18,borderRadius:16,marginBottom:16}}><Text style={{fontWeight:'800',fontSize:17,color:COLORS.primaryDark}}>Tu horario de recogida</Text><Text style={{fontSize:17,color:COLORS.text,marginTop:6}}>{new Date(order.fecha_recogida_programada).toLocaleString('es-MX',{timeZone:'America/Chihuahua',dateStyle:'medium',timeStyle:'short'})}</Text><Text style={{color:COLORS.textSecondary,marginTop:5}}>{canShowPickupCode(order) ? 'Hora de Delicias · presenta tu código al llegar' : 'Hora de Delicias'}</Text></View>}
         {order.flash_deal&&<View style={{backgroundColor:'#fff0dc',padding:16,borderRadius:16,marginBottom:14}}><Text style={{fontWeight:'900',color:COLORS.primary}}>⚡ Flash Deal · +75% XP</Text><Text>Bonificación válida al recoger y verificar la entrega{order.xp_preview?.totalXP?` · ${order.xp_preview.totalXP} XP estimados`:''}.</Text></View>}
         <CheckoutActions order={order} onRefresh={refresh} preferredMode={route.params?.preferredMethod}/>
-        {order.estado!=='pendiente'&&order.estado!=='cancelado'&&<View style={styles.card}>
+        {canShowPickupCode(order)&&<View style={styles.card}>
           <Text style={styles.label}>Código para recoger</Text>
           <Text style={styles.code} selectable>{order.codigo_recogida}</Text>
           <Text style={styles.help}>Muéstralo al comercio al momento de la entrega.</Text>
@@ -54,7 +55,7 @@ const OrderConfirmationScreen = ({ route, navigation }) => {
             {product?.hora_recogida_fin ? ` – ${product.hora_recogida_fin}` : ''}
           </Text>
           <Text style={styles.price}>${formatPrice(order.total)} MXN</Text>
-          <Text style={styles.help}>{order.metodo_pago==='efectivo'?'Paga en efectivo directamente en el comercio.':'El estado del pago se verifica con Mercado Pago.'}</Text>
+          <Text style={styles.help}>{order.metodo_pago==='efectivo'?'Paga en efectivo directamente en el comercio.':'Consulta el estado del pago antes de recoger.'}</Text>
         </View>
 
         <TouchableOpacity style={[styles.button,{marginBottom:12}]} onPress={()=>navigation.navigate('OrderDetail',{orderId:order.id})}><Text style={styles.buttonText}>Coordinar recogida y mensajes</Text></TouchableOpacity>

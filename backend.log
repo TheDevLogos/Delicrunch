@@ -1,7 +1,0 @@
-
-> delicrunch-backend@1.0.0 start
-> node server.js
-
-✅ Pool PostgreSQL inicializado (IPv4/IPv6 compatible)
-Servidor escuchando en el puerto 5001 en todas las interfaces
-Conexión con la base de datos establecida exitosamente.

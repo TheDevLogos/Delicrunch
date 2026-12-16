@@ -1,10 +1,10 @@
 const router=require('express').Router(),pool=require('../db'),protect=require('../middleware/authMiddleware'),store=require('../middleware/getStoreId'),handle=require('../middleware/asyncHandler');
 router.get('/',protect,store,handle(async(req,res)=>{
- const {period='day',method='all'}=req.query;if(!['day','week','month','all'].includes(period)||!['all','efectivo','mercadopago'].includes(method))return res.status(400).json({msg:'Filtro de ventas inválido.'});
+ const {period='day',method='all'}=req.query;if(!['day','week','month','all'].includes(period)||!['all','efectivo','online'].includes(method))return res.status(400).json({msg:'Filtro de ventas inválido.'});
  const interval={day:'1 day',week:'1 week',month:'1 month',all:'1 day'}[period],unit=period==='all'?'day':period;
  const result=await pool.query(`WITH bounds AS(SELECT date_trunc($2,NOW() AT TIME ZONE 'America/Chihuahua') AS start),selected AS(
  SELECT o.*,COALESCE((promo.pricing_snapshot->>'netRecovery')::numeric,o.admin_coupon_funding,0) AS net_promotion_recovery,cs.processing_fee_quote,cs.settlement_difference FROM orders o LEFT JOIN coupon_subsidies promo ON promo.order_id=o.id LEFT JOIN checkout_sessions cs ON cs.order_id=o.id CROSS JOIN bounds b
- WHERE o.store_id=$1 AND ($3='all' OR o.metodo_pago=$3) AND ($5='all' OR (COALESCE(o.fecha_recogida_real,o.created_at)>=(b.start AT TIME ZONE 'America/Chihuahua') AND COALESCE(o.fecha_recogida_real,o.created_at)<((b.start+$4::interval) AT TIME ZONE 'America/Chihuahua'))))
+ WHERE o.store_id=$1 AND ($3='all' OR ($3='online' AND o.metodo_pago<>'efectivo') OR o.metodo_pago=$3) AND ($5='all' OR (COALESCE(o.fecha_recogida_real,o.created_at)>=(b.start AT TIME ZONE 'America/Chihuahua') AND COALESCE(o.fecha_recogida_real,o.created_at)<((b.start+$4::interval) AT TIME ZONE 'America/Chihuahua'))))
  SELECT COUNT(*)::int AS orders,COUNT(*) FILTER(WHERE estado='recogido')::int AS completed,COUNT(*) FILTER(WHERE estado='cancelado')::int AS cancelled,
  COUNT(*) FILTER(WHERE estado IN('pendiente','confirmado','en_preparacion','listo'))::int AS pending,
  COALESCE(SUM(total) FILTER(WHERE estado='recogido' AND (metodo_pago='efectivo' OR dc_payment_state='paid')),0) AS collected,

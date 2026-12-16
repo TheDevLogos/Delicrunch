@@ -7,3 +7,12 @@ node_modules
 **/.env
 **/.env.*
 !**/.env.example
+
+# Local execution output and private exports
+*.log
+*.pid
+*.pem
+*.p12
+*.jks
+*.keystore
+*.dump

@@ -1,4 +1,6 @@
 import React from 'react';
+import StripeRuntime from './components/StripeRuntime';
+import StripeReturnBridge from './components/StripeReturnBridge';
 import AppThemeProvider,{useAppTheme} from './theme/AppThemeProvider';
 import {DefaultTheme,DarkTheme} from '@react-navigation/native';
 import { NavigationContainer } from '@react-navigation/native';
@@ -37,6 +39,7 @@ function ThemedApp() {
             <NavigationContainer theme={isDarkMode?{...DarkTheme,colors:{...DarkTheme.colors,background:'#171411',card:'#241F1B',text:'#F7EEE5',primary:'#F46A16'}}:DefaultTheme} linking={linking} ref={navigationRef}>
               <AppNavigator />
               <PushBridge />
+              <StripeReturnBridge />
               <MarketingLocationBridge />
               <ProfileSetupGate /><CoverageGate/><FlashCampaignGate/>
             </NavigationContainer>
@@ -48,4 +51,4 @@ function ThemedApp() {
   );
 }
 
-export default function App(){return <AppThemeProvider><ThemedApp/></AppThemeProvider>;}
+export default function App(){return <StripeRuntime><AppThemeProvider><ThemedApp/></AppThemeProvider></StripeRuntime>;}

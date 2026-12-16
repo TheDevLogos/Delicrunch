@@ -278,7 +278,7 @@ router.get('/transactions', protect, adminOnly, asyncHandler(async (req, res) =>
 
   const result = await pool.query(`
     SELECT 
-      o.*,
+      o.*, EXISTS(SELECT 1 FROM stripe_dispute_guard dg WHERE dg.order_id=o.id) AS dispute_review_required,
       u.nombre as buyer_name,
       s.nombre_comercio as store_name
     FROM orders o

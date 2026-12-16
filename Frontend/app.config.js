@@ -6,6 +6,7 @@ require('dotenv').config({ path: path.join(__dirname, '.env') });
 module.exports = ({ config }) => {
   // Prioridad: variable de entorno > .env > fallback
   const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'https://delicrunch.onrender.com/api';
+  const stripePublishableKey = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY || config.extra?.stripePublishableKey || '';
   
   console.log('📱 [app.config.js] API URL:', apiUrl);
   
@@ -54,6 +55,7 @@ module.exports = ({ config }) => {
     extra: {
       ...(config.extra || {}),
       apiUrl: apiUrl,
+      stripePublishableKey,
       googleAuth: {
         webClientId: googleWebClientId,
         iosClientId: googleIosClientId,
