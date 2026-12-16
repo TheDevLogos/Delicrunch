@@ -39,7 +39,7 @@ cd Backend
 npm test
 ```
 
-Resultado: **180 pruebas aprobadas, 0 fallidas**. La cifra publicada anteriormente en el PR, 112, está desactualizada.
+Resultado: **181 pruebas aprobadas, 0 fallidas**. La cifra publicada anteriormente en el PR, 112, está desactualizada.
 
 La suite cubre, entre otros:
 
@@ -138,6 +138,7 @@ Los secretos de pruebas y LIVE son distintos. No se reutiliza el secreto de un d
 
 - El plan quedó centrado únicamente en Stripe Connect Direct 20/80.
 - Los tres secretos de webhook están documentados; los secretos opcionales mal escritos ya hacen fallar la configuración.
+- Las claves restringidas `rk_live_` y `rk_test_` se reconocen sin relajar la comprobación de ambiente.
 - `/health` y `/api/health` identifican servicio, versión y SHA del despliegue sin exponer el entorno.
 - README y la página pública anuncian Stripe.
 - El arranque local ya no escribe `.env`, no reinicia bases de datos, no muestra credenciales de ejemplo y solo detiene los procesos que inició.
@@ -234,7 +235,7 @@ Salida: operación estable, conciliación diaria al día y ningún pedido pagado
 No se considera terminada la integración hasta cumplir todos:
 
 - cero referencias operativas al procesador anterior en código, configuración, UI y documentación vigente;
-- 180 o más pruebas aprobadas y nuevas pruebas para cualquier corrección;
+- 181 o más pruebas aprobadas y nuevas pruebas para cualquier corrección;
 - CI verde sobre el SHA desplegado;
 - backend siempre disponible y con metadatos de versión;
 - secretos TEST y LIVE separados, restringidos y fuera de Git;
