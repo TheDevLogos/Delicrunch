@@ -24,6 +24,7 @@ const linking = {
   config: {
     screens: {
       ResetPassword: 'reset-password/:token',
+      StripeConnect: 'stripe-onboarding',
     },
   },
 };

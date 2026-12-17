@@ -251,6 +251,13 @@ const MerchantTipsModal = ({ visible, onClose, onSetupPayments, paymentReady = t
     });
   };
 
+  const startPaymentSetup = () => {
+    // La acción principal no espera a la animación de salida: si el Modal se
+    // desmonta durante el cierre, el callback animado podía perderse.
+    onClose?.();
+    onSetupPayments?.();
+  };
+
   if (!visible || tips.length === 0) return null;
 
   const currentTip = tips[currentIndex];
@@ -319,7 +326,7 @@ const MerchantTipsModal = ({ visible, onClose, onSetupPayments, paymentReady = t
 
             <TouchableOpacity
               style={styles.nextButton}
-              onPress={needsPaymentSetup ? () => handleClose(onSetupPayments) : handleNext}
+              onPress={needsPaymentSetup ? startPaymentSetup : handleNext}
               accessibilityRole="button"
               accessibilityLabel={needsPaymentSetup ? 'Iniciar configuración de la cuenta de cobro' : undefined}
             >

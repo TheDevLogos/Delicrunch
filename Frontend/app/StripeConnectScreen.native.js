@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, AppState, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import {
   ConnectAccountOnboarding,
   ConnectComponentsProvider,
@@ -20,17 +20,24 @@ export default function StripeConnectScreen({ navigation }) {
   const [session, setSession] = useState(null);
   const [tab, setTab] = useState('onboarding');
   const [attempt, setAttempt] = useState(0);
+  const sessionError = useRef('');
+
+  const fetchStatus = useCallback(async () => {
+    const { data } = await api.get('/seller-payments/status');
+    setStatus(data);
+    return data;
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
-      const { data } = await api.get('/seller-payments/status');
-      setStatus(data);
-      return data;
+      return await fetchStatus();
     } catch (e) {
-      setError(e.response?.data?.msg || 'No se pudo consultar Stripe.');
+      const message = e.response?.data?.msg || 'No se pudo consultar Stripe.';
+      sessionError.current = message;
+      setError(message);
       return null;
     }
-  }, []);
+  }, [fetchStatus]);
 
   useEffect(() => {
     let active = true;
@@ -38,8 +45,9 @@ export default function StripeConnectScreen({ navigation }) {
       setLoading(true);
       setError('');
       setSession(null);
+      sessionError.current = '';
       try {
-        let current = await refresh();
+        let current = await fetchStatus();
         if (!active) return;
         if (!current) throw new Error('No se pudo consultar la cuenta de cobro. Reintenta.');
         if (!current.merchant) throw new Error('Esta cuenta no tiene un comercio asociado.');
@@ -47,7 +55,7 @@ export default function StripeConnectScreen({ navigation }) {
         if (!current.connected) {
           const { data } = await api.post('/seller-payments/connect');
           current = { ...current, connected: data.connected, canPublish: data.ready, publishableKey: data.publishableKey };
-          const refreshed = await refresh();
+          const refreshed = await fetchStatus();
           if (refreshed) current = refreshed;
         }
         const publishableKey = current.publishableKey || process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY || '';
@@ -67,15 +75,32 @@ export default function StripeConnectScreen({ navigation }) {
       }
     })();
     return () => { active = false; };
-  }, [refresh, attempt]);
+  }, [fetchStatus, attempt]);
+
+  useEffect(() => {
+    if (!session) return undefined;
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') refresh();
+    });
+    return () => subscription.remove();
+  }, [refresh, session]);
 
   const connectInstance = useMemo(() => {
     if (!session?.publishableKey) return null;
     return loadConnectAndInitialize({
       publishableKey: session.publishableKey,
       fetchClientSecret: async () => {
-        const { data } = await api.post('/seller-payments/account-session');
-        return data.clientSecret;
+        try {
+          const { data } = await api.post('/seller-payments/account-session');
+          if (!data?.clientSecret) throw new Error('Stripe no devolvió una sesión válida para la cuenta de cobro.');
+          sessionError.current = '';
+          return data.clientSecret;
+        } catch (e) {
+          const message = e.response?.data?.msg || e.message || 'No se pudo abrir la configuración de la cuenta de cobro.';
+          sessionError.current = message;
+          setError(message);
+          throw e;
+        }
       },
       locale: 'es-419',
       appearance: { variables: { colorPrimary: primary, colorText: '#30231B', colorBackground: '#FFFFFF', borderRadius: '12px' } },
@@ -83,7 +108,12 @@ export default function StripeConnectScreen({ navigation }) {
   }, [session]);
 
   const onExit = async () => {
+    if (sessionError.current) {
+      setError(sessionError.current);
+      return;
+    }
     const next = await refresh();
+    if (!next) return;
     if (next?.canPublish) {
       setError('');
       setTab('payments');
@@ -134,7 +164,13 @@ export default function StripeConnectScreen({ navigation }) {
               title="Configura tu cuenta de cobro"
               onExit={onExit}
               collectionOptions={{ fields: 'currently_due', futureRequirements: 'include' }}
-              onLoadError={() => setError('Stripe no pudo cargar la configuración. Revisa tu conexión e intenta de nuevo.')}
+              onLoadError={reason => {
+                const message = typeof reason === 'string' && reason
+                  ? `Stripe no pudo cargar la configuración: ${reason}`
+                  : 'Stripe no pudo cargar la configuración. Revisa tu conexión e intenta de nuevo.';
+                sessionError.current = message;
+                setError(message);
+              }}
             />
           )}
           {tab === 'payments' && <ConnectPayments style={{ minHeight: 520 }} onLoadError={() => setError('No se pudo cargar el historial de pagos.')} />}

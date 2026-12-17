@@ -20,6 +20,7 @@ import MerchantTipsModal from '../components/MerchantTipsModal';
 import UploadCoverModal from '../components/UploadCoverModal';
 import { getCategoryBackground } from '../src/constants/categories';
 import useMerchantPaymentStatus from '../services/useMerchantPaymentStatus';
+import { navigateInRoot } from '../navigation/openRootRoute';
 
 const { width } = Dimensions.get('window');
 
@@ -187,7 +188,7 @@ const MerchantDashboardScreen = () => {
     loadDashboardData({ silent: true });
   };
 
-  const openPaymentSetup = useCallback(() => navigation.navigate('StripeConnect'), [navigation]);
+  const openPaymentSetup = useCallback(() => navigateInRoot(navigation, 'StripeConnect'), [navigation]);
 
   const getStatusColor = (status) => {
     switch (status) {

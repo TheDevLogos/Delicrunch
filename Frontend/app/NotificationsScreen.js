@@ -7,13 +7,14 @@ import {Ionicons} from '@expo/vector-icons';
 import {useInbox} from '../contexts/InboxContext';
 import {COLORS} from '../src/constants/theme';
 import {useAuth} from '../contexts/AuthContext';
+import {navigateInRoot} from '../navigation/openRootRoute';
 function NotificationsScreen({navigation}){
  const {items,unread,error,loading,refresh,markRead,markAll,loadMore,nextCursor}=useInbox();
  const {user}=useAuth();const [busy,setBusy]=useState(false);
  const open=async item=>{if(busy)return;setBusy(true);try{
   await markRead(item.id);const data=item.data||{};
   if(data.type==='campaign'&&data.productId)navigation.navigate('ProductDetail',{productId:data.productId,campaignId:data.campaignId||null});
-  else if(data.type==='stripe_onboarding')navigation.navigate('StripeConnect');
+  else if(data.type==='stripe_onboarding')navigateInRoot(navigation,'StripeConnect');
   else if(data.type==='admin_subsidy'&&user.rol==='admin')navigation.navigate('AdminSubsidies');
   else if(data.type==='referral_reward')navigation.navigate('Recompensas');
   else if(['order_message','review_request'].includes(data.type)&&data.orderId)navigation.navigate('OrderDetail',{orderId:data.orderId,merchant:user.rol==='comercio'});

@@ -63,6 +63,10 @@ app.get('/api/health', (req, res) => {
     });
 });
 
+// Páginas HTTPS de retorno para los enlaces que Stripe envía al comercio.
+// La app nativa conserva el formulario integrado; estas páginas lo reabren.
+app.use('/connect', require('./routes/connectSiteRoutes'));
+
 // Usamos las rutas de autenticación
 app.use('/api/business-visits', require('./routes/businessVisitRoutes'));
 app.use('/api/auth', require('./routes/authRoutes'));
