@@ -17,6 +17,7 @@ import PromotionalOnboardingModal from '../components/PromotionalOnboardingModal
 import { COLORS, SPACING, SHADOWS, LAYOUT } from '../src/constants/theme';
 import { getAvatarById } from '../src/constants/profileAvatars';
 import { formatNumber } from '../src/utils/format';
+import { navigateInRoot } from '../navigation/openRootRoute';
 
 const PRIVACY_POLICY_URL = 'https://delicrunch.vercel.app/privacy-policy.html';
 const ACCOUNT_DELETION_URL = 'https://delicrunch.vercel.app/delete-account.html';
@@ -210,7 +211,7 @@ const ProfileScreen = () => {
     }
 
     options.push({icon:'person-circle-outline',label:'Completar mi perfil',subtitle:'Datos y fotografía',onPress:()=>navigation.navigate('AccountSetup'),color:COLORS.primary});
-    options.push({icon:'card-outline',label:isComercio?'Cobros, tarjetas y avisos':'Avisos y tarjetas',subtitle:isComercio?'Vincula tu cuenta de ventas y administra tarjetas':'Bandeja, push y tarjetas guardadas',onPress:()=>navigation.navigate('AccountServices'),color:COLORS.primary});
+    options.push({icon:'card-outline',label:isComercio?'Cobros, tarjetas y avisos':'Avisos y tarjetas',subtitle:isComercio?'Vincula tu cuenta de ventas y administra tarjetas':'Bandeja, push y tarjetas guardadas',onPress:()=>navigateInRoot(navigation,'AccountServices'),color:COLORS.primary});
     // Opciones comunes
     options.push({
       icon: 'settings-outline',

@@ -9,6 +9,7 @@ import api from '../services/api';
 import { COLORS, SPACING, SHADOWS } from '../src/constants/theme';
 import { formatPrice } from '../src/utils/format';
 import useMerchantPaymentStatus from '../services/useMerchantPaymentStatus';
+import { navigateInRoot } from '../navigation/openRootRoute';
 
 // Componente para renderizar cada producto - estilo TGTG
 const ProductItem = ({ item }) => {
@@ -133,7 +134,7 @@ const MyProductsScreen = () => {
       Alert.alert(
         'Activa tu cuenta de cobro',
         'Necesitas verificar tu cuenta de Stripe antes de publicar alimentos.',
-        [{ text: 'Después', style: 'cancel' }, { text: 'Configurar cuenta', onPress: () => navigation.navigate('StripeConnect') }],
+        [{ text: 'Después', style: 'cancel' }, { text: 'Configurar cuenta', onPress: () => navigateInRoot(navigation, 'StripeConnect') }],
       );
       return;
     }
@@ -162,7 +163,7 @@ const MyProductsScreen = () => {
               : 'Debes completar la verificación de Stripe antes de publicar alimentos.')}
           </Text>
           <View style={styles.paymentGateActions}>
-            <TouchableOpacity style={styles.paymentGateButton} onPress={() => navigation.navigate('StripeConnect')} accessibilityRole="button">
+            <TouchableOpacity style={styles.paymentGateButton} onPress={() => navigateInRoot(navigation, 'StripeConnect')} accessibilityRole="button">
               <Text style={styles.paymentGateButtonText}>Configurar cuenta</Text>
             </TouchableOpacity>
             {!!paymentError && <TouchableOpacity onPress={refreshPaymentStatus}><Text style={styles.paymentGateRetry}>Reintentar consulta</Text></TouchableOpacity>}

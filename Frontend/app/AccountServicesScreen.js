@@ -9,6 +9,7 @@ import { registerDevice, disableDevice } from '../services/devicePush';
 import { emitNewOrder } from '../services/orderEvents';
 import { COLORS } from '../src/constants/theme';
 import { useAuth } from '../contexts/AuthContext';
+import { navigateInRoot } from '../navigation/openRootRoute';
 
 function AccountServicesScreen({ navigation }) {
   const { user } = useAuth();
@@ -137,7 +138,7 @@ function AccountServicesScreen({ navigation }) {
     ]);
   };
 
-  const openStripeConnect = () => navigation.navigate('StripeConnect');
+  const openStripeConnect = () => navigateInRoot(navigation, 'StripeConnect');
 
   return (
     <ScrollView contentContainerStyle={s.root}>

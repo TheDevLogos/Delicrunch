@@ -13,6 +13,7 @@ import { COLORS, SPACING, SHADOWS } from '../src/constants/theme';
 import { BUSINESS_CATEGORIES, getCategoryLabels } from '../src/constants/categories';
 import { calculateCO2Saved } from '../src/constants/co2Factors';
 import useMerchantPaymentStatus from '../services/useMerchantPaymentStatus';
+import { navigateInRoot } from '../navigation/openRootRoute';
 
 const AddProductScreen = ({ navigation }) => {
   const {
@@ -70,7 +71,7 @@ const AddProductScreen = ({ navigation }) => {
 
   const pickImage = () => chooseProductPhoto(setImage);
 
-  const openPaymentSetup = () => navigation.navigate('StripeConnect');
+  const openPaymentSetup = () => navigateInRoot(navigation, 'StripeConnect');
 
   const handleAddProduct = async () => {
     if (submitLock.current) return;
