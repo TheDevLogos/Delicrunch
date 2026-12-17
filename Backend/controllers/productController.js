@@ -3,6 +3,7 @@ const asyncHandler = require('../middleware/asyncHandler');
 const {uploadProductImage}=require('../services/productImages');
 const path = require('path');
 const crypto = require('crypto');
+const { assertCanPublish } = require('../services/merchantPaymentGate');
 const validTime=value=>typeof value==='string'&&/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(value);
 const bool=value=>value===true||value==='true';
 
@@ -63,6 +64,7 @@ exports.createProduct = asyncHandler(async (req, res, next) => {
     }
     
     const storeId = storeResult.rows[0].id;
+    await assertCanPublish(storeId);
 
     const weight=req.body.peso_estimado_kg==null||req.body.peso_estimado_kg===''?null:Number(req.body.peso_estimado_kg);
     if(weight!==null&&(!Number.isFinite(weight)||weight<=0||weight>20))return res.status(400).json({msg:'El peso por pack debe ser mayor que 0 y hasta 20 kg.'});
@@ -247,6 +249,10 @@ exports.updateProduct = asyncHandler(async (req, res, next) => {
         typeof finalActivo !== 'boolean') {
         return res.status(400).json({ msg: 'Precio, cantidad o disponibilidad inválidos.' });
     }
+
+    // Un pack activo solo puede publicarse o seguir editado mientras la cuenta
+    // de cobro del comercio esté verificada. Despausar también vuelve a exigirla.
+    if (finalActivo === true) await assertCanPublish(storeId);
 
     const weight=req.body.peso_estimado_kg===undefined?current.peso_estimado_kg:(req.body.peso_estimado_kg===''||req.body.peso_estimado_kg===null?null:Number(req.body.peso_estimado_kg));
     if(weight!=null&&(!Number.isFinite(Number(weight))||Number(weight)<=0||Number(weight)>20))return res.status(400).json({msg:'Peso por pack inválido (0–20 kg).'});

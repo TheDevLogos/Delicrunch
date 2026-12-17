@@ -4,7 +4,7 @@ import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/r
  * MerchantDashboardScreen - Panel Principal para Comercios
  * Muestra métricas, pedidos pendientes, ganancias y acciones rápidas
  */
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { subscribeNewOrders } from '../services/orderEvents';
 import { RefreshControl, Dimensions, Platform, StatusBar, ActivityIndicator, Image, ImageBackground } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
@@ -19,6 +19,7 @@ import MerchantSalesSummary from '../components/MerchantSalesSummary';
 import MerchantTipsModal from '../components/MerchantTipsModal';
 import UploadCoverModal from '../components/UploadCoverModal';
 import { getCategoryBackground } from '../src/constants/categories';
+import useMerchantPaymentStatus from '../services/useMerchantPaymentStatus';
 
 const { width } = Dimensions.get('window');
 
@@ -48,29 +49,28 @@ const MerchantDashboardScreen = () => {
     totalReseñas: 0,
   });
   const [recentOrders, setRecentOrders] = useState([]);
+  const mounted = useRef(true);
+  const inFlight = useRef(null);
+  const reloadAfterFlight = useRef(false);
+  const requestId = useRef(0);
+  const focused = useRef(false);
+  const {
+    status: paymentStatus,
+    loading: paymentLoading,
+    error: paymentError,
+    ready: paymentReady,
+    canPublish,
+    refresh: refreshPaymentStatus,
+  } = useMerchantPaymentStatus();
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   useEffect(() => {
     checkShowTips();
   }, []);
-
-  // Auto-refresh cada 30 segundos para mantener datos actualizados
-  useEffect(() => {
-    const intervalId = setInterval(() => {
-      if (!isLoading && !refreshing) {
-        loadDashboardData();
-      }
-    }, 30000); // 30 segundos
-
-    return () => clearInterval(intervalId);
-  }, [isLoading, refreshing]);
-
-  useEffect(() => subscribeNewOrders(() => loadDashboardData()), []);
-
-  useFocusEffect(
-    useCallback(() => {
-      loadDashboardData();
-    }, [])
-  );
 
   const checkShowTips = async () => {
     try {
@@ -88,106 +88,106 @@ const MerchantDashboardScreen = () => {
     }
   };
 
-  const loadDashboardData = async () => {
-    try {
+  // Una sola lectura agrupada. Los eventos de pedidos, el foco y el sondeo
+  // comparten la petición en curso, de modo que no pueden encadenar spinners.
+  const loadDashboardData = useCallback(async ({ silent = false } = {}) => {
+    if (!focused.current) return null;
+    if (inFlight.current) {
+      reloadAfterFlight.current = true;
+      return inFlight.current;
+    }
+    const id = ++requestId.current;
+    const task = (async () => {
+      const [profileResult, productsResult, ordersResult, statsResult] = await Promise.allSettled([
+        api.get('/profiles/me'),
+        api.get('/products/mystore'),
+        api.get('/orders/mystoreorders'),
+        api.get('/products/mystore/stats'),
+      ]);
+      if (!mounted.current || id !== requestId.current) return;
 
-      // Cargar info de tienda
-      const profileRes = await api.get('/profiles/me');
-      setStoreInfo(profileRes.data);
+      if (profileResult.status === 'fulfilled') setStoreInfo(profileResult.value.data);
 
-      // Cargar
-      // Cargar métricas de productos
-      try {
-        const productsRes = await api.get('/products/mystore');
-        const products = productsRes.data || [];
-        const activeProducts = products.filter(p => p.activo);
-        const lowStock = products.filter(p => p.cantidad_disponible <= 3);
-
-        setMetrics(prev => ({
-          ...prev,
-          productosActivos: activeProducts.length,
-          productosBajoStock: lowStock.length,
-        }));
-      } catch (e) {
-        // Silenciar error 403 (usuario sin permisos de comercio)
-        if (e.response?.status === 403) {
-          console.log('Usuario no tiene permisos de comercio');
-        } else {
-          console.log('Error loading products:', e);
-        }
+      const next = {};
+      if (productsResult.status === 'fulfilled') {
+        const products = productsResult.value.data || [];
+        next.productosActivos = products.filter(p => p.activo).length;
+        next.productosBajoStock = products.filter(p => Number(p.cantidad_disponible) <= 3).length;
       }
-
-      // Cargar pedidos
-      try {
-        const ordersRes = await api.get('/orders/mystoreorders');
-        const orders = ordersRes.data || [];
-
-        const localDay=value=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chihuahua',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
+      if (ordersResult.status === 'fulfilled') {
+        const orders = ordersResult.value.data || [];
+        const localDay = value => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chihuahua', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
         const today = localDay(new Date());
-        const todayOrders = orders.filter(o =>
-          localDay(o.created_at) === today
-        );
-        const pending = orders.filter(o =>
-          ['confirmado', 'en_preparacion', 'listo'].includes(o.estado)
-        );
-        const completed = orders.filter(o => o.estado === 'recogido'&&(o.metodo_pago==='efectivo'||o.dc_payment_state==='paid'));
-
-        // Calcular ventas
-        const totalVentas = completed.reduce((sum, o) => sum + parseFloat(o.total || 0), 0);
-        const ventasHoy = completed
-          .filter(o => localDay(o.fecha_recogida_real||o.created_at)===today)
-          .reduce((sum, o) => sum + parseFloat(o.total || 0), 0);
-
-        setMetrics(prev => ({
-          ...prev,
-          totalVentas,
-          ventasHoy,
-          pedidosPendientes: pending.length,
-          pedidosHoy: todayOrders.length,
-          pedidosCompletados: completed.length,
-        }));
-
+        const pending = orders.filter(o => ['confirmado', 'en_preparacion', 'listo'].includes(o.estado));
+        const completed = orders.filter(o => o.estado === 'recogido' && (o.metodo_pago === 'efectivo' || o.dc_payment_state === 'paid'));
+        next.totalVentas = completed.reduce((sum, o) => sum + Number.parseFloat(o.total || 0), 0);
+        next.ventasHoy = completed
+          .filter(o => localDay(o.fecha_recogida_real || o.created_at) === today)
+          .reduce((sum, o) => sum + Number.parseFloat(o.total || 0), 0);
+        next.pedidosPendientes = pending.length;
+        next.pedidosHoy = orders.filter(o => localDay(o.created_at) === today).length;
+        next.pedidosCompletados = completed.length;
         setRecentOrders(pending.slice(0, 5));
-      } catch (e) {
-        // Silenciar error 403 (usuario sin permisos de comercio)
-        if (e.response?.status === 403) {
-          console.log('Usuario no tiene permisos de comercio');
-        } else {
-          console.log('Error loading orders:', e);
-        }
       }
-
-      // Cargar estadísticas de reseñas
-      try {
-        const statsRes = await api.get('/products/mystore/stats');
-        if (statsRes.data) {
-          setMetrics(prev => ({
-            ...prev,
-            calificacionPromedio: statsRes.data.calificacion_promedio || 0,
-            totalReseñas: statsRes.data.total_resenas || 0,
-          }));
-        }
-      } catch (e) {
-        // Silenciar error 403 (usuario sin permisos de comercio)
-        if (e.response?.status === 403) {
-          console.log('Usuario no tiene permisos de comercio');
-        } else {
-          console.log('Error loading stats:', e);
-        }
+      if (statsResult.status === 'fulfilled' && statsResult.value.data) {
+        next.calificacionPromedio = statsResult.value.data.calificacion_promedio || 0;
+        next.totalReseñas = statsResult.value.data.total_resenas || 0;
       }
-
-    } catch (error) {
-      console.error('Error loading dashboard:', error);
-    } finally {
+      if (Object.keys(next).length) setMetrics(previous => ({ ...previous, ...next }));
+    })().catch(error => {
+      if (!silent) console.error('Error loading dashboard:', error);
+    }).finally(() => {
+      if (!mounted.current || id !== requestId.current) return;
       setIsLoading(false);
       setRefreshing(false);
+    });
+
+    inFlight.current = task;
+    try {
+      return await task;
+    } finally {
+      if (inFlight.current === task) {
+        inFlight.current = null;
+        if (mounted.current && reloadAfterFlight.current) {
+          reloadAfterFlight.current = false;
+          setTimeout(() => loadDashboardData({ silent: true }), 120);
+        }
+      }
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = subscribeNewOrders(() => {
+      if (focused.current) loadDashboardData({ silent: true });
+    });
+    const interval = setInterval(() => {
+      if (focused.current) loadDashboardData({ silent: true });
+    }, 30000);
+    return () => {
+      unsubscribe();
+      clearInterval(interval);
+    };
+  }, [loadDashboardData]);
+
+  useFocusEffect(
+    useCallback(() => {
+      focused.current = true;
+      loadDashboardData({ silent: true });
+      return () => {
+        focused.current = false;
+        requestId.current += 1;
+        inFlight.current = null;
+        reloadAfterFlight.current = false;
+      };
+    }, [loadDashboardData])
+  );
 
   const onRefresh = () => {
     setRefreshing(true);
-    loadDashboardData();
+    loadDashboardData({ silent: true });
   };
+
+  const openPaymentSetup = useCallback(() => navigation.navigate('StripeConnect'), [navigation]);
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -207,13 +207,16 @@ const MerchantDashboardScreen = () => {
     );
   }
 
-  // Obtener imagen de fondo basada en categoría del comercio
-  const backgroundImage = storeInfo?.categoria
+  const backendBase = (api.defaults?.baseURL || '').replace(/\/?api$/, '');
+  const assetUrl = value => {
+    if (!value) return '';
+    return String(value).startsWith('http') ? value : `${backendBase}${value}`;
+  };
+  const backgroundImage = assetUrl(storeInfo?.cover_url) || (storeInfo?.categoria
     ? getCategoryBackground(storeInfo.categoria)
-    : DEFAULT_BACKGROUNDS[0]; // Fallback si no hay categoría
-
-  // Logo del comercio
-  const storeLogo = storeInfo?.foto_perfil;
+    : DEFAULT_BACKGROUNDS[0]);
+  const storeLogo = assetUrl(storeInfo?.logo_url || storeInfo?.foto_perfil);
+  const needsPaymentSetup = !paymentLoading && !canPublish;
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -223,14 +226,17 @@ const MerchantDashboardScreen = () => {
       <MerchantTipsModal
         visible={showTips}
         onClose={() => setShowTips(false)}
+        onSetupPayments={openPaymentSetup}
+        paymentReady={paymentReady}
       />
 
       {/* Modal para editar portada */}
       <UploadCoverModal
         visible={showCoverModal}
         onClose={() => setShowCoverModal(false)}
-        onSuccess={() => {
-          loadDashboardData();
+        onSuccess={(saved) => {
+          if (saved?.cover_url) setStoreInfo(previous => ({ ...previous, cover_url: saved.cover_url }));
+          loadDashboardData({ silent: true });
         }}
       />
 
@@ -318,7 +324,38 @@ const MerchantDashboardScreen = () => {
           </ImageBackground>
         </View>
 
-        <View style={{paddingHorizontal:16}}><TouchableOpacity onPress={()=>navigation.navigate('AccountServices')} style={{padding:16,backgroundColor:'#FFF0E5',borderRadius:16}}><Text style={{fontWeight:'800',color:COLORS.primary}}>Mi cuenta de cobro y tarjetas →</Text><Text style={{color:COLORS.textSecondary,marginTop:4}}>Stripe, notificaciones y preferencias</Text></TouchableOpacity><MerchantSalesSummary/></View>
+        <View style={{paddingHorizontal:16,gap:10}}>
+          {needsPaymentSetup && (
+            <View style={styles.paymentBanner} accessibilityRole="summary">
+              <View style={styles.paymentBannerTitleRow}>
+                <Ionicons name="card-outline" size={24} color={COLORS.primary} />
+                <Text style={styles.paymentBannerTitle}>Activa tu cuenta de cobro</Text>
+              </View>
+              <Text style={styles.paymentBannerCopy}>
+                {paymentError
+                  ? paymentError
+                  : !paymentStatus?.configured
+                    ? 'La vinculación con Stripe todavía no está disponible en el servidor.'
+                    : paymentStatus?.connected
+                      ? 'Completa la verificación de Stripe para poder publicar alimentos y recibir pagos con tarjeta.'
+                      : 'Vincula una cuenta de Stripe para poder publicar alimentos y recibir pagos con tarjeta. Es un requisito antes de subir tu primer pack.'}
+              </Text>
+              <TouchableOpacity style={styles.paymentBannerButton} onPress={openPaymentSetup} accessibilityRole="button">
+                <Text style={styles.paymentBannerButtonText}>{paymentStatus?.connected ? 'Continuar configuración' : 'Configurar cuenta de cobro'}</Text>
+                <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+              </TouchableOpacity>
+              {!!paymentError && <TouchableOpacity onPress={refreshPaymentStatus} style={styles.paymentRetry}><Text style={styles.paymentRetryText}>Volver a consultar</Text></TouchableOpacity>}
+            </View>
+          )}
+          {!paymentLoading && canPublish && !paymentReady && (
+            <View style={styles.paymentNotice}>
+              <Ionicons name="checkmark-circle" size={20} color={COLORS.success} />
+              <Text style={styles.paymentNoticeText}>Tu cuenta de cobro está verificada. Los pagos con tarjeta se habilitarán cuando termine la activación de Stripe.</Text>
+            </View>
+          )}
+          <TouchableOpacity onPress={()=>navigation.navigate('AccountServices')} style={{padding:16,backgroundColor:'#FFF0E5',borderRadius:16}}><Text style={{fontWeight:'800',color:COLORS.primary}}>Cuenta de cobro, tarjetas y avisos →</Text><Text style={{color:COLORS.textSecondary,marginTop:4}}>Stripe, notificaciones y preferencias</Text></TouchableOpacity>
+          <MerchantSalesSummary/>
+        </View>
         {/* Métricas Principales */}
         <View style={styles.metricsContainer}>
           <Text style={styles.metricsTitle}>Métricas de Rendimiento</Text>
@@ -857,6 +894,16 @@ const styles = createAppStyles({
     marginBottom: 6,
   },
   quickActionText: { fontSize: 11, color: COLORS.text, fontWeight: '600', textAlign: 'center' },
+  paymentBanner: { padding: 16, borderRadius: 18, backgroundColor: '#FFF2E6', borderWidth: 1, borderColor: '#F7D4B5', gap: 8 },
+  paymentBannerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  paymentBannerTitle: { flex: 1, fontSize: 17, fontWeight: '900', color: COLORS.text },
+  paymentBannerCopy: { fontSize: 14, lineHeight: 20, color: COLORS.textSecondary },
+  paymentBannerButton: { minHeight: 48, marginTop: 4, borderRadius: 14, backgroundColor: COLORS.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 14 },
+  paymentBannerButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '900' },
+  paymentRetry: { minHeight: 40, alignItems: 'center', justifyContent: 'center' },
+  paymentRetryText: { color: COLORS.primary, fontSize: 14, fontWeight: '800' },
+  paymentNotice: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 14, borderRadius: 16, backgroundColor: '#ECFDF3' },
+  paymentNoticeText: { flex: 1, fontSize: 13, lineHeight: 19, color: COLORS.textSecondary },
 });
 
 export default withAppTheme(MerchantDashboardScreen);

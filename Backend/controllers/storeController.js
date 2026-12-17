@@ -1,5 +1,6 @@
 const pool = require('../db');
 const asyncHandler = require('../middleware/asyncHandler');
+const { uploadStoreCover } = require('../services/storeImages');
 
 // @desc    Obtener todas las tiendas
 // @route   GET /api/stores
@@ -139,10 +140,8 @@ exports.updateStoreCover = asyncHandler(async (req, res, next) => {
     if (!userId) {
         return res.status(401).json({ success: false, error: 'No autenticado' });
     }
-
-    const { cover_url } = req.body;
-    if (!cover_url) {
-        return res.status(400).json({ success: false, error: 'cover_url requerido' });
+    if (req.user.rol !== 'comercio') {
+        return res.status(403).json({ success: false, msg: 'Solo comercios pueden actualizar la portada.' });
     }
 
     // Verificar que el usuario es dueño de la tienda
@@ -156,6 +155,13 @@ exports.updateStoreCover = asyncHandler(async (req, res, next) => {
     }
 
     const storeId = storeResult.rows[0].id;
+    if (!req.file || !req.file.buffer || !req.file.buffer.length) {
+        return res.status(400).json({ success: false, msg: 'Selecciona una imagen para la portada.', error: 'Selecciona una imagen para la portada.' });
+    }
+
+    // Guardar los bytes reales recibidos. Nunca aceptar una URL arbitraria del
+    // cliente: la portada pertenece a la tienda y debe residir en nuestro CDN.
+    const cover_url = await uploadStoreCover(req.file, storeId);
 
     // Actualizar cover_url
     const updateResult = await pool.query(
@@ -166,6 +172,7 @@ exports.updateStoreCover = asyncHandler(async (req, res, next) => {
     res.json({
         success: true,
         message: 'Portada actualizada',
+        cover_url,
         store: updateResult.rows[0]
     });
 });

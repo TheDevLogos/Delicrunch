@@ -6,15 +6,22 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert, Image, Platform, StatusBar, KeyboardAvoidingView, Modal } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { Ionicons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
 import api from '../services/api';
 import {appendProductImage} from '../services/productImageForm';
 import logger from '../services/logger';
 import { COLORS, SPACING, SHADOWS } from '../src/constants/theme';
 import { BUSINESS_CATEGORIES, getCategoryLabels } from '../src/constants/categories';
 import { calculateCO2Saved } from '../src/constants/co2Factors';
+import useMerchantPaymentStatus from '../services/useMerchantPaymentStatus';
 
 const AddProductScreen = ({ navigation }) => {
+  const {
+    status: paymentStatus,
+    loading: paymentLoading,
+    error: paymentError,
+    canPublish,
+    refresh: refreshPaymentStatus,
+  } = useMerchantPaymentStatus();
   const [nombre, setNombre] = useState('Pack Sorpresa');
   const [descripcion, setDescripcion] = useState('');
   const [precioOriginal, setPrecioOriginal] = useState('');
@@ -63,8 +70,22 @@ const AddProductScreen = ({ navigation }) => {
 
   const pickImage = () => chooseProductPhoto(setImage);
 
+  const openPaymentSetup = () => navigation.navigate('StripeConnect');
+
   const handleAddProduct = async () => {
     if (submitLock.current) return;
+    if (paymentLoading) {
+      Alert.alert('Verificando tu cuenta', 'Espera un momento mientras consultamos el estado de tu cuenta de cobro.');
+      return;
+    }
+    if (!canPublish) {
+      Alert.alert(
+        'Activa tu cuenta de cobro',
+        'Antes de publicar alimentos necesitas vincular y verificar tu cuenta con Stripe.',
+        [{ text: 'Después', style: 'cancel' }, { text: 'Configurar cuenta', onPress: openPaymentSetup }],
+      );
+      return;
+    }
     if (!nombre || !precioOriginal || !precioDescuento || !cantidad) {
       Alert.alert('Campos Incompletos', 'Por favor, complete nombre, precios y cantidad.');
       return;
@@ -161,6 +182,29 @@ const AddProductScreen = ({ navigation }) => {
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
+          {paymentLoading && (
+            <View style={styles.paymentGate}>
+              <ActivityIndicator color={COLORS.primary} />
+              <Text style={styles.paymentGateText}>Consultando el estado de tu cuenta de cobro…</Text>
+            </View>
+          )}
+          {!paymentLoading && !canPublish && (
+            <View style={styles.paymentGate} accessibilityRole="summary">
+              <Ionicons name="card-outline" size={28} color={COLORS.primary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.paymentGateTitle}>Activa tu cuenta de cobro para publicar</Text>
+                <Text style={styles.paymentGateText}>
+                  {paymentError || (!paymentStatus?.configured
+                    ? 'La vinculación con Stripe todavía no está disponible en el servidor.'
+                    : 'Necesitas completar la verificación de Stripe antes de subir alimentos.')}
+                </Text>
+              </View>
+              <TouchableOpacity style={styles.paymentGateButton} onPress={openPaymentSetup} accessibilityRole="button">
+                <Text style={styles.paymentGateButtonText}>{paymentStatus?.connected ? 'Continuar configuración' : 'Configurar cuenta'}</Text>
+              </TouchableOpacity>
+              {!!paymentError && <TouchableOpacity onPress={refreshPaymentStatus}><Text style={styles.paymentGateRetry}>Volver a consultar</Text></TouchableOpacity>}
+            </View>
+          )}
           {/* Selector de imagen - estilo TGTG */}
           <TouchableOpacity
             style={styles.imageSelector}
@@ -363,11 +407,12 @@ const AddProductScreen = ({ navigation }) => {
           <TouchableOpacity
             style={[
               styles.publishButton,
-              isSubmitting && styles.publishButtonDisabled
+              (isSubmitting || paymentLoading || !canPublish) && styles.publishButtonDisabled
             ]}
             onPress={handleAddProduct}
-            disabled={isSubmitting}
+            disabled={isSubmitting || paymentLoading || !canPublish}
             activeOpacity={0.8}
+            accessibilityState={{ disabled: isSubmitting || paymentLoading || !canPublish, busy: isSubmitting }}
           >
             {isSubmitting ? (
               <Text style={styles.publishButtonText}>Publicando...</Text>
@@ -828,6 +873,12 @@ const styles = createAppStyles({
     fontWeight: '600',
     marginLeft: 8,
   },
+  paymentGate: { padding: 16, marginBottom: SPACING.md, borderRadius: 18, backgroundColor: '#FFF2E6', borderWidth: 1, borderColor: '#F7D4B5', gap: 10, alignItems: 'center' },
+  paymentGateTitle: { fontSize: 16, fontWeight: '900', color: COLORS.text, textAlign: 'center' },
+  paymentGateText: { marginTop: 4, fontSize: 14, lineHeight: 20, color: COLORS.textSecondary, textAlign: 'center' },
+  paymentGateButton: { minHeight: 46, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: COLORS.primary, paddingHorizontal: 14 },
+  paymentGateButtonText: { color: '#FFFFFF', fontWeight: '900', fontSize: 15 },
+  paymentGateRetry: { color: COLORS.primary, fontWeight: '800', paddingVertical: 6 },
 });
 
 export default withAppTheme(AddProductScreen);

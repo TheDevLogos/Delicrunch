@@ -8,7 +8,7 @@ import SafeAreaView from '../components/ScreenSafeArea';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import AvatarIconPicker from '../components/AvatarIconPicker';
 import api from '../services/api';
-import * as ImagePicker from 'expo-image-picker';
+import { pickProfilePhoto, appendProfilePhoto } from '../services/profilePhoto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PROFILE_AVATARS, getAvatarById } from '../src/constants/profileAvatars';
 
@@ -90,13 +90,7 @@ const EditProfileScreen = ({ route, navigation }) => {
       if (ciudad) form.append('ciudad', ciudad);
       form.append('avatar_icon_id', selectedAvatarId||'');
       if (fotoPerfil) {
-        const filename = fotoPerfil.split('/').pop();
-        const ext = filename?.split('.').pop();
-        form.append('foto_perfil', {
-          uri: fotoPerfil,
-          name: filename || `foto.${ext || 'jpg'}`,
-          type: 'image/' + (ext || 'jpeg'),
-        });
+        await appendProfilePhoto(form, 'foto_perfil', fotoPerfil);
       }
 
       await api.put('/profiles/me', form, {
@@ -119,19 +113,10 @@ const EditProfileScreen = ({ route, navigation }) => {
   };
 
   const handlePickImage = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Permiso requerido', 'Necesitamos acceso a tus fotos para actualizar tu avatar.');
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
-    });
-    if (!result.canceled) {
-      setFotoPerfil(result.assets[0].uri);setSelectedAvatarId(null);
+    const photo = await pickProfilePhoto({ aspect: [1, 1], maxWidth: 1200, quality: 0.84 });
+    if (photo) {
+      setFotoPerfil(photo);
+      setSelectedAvatarId(null);
     }
   };
 
@@ -203,8 +188,8 @@ const EditProfileScreen = ({ route, navigation }) => {
                   </View>
                 );
               })()
-            ) : (fotoPerfil||profile.foto_perfil) ? (
-              <Image source={{ uri: fotoPerfil||(profile.foto_perfil?.startsWith('http')?profile.foto_perfil:(api.defaults.baseURL.replace(/\/?api$/,'')+profile.foto_perfil)) }} style={styles.avatarImage} />
+            ) : (fotoPerfil?.uri||profile.foto_perfil) ? (
+              <Image source={{ uri: fotoPerfil?.uri||(profile.foto_perfil?.startsWith('http')?profile.foto_perfil:(api.defaults.baseURL.replace(/\/?api$/,'')+profile.foto_perfil)) }} style={styles.avatarImage} />
             ) : (
               <View style={styles.avatarPlaceholder}>
                 <Text style={styles.avatarInitial}>
@@ -311,7 +296,7 @@ const EditProfileScreen = ({ route, navigation }) => {
             onPress={handlePickImage}
           >
             {fotoPerfil ? (
-              <Image source={{ uri: fotoPerfil||(profile.foto_perfil?.startsWith('http')?profile.foto_perfil:(api.defaults.baseURL.replace(/\/?api$/,'')+profile.foto_perfil)) }} style={styles.photoPreview} />
+              <Image source={{ uri: fotoPerfil?.uri||(profile.foto_perfil?.startsWith('http')?profile.foto_perfil:(api.defaults.baseURL.replace(/\/?api$/,'')+profile.foto_perfil)) }} style={styles.photoPreview} />
             ) : (
               <View style={styles.photoPlaceholder}>
                 <Ionicons name="camera-outline" size={32} color={COLORS.textLight} />

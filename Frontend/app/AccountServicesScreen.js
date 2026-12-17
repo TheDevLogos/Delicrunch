@@ -8,8 +8,11 @@ import api from '../services/api';
 import { registerDevice, disableDevice } from '../services/devicePush';
 import { emitNewOrder } from '../services/orderEvents';
 import { COLORS } from '../src/constants/theme';
+import { useAuth } from '../contexts/AuthContext';
 
 function AccountServicesScreen({ navigation }) {
+  const { user } = useAuth();
+  const isMerchant = user?.rol === 'comercio';
   const [prefs, setPrefs] = useState(null);
   const [cards, setCards] = useState([]);
   const [cardsEnabled, setCardsEnabled] = useState(false);
@@ -49,6 +52,7 @@ function AccountServicesScreen({ navigation }) {
       setSeller(sellerResult.value.data);
       setSellerError('');
     } else {
+      setSeller(null);
       setSellerError('No se pudo consultar la cuenta de cobro.');
     }
 
@@ -160,19 +164,33 @@ function AccountServicesScreen({ navigation }) {
 
       <MarketingPreferences promotionsEnabled={prefs?.promotions_enabled} />
 
-      {seller?.merchant && (
+      {(isMerchant || seller?.merchant) && (
         <View style={s.card}>
-          <Text style={s.heading}>Cobros de mi comercio</Text>
+          <Text style={s.heading}>Cuenta de cobro</Text>
           <Text style={s.copy}>Con Stripe Connect Direct, el pago se procesa en la cuenta de tu comercio: 80% para el comercio y 20% para DeliCrunch. TheDevLogos absorbe la tarifa de procesamiento de Stripe.</Text>
-          <Text style={s.copy}>{seller.ready ? 'Tu cuenta está habilitada para recibir pagos.' : seller.connected ? 'Termina la verificación de tu cuenta para recibir pagos.' : 'Vincula una cuenta de Stripe para recibir pagos con tarjeta.'}</Text>
-          <Text style={s.copy}>Los depósitos siguen el calendario de pagos de Stripe y se abonan a la cuenta bancaria que registres ahí.</Text>
-          <TouchableOpacity disabled={busy || !seller.configured} style={s.button} onPress={openStripeConnect}>
-            <Text style={s.action}>{seller.connected ? 'Abrir configuración de Stripe' : 'Vincular cuenta de Stripe'}</Text>
-          </TouchableOpacity>
-          {!seller.configured && <Text style={s.copy}>La vinculación estará disponible cuando Administración termine la configuración de Stripe.</Text>}
+          {!seller ? (
+            <>
+              {sellerError ? <Text style={s.error}>{sellerError}</Text> : <ActivityIndicator color={COLORS.primary} />}
+              {!!sellerError && <TouchableOpacity style={s.button} onPress={load}><Text style={s.action}>Volver a consultar</Text></TouchableOpacity>}
+            </>
+          ) : (
+            <>
+              <Text style={s.copy}>{seller.ready
+                ? 'Tu cuenta está habilitada para recibir pagos con tarjeta.'
+                : seller.canPublish
+                  ? 'Tu cuenta está verificada. Los pagos con tarjeta se habilitarán próximamente.'
+                  : seller.connected
+                    ? 'Termina la verificación de tu cuenta. Es necesaria antes de publicar alimentos y recibir pagos.'
+                    : 'Vincula una cuenta de Stripe. Es necesaria antes de publicar alimentos y recibir pagos con tarjeta.'}</Text>
+              <Text style={s.copy}>Los depósitos siguen el calendario de pagos de Stripe y se abonan a la cuenta bancaria que registres ahí.</Text>
+              <TouchableOpacity disabled={busy || !seller.configured} style={[s.primaryButton, (!seller.configured || busy) && s.disabled]} onPress={openStripeConnect} accessibilityRole="button">
+                <Text style={s.primaryAction}>{seller.canPublish ? 'Administrar cuenta de cobro' : seller.connected ? 'Continuar verificación en Stripe' : 'Iniciar cuenta de cobro'}</Text>
+              </TouchableOpacity>
+              {!seller.configured && <Text style={s.copy}>La vinculación estará disponible cuando Administración termine la configuración de Stripe.</Text>}
+            </>
+          )}
         </View>
       )}
-      {Boolean(sellerError) && <Text style={s.error}>{sellerError}</Text>}
 
       <View style={s.card}>
         <Text style={s.heading}>Tarjetas guardadas</Text>
@@ -219,6 +237,9 @@ const s = createAppStyles({
   label: { flex: 1, fontSize: 16, color: COLORS.text },
   button: { minHeight: 48, justifyContent: 'center', paddingVertical: 12 },
   action: { color: COLORS.primary, fontWeight: '700', fontSize: 16 },
+  primaryButton: { minHeight: 52, justifyContent: 'center', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 16, backgroundColor: COLORS.primary, borderRadius: 14, marginVertical: 8 },
+  primaryAction: { color: '#FFFFFF', fontWeight: '900', fontSize: 16 },
+  disabled: { opacity: 0.5 },
   error: { color: COLORS.error, fontSize: 14, marginVertical: 8 },
 });
 
