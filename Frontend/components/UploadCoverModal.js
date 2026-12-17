@@ -1,348 +1,204 @@
-import {AppView as View,AppTouchableOpacity as TouchableOpacity} from '../theme/runtime';
-import {createAppStyles,withAppTheme,isAppDark,AppText as Text} from '../theme/runtime';
-/**
- * UploadCoverModal - Modal para subir portada/hero de tienda
- * Permite seleccionar imagen 16:9 y subirla a backend
- */
-import React, { useState, useRef, useEffect } from 'react';
-import { StyleSheet, Modal, Image, ActivityIndicator, Alert, Animated, Dimensions } from 'react-native';
+import { AppView as View, AppScrollView as ScrollView, AppTouchableOpacity as TouchableOpacity } from '../theme/runtime';
+import { createAppStyles, withAppTheme, AppText as Text } from '../theme/runtime';
+import React, { useEffect, useState } from 'react';
+import { Modal, Image, ActivityIndicator, StyleSheet, Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
 import api from '../services/api';
-import { COLORS, SPACING, SHADOWS, LAYOUT } from '../src/constants/theme';
+import { pickProfilePhoto, appendProfilePhoto } from '../services/profilePhoto';
+import { COLORS, SHADOWS } from '../src/constants/theme';
 
-const { width } = Dimensions.get('window');
+/**
+ * Selector de portada 16:9. La hoja conserva siempre las acciones visibles:
+ * la vista previa se desplaza por separado en pantallas pequeñas.
+ */
+function UploadCoverModal({ visible, onClose, onSuccess }) {
+  const [photo, setPhoto] = useState(null);
+  const [picking, setPicking] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
 
-const UploadCoverModal = ({ visible, onClose, onSuccess }) => {
-  const slideAnim = useRef(new Animated.Value(600)).current;
-  const opacityAnim = useRef(new Animated.Value(0)).current;
-
-  const [selectedImage, setSelectedImage] = useState(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
-
-  // Animación de entrada/salida del modal
   useEffect(() => {
     if (visible) {
-      Animated.parallel([
-        Animated.timing(opacityAnim, { toValue: 1, duration: 250, useNativeDriver: true }),
-        Animated.spring(slideAnim, { toValue: 0, friction: 8, tension: 90, useNativeDriver: true }),
-      ]).start();
-    } else {
-      Animated.parallel([
-        Animated.timing(opacityAnim, { toValue: 0, duration: 180, useNativeDriver: true }),
-        Animated.timing(slideAnim, { toValue: 600, duration: 200, useNativeDriver: true }),
-      ]).start();
+      setPhoto(null);
+      setError('');
+      setUploading(false);
     }
   }, [visible]);
 
-  // Función para seleccionar imagen del galería
-  const pickImage = async () => {
+  const busy = picking || uploading;
+
+  const close = () => {
+    if (uploading) return;
+    setPhoto(null);
+    setError('');
+    onClose?.();
+  };
+
+  const choose = async () => {
+    if (busy) return;
+    setPicking(true);
+    setError('');
     try {
-      setIsLoading(true);
-
-      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-      if (permissionResult.status !== 'granted') {
-        Alert.alert('Permiso Requerido', 'Necesitamos permiso para acceder a tus fotos.');
-        setIsLoading(false);
-        return;
-      }
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: true,
-        aspect: [16, 9], // Banner 16:9
-        quality: 0.8,
-      });
-
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        setSelectedImage(result.assets[0]);
-      }
-    } catch (error) {
-      console.error('Error picking image:', error);
-      Alert.alert('Error', 'No se pudo seleccionar la imagen');
+      const selected = await pickProfilePhoto({ aspect: [16, 9], maxWidth: 1600, quality: 0.84 });
+      if (selected) setPhoto(selected);
+    } catch (e) {
+      setError('No se pudo abrir la galería. Intenta de nuevo.');
     } finally {
-      setIsLoading(false);
+      setPicking(false);
     }
   };
 
-  // Función para subir portada al backend
-  const uploadCover = async () => {
-    if (!selectedImage) {
-      Alert.alert('Validación', 'Por favor selecciona una imagen primero');
-      return;
-    }
-
+  const upload = async () => {
+    if (!photo || busy) return;
+    setUploading(true);
+    setError('');
     try {
-      setIsUploading(true);
-
-      const formData = new FormData();
-
-      const uriParts = selectedImage.uri.split('.');
-      const fileType = uriParts[uriParts.length - 1];
-
-      formData.append('cover_url', {
-        uri: selectedImage.uri,
-        name: `cover_${Date.now()}.${fileType}`,
-        type: `image/${fileType}`,
+      const form = new FormData();
+      await appendProfilePhoto(form, 'cover_url', photo);
+      const { data } = await api.put('/stores/me/cover', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
       });
-
-      // Subir al endpoint del backend
-      const response = await api.put('/stores/me/cover', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
-
-      if (response.data?.success) {
-        Alert.alert('¡Éxito!', 'Portada actualizada correctamente');
-        setSelectedImage(null);
-        onSuccess?.(); // Callback para refrescar datos en la aplicación
-        onClose();
-      }
-    } catch (error) {
-      console.error('Error uploading cover:', error);
-      const errorMsg = error.response?.data?.error || 'No se pudo subir la portada';
-      Alert.alert('Error', errorMsg);
+      const saved = data?.store || data;
+      setPhoto(null);
+      onSuccess?.(saved);
+      onClose?.();
+    } catch (e) {
+      const message = e.response?.data?.msg || e.response?.data?.error || 'No se pudo guardar la portada. Revisa tu conexión e intenta de nuevo.';
+      setError(message);
+      Alert.alert('Portada no actualizada', message);
     } finally {
-      setIsUploading(false);
+      setUploading(false);
     }
-  };
-
-  // Función para cancelar
-  const handleClose = () => {
-    setSelectedImage(null);
-    onClose();
   };
 
   return (
     <Modal
       visible={visible}
       transparent
-      animationType="none"
-      onRequestClose={handleClose}
+      animationType="slide"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={close}
     >
-      {/* Fondo oscuro */}
-      <Animated.View
-        style={[
-          styles.backdrop,
-          {
-            opacity: opacityAnim,
-          },
-        ]}
-      >
+      <View style={styles.overlay}>
         <TouchableOpacity
           style={StyleSheet.absoluteFill}
           activeOpacity={1}
-          onPress={handleClose}
+          disabled={uploading}
+          onPress={close}
+          accessibilityLabel="Cerrar selector de portada"
         />
-      </Animated.View>
-
-      {/* Contenido del modal */}
-      <Animated.View
-        style={[
-          styles.container,
-          {
-            transform: [{ translateY: slideAnim }],
-          },
-        ]}
-      >
-        <View style={styles.modal}>
-          {/* Header */}
-          <View style={styles.header}>
-            <Text style={styles.title}>📷 Editar Portada</Text>
-            <TouchableOpacity
-              onPress={handleClose}
-              style={styles.closeButton}
-              disabled={isUploading}
-            >
-              <Ionicons name="close" size={24} color={COLORS.text} />
-            </TouchableOpacity>
-          </View>
-
-          {/* Descripción */}
-          <Text style={styles.description}>
-            Sube una imagen para la portada de tu tienda (16:9)
-          </Text>
-
-          {/* Preview de imagen seleccionada */}
-          {selectedImage ? (
-            <View style={styles.previewContainer}>
-              <Image
-                source={{ uri: selectedImage.uri }}
-                style={styles.preview}
-              />
+        <SafeAreaView edges={['bottom']} style={styles.safeSheet}>
+          <View style={styles.sheet} accessibilityViewIsModal>
+            <View style={styles.handle} />
+            <View style={styles.header}>
+              <View style={styles.headerCopy}>
+                <Text style={styles.title}>Portada del comercio</Text>
+                <Text style={styles.description}>Usa una foto horizontal 16:9. Se verá en la cabecera de tu inicio.</Text>
+              </View>
               <TouchableOpacity
-                style={styles.changeImageButton}
-                onPress={pickImage}
-                disabled={isUploading}
+                onPress={close}
+                disabled={uploading}
+                style={styles.iconButton}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar"
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                <Ionicons name="camera" size={20} color={COLORS.white} />
-                <Text style={styles.changeImageText}>Cambiar Imagen</Text>
+                <Ionicons name="close" size={24} color={COLORS.text} />
               </TouchableOpacity>
             </View>
-          ) : (
-            <TouchableOpacity
-              style={styles.selectImageButton}
-              onPress={pickImage}
-              disabled={isLoading}
-            >
-              {isLoading ? (
-                <ActivityIndicator size="large" color={COLORS.primary} />
-              ) : (
-                <>
-                  <Ionicons name="image-outline" size={40} color={COLORS.primary} />
-                  <Text style={styles.selectImageText}>Seleccionar Imagen</Text>
-                </>
-              )}
-            </TouchableOpacity>
-          )}
 
-          {/* Botones de acción */}
-          <View style={styles.buttonsContainer}>
-            <TouchableOpacity
-              style={[styles.button, styles.cancelButton]}
-              onPress={handleClose}
-              disabled={isUploading}
+            <ScrollView
+              style={styles.body}
+              contentContainerStyle={styles.bodyContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
             >
-              <Text style={styles.cancelButtonText}>Cancelar</Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.previewFrame}
+                onPress={choose}
+                disabled={busy}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel={photo ? 'Cambiar fotografía de portada' : 'Seleccionar fotografía de portada'}
+              >
+                {photo ? (
+                  <Image source={{ uri: photo.uri }} style={styles.preview} resizeMode="cover" />
+                ) : (
+                  <View style={styles.placeholder}>
+                    {picking ? <ActivityIndicator size="large" color={COLORS.primary} /> : <Ionicons name="images-outline" size={46} color={COLORS.primary} />}
+                    <Text style={styles.placeholderTitle}>{picking ? 'Abriendo galería…' : 'Elegir fotografía'}</Text>
+                    <Text style={styles.placeholderCopy}>Toca para escoger una imagen de tu dispositivo</Text>
+                  </View>
+                )}
+              </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[
-                styles.button,
-                styles.uploadButton,
-                (!selectedImage || isUploading) && styles.uploadButtonDisabled,
-              ]}
-              onPress={uploadCover}
-              disabled={!selectedImage || isUploading}
-            >
-              {isUploading ? (
-                <ActivityIndicator size="small" color={COLORS.white} />
-              ) : (
-                <Text style={styles.uploadButtonText}>Subir Portada</Text>
+              {photo && (
+                <TouchableOpacity style={styles.changeButton} onPress={choose} disabled={busy} accessibilityRole="button">
+                  {picking ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Ionicons name="camera-outline" size={20} color={COLORS.primary} />}
+                  <Text style={styles.changeButtonText}>{picking ? 'Abriendo galería…' : 'Cambiar fotografía'}</Text>
+                </TouchableOpacity>
               )}
-            </TouchableOpacity>
+
+              <View style={styles.tip}>
+                <Ionicons name="information-circle-outline" size={19} color={COLORS.primary} />
+                <Text style={styles.tipText}>Puedes mover o ampliar el recorte antes de confirmar. La imagen se optimiza automáticamente.</Text>
+              </View>
+              {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+            </ScrollView>
+
+            <View style={styles.footer}>
+              <TouchableOpacity style={[styles.button, styles.cancelButton]} onPress={close} disabled={uploading} accessibilityRole="button">
+                <Text style={styles.cancelText}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.button, styles.saveButton, (!photo || busy) && styles.disabled]}
+                onPress={upload}
+                disabled={!photo || busy}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: !photo || busy, busy: uploading }}
+              >
+                {uploading ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Ionicons name="checkmark" size={20} color="#FFFFFF" />}
+                <Text style={styles.saveText}>{uploading ? 'Guardando…' : 'Guardar portada'}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
-        </View>
-      </Animated.View>
+        </SafeAreaView>
+      </View>
     </Modal>
   );
-};
+}
 
 const styles = createAppStyles({
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-  },
-  container: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  modal: {
-    backgroundColor: COLORS.background,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingHorizontal: SPACING.m,
-    paddingVertical: SPACING.m,
-    ...SHADOWS.card,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: SPACING.m,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: COLORS.text,
-  },
-  closeButton: {
-    padding: SPACING.s,
-  },
-  description: {
-    fontSize: 14,
-    color: COLORS.textSecondary,
-    marginBottom: SPACING.m,
-    lineHeight: 20,
-  },
-  previewContainer: {
-    marginBottom: SPACING.m,
-    overflow: 'hidden',
-    borderRadius: 12,
-  },
-  preview: {
-    width: '100%',
-    height: 200,
-    backgroundColor: COLORS.inputBackground,
-    borderRadius: 12,
-  },
-  changeImageButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.primary,
-    paddingVertical: SPACING.m,
-    marginTop: SPACING.s,
-    borderRadius: 12,
-    gap: SPACING.s,
-  },
-  changeImageText: {
-    color: COLORS.white,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  selectImageButton: {
-    borderWidth: 2,
-    borderColor: COLORS.primary,
-    borderStyle: 'dashed',
-    borderRadius: 12,
-    paddingVertical: SPACING.xl,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: SPACING.m,
-    backgroundColor: `${COLORS.primary}10`,
-  },
-  selectImageText: {
-    color: COLORS.primary,
-    fontSize: 14,
-    fontWeight: '600',
-    marginTop: SPACING.s,
-  },
-  buttonsContainer: {
-    flexDirection: 'row',
-    gap: SPACING.m,
-    marginTop: SPACING.m,
-  },
-  button: {
-    flex: 1,
-    paddingVertical: SPACING.m,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  cancelButton: {
-    backgroundColor: COLORS.inputBackground,
-  },
-  cancelButtonText: {
-    color: COLORS.text,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  uploadButton: {
-    backgroundColor: COLORS.primary,
-  },
-  uploadButtonDisabled: {
-    backgroundColor: COLORS.textSecondary,
-    opacity: 0.5,
-  },
-  uploadButtonText: {
-    color: COLORS.white,
-    fontSize: 14,
-    fontWeight: '600',
-  },
+  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(24, 15, 9, 0.58)' },
+  safeSheet: { width: '100%', maxHeight: '90%', backgroundColor: COLORS.background, borderTopLeftRadius: 26, borderTopRightRadius: 26, overflow: 'hidden', ...SHADOWS.card },
+  sheet: { maxHeight: '100%' },
+  handle: { width: 48, height: 5, borderRadius: 3, backgroundColor: '#D9C8B8', alignSelf: 'center', marginTop: 10 },
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12 },
+  headerCopy: { flex: 1 },
+  title: { fontSize: 21, fontWeight: '900', color: COLORS.text },
+  description: { fontSize: 14, lineHeight: 20, color: COLORS.textSecondary, marginTop: 4 },
+  iconButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: COLORS.surfaceLight || COLORS.inputBackground, alignItems: 'center', justifyContent: 'center' },
+  body: { flexShrink: 1 },
+  bodyContent: { paddingHorizontal: 20, paddingBottom: 12 },
+  previewFrame: { width: '100%', aspectRatio: 16 / 9, borderRadius: 18, overflow: 'hidden', backgroundColor: COLORS.inputBackground, borderWidth: 1, borderColor: COLORS.border },
+  preview: { width: '100%', height: '100%' },
+  placeholder: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 18, backgroundColor: COLORS.primarySoft || '#FFF0E5' },
+  placeholderTitle: { marginTop: 10, fontSize: 17, fontWeight: '800', color: COLORS.text },
+  placeholderCopy: { marginTop: 4, fontSize: 13, lineHeight: 19, color: COLORS.textSecondary, textAlign: 'center' },
+  changeButton: { minHeight: 48, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: COLORS.primarySoft || '#FFF0E5', marginTop: 12 },
+  changeButtonText: { color: COLORS.primary, fontWeight: '800', fontSize: 15 },
+  tip: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginTop: 14, padding: 12, borderRadius: 14, backgroundColor: '#FFF8F0' },
+  tipText: { flex: 1, color: COLORS.textSecondary, fontSize: 13, lineHeight: 19 },
+  error: { color: COLORS.error, fontSize: 14, lineHeight: 20, marginTop: 12 },
+  footer: { flexDirection: 'row', gap: 10, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, borderTopWidth: 1, borderTopColor: COLORS.border, backgroundColor: COLORS.background },
+  button: { minHeight: 52, borderRadius: 15, flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  cancelButton: { flex: 1, backgroundColor: COLORS.inputBackground },
+  saveButton: { flex: 1.5, backgroundColor: COLORS.primary },
+  disabled: { opacity: 0.48 },
+  cancelText: { color: COLORS.text, fontWeight: '800', fontSize: 15 },
+  saveText: { color: '#FFFFFF', fontWeight: '900', fontSize: 15 },
 });
 
 export default withAppTheme(UploadCoverModal);

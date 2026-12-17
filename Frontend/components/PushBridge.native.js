@@ -61,6 +61,7 @@ function PushBridge() {
       const data = response?.notification?.request?.content?.data;
       const orderId = Number(data?.orderId);
       emitNewOrder();
+      if(data?.type==='stripe_onboarding'&&navigationRef.isReady()){navigationRef.navigate('StripeConnect');await Notifications.clearLastNotificationResponseAsync();return;}
       if(['order_message','review_request'].includes(data?.type)&&data.orderId&&navigationRef.isReady()){navigationRef.navigate('OrderDetail',{orderId:data.orderId,merchant:user.rol==='comercio'});await Notifications.clearLastNotificationResponseAsync();return;}
       if(data?.type==='admin_subsidy'&&user.rol==='admin'&&navigationRef.isReady()){navigationRef.navigate('AdminSubsidies');await Notifications.clearLastNotificationResponseAsync();return;}
       if(data?.type==='referral_reward'&&navigationRef.isReady()){navigationRef.navigate('Recompensas');await Notifications.clearLastNotificationResponseAsync();return;}

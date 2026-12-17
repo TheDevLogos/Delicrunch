@@ -5,12 +5,13 @@ const pool = require('../db');
 const protect = require('../middleware/authMiddleware');
 const handle = require('../middleware/asyncHandler');
 const connect = require('../services/stripeConnect');
+const { syncPaymentSetupReminder } = require('../services/merchantPaymentReminders');
 
 router.use(protect);
 
 async function ownStore(userId) {
   const result = await pool.query(
-    'SELECT id,nombre_comercio FROM public.stores WHERE user_id=$1 AND activo=true ORDER BY id LIMIT 1',
+    'SELECT id,nombre_comercio,activo FROM public.stores WHERE user_id=$1 ORDER BY id LIMIT 1',
     [userId]
   );
   return result.rows[0] || null;
@@ -25,7 +26,16 @@ router.get('/status', handle(async (req, res) => {
   );
   const account = result.rows[0] || null;
   const matchingMode = account && Boolean(account.livemode) === (connect.modeFromSecret() === 'live');
-  const ready = Boolean(connect.configured() && account && matchingMode && connect.accountReady(account));
+  const onboardingReady = Boolean(connect.onboardingConfigured() && account && matchingMode && connect.accountReady(account));
+  const paymentsEnabled = connect.configured();
+  const ready = Boolean(onboardingReady && paymentsEnabled);
+  try {
+    await syncPaymentSetupReminder(req.user.id, onboardingReady);
+  } catch (error) {
+    // El estado de cobros debe seguir disponible aunque el aviso no pueda
+    // escribirse en una interrupción temporal de notificaciones.
+    console.error('No se pudo sincronizar el recordatorio de cobros', error.message);
+  }
   return res.json({
     merchant: true,
     storeId: store.id,
@@ -33,6 +43,10 @@ router.get('/status', handle(async (req, res) => {
     configured: connect.onboardingConfigured(),
     connected: Boolean(account && account.active && matchingMode),
     ready,
+    onboardingReady,
+    canPublish: onboardingReady,
+    paymentsEnabled,
+    storeActive: Boolean(store.activo),
     chargesEnabled: Boolean(account && account.charges_enabled),
     payoutsEnabled: Boolean(account && account.payouts_enabled),
     detailsSubmitted: Boolean(account && account.details_submitted),
@@ -49,7 +63,7 @@ router.get('/status', handle(async (req, res) => {
 router.post('/connect', handle(async (req, res) => {
   connect.assertOnboardingEnabled();
   const store = await ownStore(req.user.id);
-  if (!store) return res.status(403).json({ msg: 'No encontramos un comercio activo asociado a tu perfil.' });
+  if (!store) return res.status(403).json({ msg: 'No encontramos un comercio asociado a tu perfil.' });
   const ownerResult = await pool.query(
     'SELECT email FROM public.users WHERE id=$1',
     [req.user.id]
@@ -64,7 +78,7 @@ router.post('/connect', handle(async (req, res) => {
 router.post('/account-session', handle(async (req, res) => {
   connect.assertOnboardingEnabled();
   const store = await ownStore(req.user.id);
-  if (!store) return res.status(403).json({ msg: 'No encontramos un comercio activo asociado a tu perfil.' });
+  if (!store) return res.status(403).json({ msg: 'No encontramos un comercio asociado a tu perfil.' });
   const account = await connect.forStore(store.id);
   const session = await connect.createAccountSession(account.stripe_account_id);
   return res.json({

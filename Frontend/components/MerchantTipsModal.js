@@ -175,7 +175,7 @@ const ALL_TIPS = [
   },
 ];
 
-const MerchantTipsModal = ({ visible, onClose }) => {
+const MerchantTipsModal = ({ visible, onClose, onSetupPayments, paymentReady = true }) => {
   const [tips, setTips] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -185,7 +185,16 @@ const MerchantTipsModal = ({ visible, onClose }) => {
     if (visible) {
       // Seleccionar 10 tips aleatorios
       const shuffled = [...ALL_TIPS].sort(() => Math.random() - 0.5);
-      setTips(shuffled.slice(0, 3));
+      const regularTips = shuffled.slice(0, onSetupPayments && !paymentReady ? 2 : 3);
+      const paymentTip = onSetupPayments && !paymentReady ? [{
+        id: 'payment-setup',
+        icon: 'card-outline',
+        title: 'Activa tu cuenta de cobro',
+        text: 'Antes de publicar alimentos, completa la verificación segura de Stripe. Así podrás recibir pagos con tarjeta y consultar tus depósitos.',
+        category: 'cobros',
+        action: 'payments',
+      }] : [];
+      setTips([...paymentTip, ...regularTips]);
       setCurrentIndex(0);
 
       // Animación de entrada
@@ -231,13 +240,14 @@ const MerchantTipsModal = ({ visible, onClose }) => {
     }
   };
 
-  const handleClose = () => {
+  const handleClose = (afterClose) => {
     Animated.timing(fadeAnim, {
       toValue: 0,
       duration: 200,
       useNativeDriver: true,
     }).start(() => {
-      onClose();
+      onClose?.();
+      afterClose?.();
     });
   };
 
@@ -245,13 +255,14 @@ const MerchantTipsModal = ({ visible, onClose }) => {
 
   const currentTip = tips[currentIndex];
   const isLast = currentIndex === tips.length - 1;
+  const needsPaymentSetup = currentTip.action === 'payments';
 
   return (
     <Modal
       transparent
       visible={visible}
       animationType="none"
-      onRequestClose={handleClose}
+      onRequestClose={() => handleClose()}
     >
       <Animated.View style={[styles.overlay, { opacity: fadeAnim }]}>
         <Animated.View
@@ -267,7 +278,7 @@ const MerchantTipsModal = ({ visible, onClose }) => {
                 💡 Tip {currentIndex + 1} de {tips.length}
               </Text>
             </View>
-            <TouchableOpacity style={styles.closeButton} onPress={handleClose}>
+            <TouchableOpacity style={styles.closeButton} onPress={() => handleClose()} accessibilityLabel="Cerrar consejos">
               <Ionicons name="close" size={24} color={COLORS.textSecondary} />
             </TouchableOpacity>
           </View>
@@ -302,16 +313,21 @@ const MerchantTipsModal = ({ visible, onClose }) => {
 
           {/* Botones */}
           <View style={styles.footer}>
-            <TouchableOpacity style={styles.skipButton} onPress={handleClose}>
+            <TouchableOpacity style={styles.skipButton} onPress={() => handleClose()}>
               <Text style={styles.skipText}>Saltar todos</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.nextButton} onPress={handleNext}>
+            <TouchableOpacity
+              style={styles.nextButton}
+              onPress={needsPaymentSetup ? () => handleClose(onSetupPayments) : handleNext}
+              accessibilityRole="button"
+              accessibilityLabel={needsPaymentSetup ? 'Iniciar configuración de la cuenta de cobro' : undefined}
+            >
               <Text style={styles.nextText}>
-                {isLast ? '¡Empezar!' : 'Siguiente'}
+                {needsPaymentSetup ? 'Configurar cuenta' : isLast ? '¡Empezar!' : 'Siguiente'}
               </Text>
               <Ionicons
-                name={isLast ? 'rocket' : 'arrow-forward'}
+                name={needsPaymentSetup ? 'card-outline' : isLast ? 'rocket' : 'arrow-forward'}
                 size={18}
                 color={COLORS.white}
               />

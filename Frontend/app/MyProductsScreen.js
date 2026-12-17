@@ -1,13 +1,14 @@
 import {AppView as View,AppTouchableOpacity as TouchableOpacity,AppFlatList as FlatList} from '../theme/runtime';
 import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as TextInput} from '../theme/runtime';
 import React, { useState, useCallback } from 'react';
-import { ActivityIndicator, Image, Platform, StatusBar } from 'react-native';
+import { ActivityIndicator, Alert, Image, Platform, StatusBar } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../services/api';
 import { COLORS, SPACING, SHADOWS } from '../src/constants/theme';
 import { formatPrice } from '../src/utils/format';
+import useMerchantPaymentStatus from '../services/useMerchantPaymentStatus';
 
 // Componente para renderizar cada producto - estilo TGTG
 const ProductItem = ({ item }) => {
@@ -80,6 +81,13 @@ const ProductItem = ({ item }) => {
 
 const MyProductsScreen = () => {
   const navigation = useNavigation();
+  const {
+    status: paymentStatus,
+    loading: paymentLoading,
+    error: paymentError,
+    canPublish,
+    refresh: refreshPaymentStatus,
+  } = useMerchantPaymentStatus();
   const [products, setProducts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [stats, setStats] = useState({ total: 0, active: 0, lowStock: 0 });
@@ -116,6 +124,22 @@ const MyProductsScreen = () => {
     }, [])
   );
 
+  const openAddProduct = () => {
+    if (paymentLoading) {
+      Alert.alert('Verificando tu cuenta', 'Espera un momento mientras consultamos el estado de tu cuenta de cobro.');
+      return;
+    }
+    if (!canPublish) {
+      Alert.alert(
+        'Activa tu cuenta de cobro',
+        'Necesitas verificar tu cuenta de Stripe antes de publicar alimentos.',
+        [{ text: 'Después', style: 'cancel' }, { text: 'Configurar cuenta', onPress: () => navigation.navigate('StripeConnect') }],
+      );
+      return;
+    }
+    navigation.navigate('AddProduct');
+  };
+
   const renderHeader = () => (
     <View style={styles.headerContainer}>
       {/* Título */}
@@ -123,11 +147,28 @@ const MyProductsScreen = () => {
         <Text style={styles.title}>Mis Productos</Text>
         <TouchableOpacity
           style={styles.addButton}
-          onPress={() => navigation.navigate('AddProduct')}
+          onPress={openAddProduct}
         >
           <Ionicons name="add" size={24} color={COLORS.white} />
         </TouchableOpacity>
       </View>
+
+      {!paymentLoading && !canPublish && (
+        <View style={styles.paymentGate} accessibilityRole="summary">
+          <Text style={styles.paymentGateTitle}>Activa tu cuenta de cobro</Text>
+          <Text style={styles.paymentGateCopy}>
+            {paymentError || (!paymentStatus?.configured
+              ? 'La vinculación con Stripe todavía no está disponible en el servidor.'
+              : 'Debes completar la verificación de Stripe antes de publicar alimentos.')}
+          </Text>
+          <View style={styles.paymentGateActions}>
+            <TouchableOpacity style={styles.paymentGateButton} onPress={() => navigation.navigate('StripeConnect')} accessibilityRole="button">
+              <Text style={styles.paymentGateButtonText}>Configurar cuenta</Text>
+            </TouchableOpacity>
+            {!!paymentError && <TouchableOpacity onPress={refreshPaymentStatus}><Text style={styles.paymentGateRetry}>Reintentar consulta</Text></TouchableOpacity>}
+          </View>
+        </View>
+      )}
 
       <View style={styles.searchBox}>
         <Ionicons name="search-outline" size={20} color={COLORS.textSecondary} />
@@ -160,8 +201,8 @@ const MyProductsScreen = () => {
 
       {/* Botón añadir prominente */}
       <TouchableOpacity
-        style={styles.addProductButton}
-        onPress={() => navigation.navigate('AddProduct')}
+        style={[styles.addProductButton, (paymentLoading || !canPublish) && { opacity: 0.5 }]}
+        onPress={openAddProduct}
         activeOpacity={0.8}
       >
         <Ionicons name="add-circle" size={22} color={COLORS.white} />
@@ -180,8 +221,8 @@ const MyProductsScreen = () => {
         {products.length ? 'Prueba otra búsqueda o filtro.' : 'Empieza a publicar tus packs sorpresa y ayuda a reducir el desperdicio de alimentos'}
       </Text>
       {products.length === 0 && <TouchableOpacity
-        style={styles.emptyAddButton}
-        onPress={() => navigation.navigate('AddProduct')}
+        style={[styles.emptyAddButton, (paymentLoading || !canPublish) && { opacity: 0.5 }]}
+        onPress={openAddProduct}
       >
         <Text style={styles.emptyAddButtonText}>Crear mi primer pack</Text>
       </TouchableOpacity>}
@@ -238,6 +279,13 @@ const styles = createAppStyles({
     marginBottom: SPACING.md,
     ...SHADOWS.md,
   },
+  paymentGate: { marginBottom: 16, padding: 16, borderRadius: 18, backgroundColor: '#FFF2E6', borderWidth: 1, borderColor: '#F7D4B5', gap: 8 },
+  paymentGateTitle: { fontSize: 17, fontWeight: '900', color: COLORS.text },
+  paymentGateCopy: { fontSize: 14, lineHeight: 20, color: COLORS.textSecondary },
+  paymentGateActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 14, marginTop: 4 },
+  paymentGateButton: { minHeight: 46, flex: 1, minWidth: 160, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: COLORS.primary, paddingHorizontal: 14 },
+  paymentGateButtonText: { color: '#FFFFFF', fontWeight: '900', fontSize: 15 },
+  paymentGateRetry: { color: COLORS.primary, fontWeight: '800', paddingVertical: 10 },
   titleRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

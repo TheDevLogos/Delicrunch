@@ -7,7 +7,7 @@ import { ActivityIndicator, StatusBar, Image, Switch, Alert, Linking, Modal, Pla
 import SafeAreaView from '../components/ScreenSafeArea';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
+import { pickProfilePhoto, appendProfilePhoto } from '../services/profilePhoto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import BrandLogo from '../components/BrandLogo';
 import api from '../services/api';
@@ -70,47 +70,24 @@ const ProfileScreen = () => {
 
   // Función para seleccionar logo del comercio
   const pickLogo = async () => {
-    try {
-      // Android abre el selector del sistema para la imagen elegida y no
-      // necesita acceso general a toda la biblioteca multimedia.
-      if (Platform.OS === 'ios') {
-        const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-        if (permissionResult.status !== 'granted') {
-          Alert.alert('Permiso Requerido', 'Necesitamos permiso para elegir una foto.');
-          return;
-        }
-      }
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: true,
-        aspect: [1, 1], // Logo cuadrado
-        quality: 0.8,
-      });
-
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        await uploadLogo(result.assets[0].uri);
-      }
-    } catch (error) {
-      console.error('Error picking logo:', error);
-      Alert.alert('Error', 'No se pudo seleccionar la imagen');
-    }
+    const photo = await pickProfilePhoto({ aspect: [1, 1], maxWidth: 1200, quality: 0.84 });
+    if (photo) await uploadLogo(photo);
   };
 
   // Función para subir logo al backend
-  const uploadLogo = async (imageUri) => {
+  const uploadLogo = async (photo) => {
     try {
       const formData = new FormData();
       formData.append('kind','logo');
-      if(Platform.OS==='web')formData.append('image',await (await fetch(imageUri)).blob(),'logo.jpg');
-      else formData.append('image',{uri:imageUri,name:'logo.jpg',type:'image/jpeg'});
-      await api.post('/profiles/setup-image',formData,{headers:{'Content-Type':'multipart/form-data'}});
-      Alert.alert('¡Éxito!', 'Logo actualizado correctamente');
-      fetchProfile(); // Recargar perfil
+      await appendProfilePhoto(formData, 'image', photo);
+      const { data } = await api.post('/profiles/setup-image',formData,{headers:{'Content-Type':'multipart/form-data'}});
+      // Mostrar la URL nueva de inmediato; la recarga confirma el estado del servidor.
+      setProfile(previous => previous ? { ...previous, logo_url: data.url } : previous);
+      await fetchProfile();
+      Alert.alert('Logo actualizado', 'La nueva fotografía ya aparece en tu comercio.');
     } catch (error) {
       console.error('Error uploading logo:', error);
-      Alert.alert('Error', 'No se pudo subir el logo');
+      Alert.alert('Logo no actualizado', error.response?.data?.msg || 'No se pudo subir el logo. Revisa tu conexión e intenta de nuevo.');
     }
   };
 
