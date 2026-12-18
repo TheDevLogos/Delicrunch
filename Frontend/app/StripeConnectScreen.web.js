@@ -3,6 +3,7 @@ import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'rea
 import AuthContext from '../contexts/AuthContext';
 import api from '../services/api';
 import { merchantConnect } from '../services/stripeConnectRuntime';
+import { STRIPE_CONNECT_APPEARANCE } from '../services/stripeAppearance';
 import { COLORS } from '../src/constants/theme';
 
 function Embedded({ instance, name, onExit, onError }) {
@@ -46,7 +47,7 @@ export default function StripeConnectScreen({ navigation }) {
           return data.clientSecret;
         },
         locale: 'es-419',
-        appearance: { overlays: 'dialog', variables: { colorPrimary: COLORS.primary, colorText: '#30231B', colorBackground: '#FFFFFF', borderRadius: '12px' } },
+        appearance: STRIPE_CONNECT_APPEARANCE,
       });
       if (active) { setInstance(connect); setTab(current.canPublish ? 'account-management' : 'account-onboarding'); }
     })().catch(e => { if (active) setError(e.response?.data?.msg || e.message || 'No se pudo abrir Stripe.'); })
