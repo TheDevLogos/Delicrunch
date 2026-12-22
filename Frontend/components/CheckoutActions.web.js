@@ -62,6 +62,7 @@ export default function CheckoutActions({ order, onRefresh, inline = false, auto
   const started = useRef(null);
   const [busy, setBusy] = useState(false);
   const [intent, setIntent] = useState(null);
+  const [startError, setStartError] = useState('');
   const [stripePromise, setStripePromise] = useState(null);
   const refundMessage = stripeRefundMessage(order);
   const pending = order?.metodo_pago === 'stripe' && order?.estado === 'pendiente' && !refundMessage;
@@ -73,6 +74,7 @@ export default function CheckoutActions({ order, onRefresh, inline = false, auto
 
   const startPayment = async () => {
     if (busy || !pending) return;
+    setStartError('');
     setBusy(true);
     try {
       const { data } = await api.post('/checkout/orders/' + order.id + '/payment-intent', { surface: 'web' });
@@ -87,7 +89,7 @@ export default function CheckoutActions({ order, onRefresh, inline = false, auto
         customerSessionClientSecret: data.customerSessionClientSecret,
       });
     } catch (e) {
-      Alert.alert('No se pudo abrir el pago', e.response?.data?.msg || e.message || 'Intenta de nuevo más tarde.');
+      setStartError(e.response?.data?.msg || e.message || 'No se pudo abrir el pago. Intenta de nuevo más tarde.');
     } finally {
       setBusy(false);
     }
@@ -130,6 +132,7 @@ export default function CheckoutActions({ order, onRefresh, inline = false, auto
               ? 'El pago llegó después de vencer la reserva. No recojas este pedido; Administración revisará la devolución.'
               : 'Consulta el estado actualizado antes de recoger.'}
       </Text>
+      {!!startError && <Text accessibilityRole="alert" style={{ color: COLORS.error, marginTop: 12 }}>{startError}</Text>}
       {pending && !intent && (
         <TouchableOpacity disabled={busy} onPress={startPayment} style={{ minHeight: 50, justifyContent: 'center', marginTop: 12, opacity: busy ? 0.65 : 1 }}>
           {busy ? <ActivityIndicator color={COLORS.primary} /> : <Text style={{ color: COLORS.primary, fontWeight: '800' }}>Pagar con tarjeta · Stripe</Text>}
