@@ -14,28 +14,28 @@ const ForgotPasswordScreen = ({ navigation }) => {
   const [email, setEmail] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
+  const [formError, setFormError] = useState('');
 
   const handleSendLink = async () => {
     if (!email) {
-      Alert.alert('⚠️ Error', 'Por favor, introduce tu correo electrónico.');
+      setFormError('Por favor, introduce tu correo electrónico.');
       return;
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
-      Alert.alert('⚠️ Error', 'Por favor, introduce una dirección válida.');
+      setFormError('Por favor, introduce una dirección válida.');
       return;
     }
 
+    setFormError('');
     setIsSubmitting(true);
     try {
-      const response = await api.post('/auth/forgot-password', { email });
+      await api.post('/auth/forgot-password', { email: email.trim() });
       setEmailSent(true);
-      Alert.alert('✅ Éxito', response.data.msg || 'Se ha enviado un enlace a tu correo electrónico.');
-      setTimeout(() => navigation.goBack(), 2000);
     } catch (error) {
       logger.error(error, 'handleSendLink');
-      Alert.alert('❌ Error', 'Ocurrió un problema al enviar el enlace. Intenta de nuevo.');
+      setFormError('Ocurrió un problema al enviar el enlace. Intenta de nuevo.');
     } finally {
       setIsSubmitting(false);
     }
@@ -62,6 +62,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
             <Text style={styles.instructionText}>
               Introduce tu correo y te enviaremos un enlace para restablecer tu contraseña.
             </Text>
+            {Boolean(formError) && <Text accessibilityRole="alert" style={styles.errorText}>{formError}</Text>}
 
             {/* Email Input */}
             <View style={styles.inputWrapper}>
@@ -91,7 +92,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
             {emailSent && (
               <View style={styles.successMessage}>
                 <Ionicons name="checkmark-circle" size={32} color={COLORS.primary} />
-                <Text style={styles.successText}>¡Enlace enviado correctamente!</Text>
+                <Text style={styles.successText}>Si existe una cuenta con este correo, recibirás un enlace para restablecer tu contraseña.</Text>
               </View>
             )}
 
@@ -204,6 +205,7 @@ const styles = createAppStyles({
     fontWeight: '700',
     textAlign: 'center',
   },
+  errorText: { color: '#A4261A', textAlign: 'center', marginBottom: 8 },
   backLoginButton: {
     marginVertical: SPACING.sm,
   },
