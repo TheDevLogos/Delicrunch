@@ -275,7 +275,7 @@ router.post('/orders/:id/payment-intent', protect, handle(async (req, res) => {
       amount: quote.amountCents,
       currency: 'mxn',
       customer: customerId,
-      payment_method_types: ['card'],
+      allowed_payment_method_types: ['card'],
       description: 'Reserva DeliCrunch DC-' + String(order.id),
       receipt_email: order.email || undefined,
       metadata: {
@@ -398,7 +398,7 @@ router.post('/card-setup', protect, handle(async (req, res) => {
     setupIntent = await connect.stripe().setupIntents.create({
       customer: customerId,
       usage: 'off_session',
-      payment_method_types: ['card'],
+      allowed_payment_method_types: ['card'],
       metadata: {
         delicrunch_user_id: String(req.user.id),
         store_id: String(req.body.storeId),
