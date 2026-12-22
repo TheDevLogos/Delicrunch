@@ -4,7 +4,7 @@ let mode='light';const listeners=new Set();
 export const subscribeTheme=fn=>{listeners.add(fn);return()=>listeners.delete(fn);};
 export const getThemeMode=()=>mode;
 export const isAppDark=()=>mode==='dark';
-export function applyTheme(value){mode=value==='dark'?'dark':'light';Appearance.setColorScheme(mode);listeners.forEach(fn=>fn());}
+export function applyTheme(value){mode=value==='dark'?'dark':'light';Appearance.setColorScheme?.(mode);listeners.forEach(fn=>fn());}
 export const DARK_COLORS={background:'#171411',surface:'#241F1B',surfaceLight:'#2A241F',surfaceSecondary:'#35271D',cardBackground:'#241F1B',text:'#F7EEE5',textSecondary:'#C9BDB2',textTertiary:'#ABA096',textLight:'#ABA096',textMuted:'#AFA296',border:'#4D4136',borderLight:'#382F28',borderDark:'#78685A',primarySoft:'#422817',secondaryLight:'#26392D',successLight:'#193424',warningLight:'#3B2B18',errorLight:'#3D211F',infoLight:'#1C2D40'};
 function color(value,key){if(mode!=='dark'||typeof value!=='string'||!/^#[\da-f]{3}([\da-f]{3})?$/i.test(value))return value;let h=value.slice(1);if(h.length===3)h=h.split('').map(c=>c+c).join('');const [r,g,b]=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)),hi=Math.max(r,g,b),lo=Math.min(r,g,b);
  if(key==='backgroundColor'){if(h.toLowerCase()==='fff9f4')return '#171411';if(h.toLowerCase()==='fff0e5')return '#35271D';if(lo>235)return '#241F1B';if(lo>140)return '#'+[r,g,b].map(n=>Math.round(n*0.22).toString(16).padStart(2,'0')).join('');}

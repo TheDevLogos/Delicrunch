@@ -32,6 +32,9 @@ const GoogleAuthButton = ({ disabled = false, onCredential, onError }) => {
           onCredentialRef.current?.(response.credential);
         },
         auto_select: false,
+        use_fedcm_for_button: true,
+        button_auto_select: false,
+        error_callback: () => onErrorRef.current?.(new Error('No se pudo abrir Google. Permite las ventanas emergentes o inténtalo de nuevo.')),
       });
       buttonRef.current.replaceChildren();
       window.google.accounts.id.renderButton(buttonRef.current, {
