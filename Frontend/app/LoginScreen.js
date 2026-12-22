@@ -16,15 +16,22 @@ const LoginScreen = ({ navigation }) => {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [loginError, setLoginError] = useState('');
   const { signIn } = useAuth();
+
+  const showLoginError = (title, message) => {
+    setLoginError(message);
+    if (Platform.OS !== 'web') Alert.alert(title, message);
+  };
 
   // Función interna que realiza el inicio de sesión con email y contraseña.
   const doLogin = async (emailToUse, passwordToUse) => {
     if (!emailToUse || !passwordToUse) {
-      Alert.alert('⚠️ Error', 'Por favor, introduce tu email y contraseña.');
+      showLoginError('Error', 'Por favor, introduce tu email y contraseña.');
       return null;
     }
 
+    setLoginError('');
     setLoading(true);
     try {
       const userData = { email: emailToUse, password: passwordToUse };
@@ -32,7 +39,7 @@ const LoginScreen = ({ navigation }) => {
       const { token } = response.data || {};
 
       if (!token || typeof token !== 'string') {
-        Alert.alert('❌ Error de Login', 'Respuesta inválida del servidor.');
+        showLoginError('Error de acceso', 'Respuesta inválida del servidor.');
         return null;
       }
 
@@ -51,7 +58,7 @@ const LoginScreen = ({ navigation }) => {
       else if (status >= 400 && backendMsg) message = backendMsg;
       else if (error?.message?.includes('Network')) message = 'Problema de red. Verifica tu conexión.';
 
-      Alert.alert('❌ Error de Login', message);
+      showLoginError('Error de acceso', typeof message === 'string' ? message : 'No se pudo iniciar sesión. Intenta de nuevo.');
       return null;
     } finally {
       setLoading(false);
@@ -63,6 +70,7 @@ const LoginScreen = ({ navigation }) => {
   };
 
   const handleGoogleCredential = async (idToken) => {
+    setLoginError('');
     setLoading(true);
     try {
       const response = await publicApi.post('/auth/google', { idToken });
@@ -73,14 +81,14 @@ const LoginScreen = ({ navigation }) => {
       await signIn(token);
     } catch (error) {
       const message = error.response?.data?.msg || 'No se pudo verificar tu cuenta de Google.';
-      Alert.alert('No se pudo iniciar sesión', message);
+      showLoginError('No se pudo iniciar sesión', message);
     } finally {
       setLoading(false);
     }
   };
 
   const handleGoogleError = (error) => {
-    Alert.alert('Google Sign-In', error?.message || 'No se pudo abrir el acceso de Google.');
+    showLoginError('Google Sign-In', error?.message || 'No se pudo abrir el acceso de Google.');
   };
 
   return (
@@ -101,6 +109,7 @@ const LoginScreen = ({ navigation }) => {
           <View style={styles.formSection}>
             <Text style={styles.formTitle}>¡Qué gusto verte!</Text>
             <Text style={styles.formSubtitle}>Entra para encontrar packs y gestionar tus reservas.</Text>
+            {Boolean(loginError) && <Text accessibilityRole="alert" style={styles.loginError}>{loginError}</Text>}
             <Text style={styles.inputLabel}>Correo electrónico</Text>
             <View style={styles.inputWrapper}>
               <Ionicons name="mail-outline" size={20} color="rgba(255,255,255,0.8)" />
@@ -170,6 +179,7 @@ const styles = createAppStyles({
   tagline: { color: COLORS.white, fontSize: 14, marginTop: 5, textAlign: 'center' },
   formSection: { width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: 'rgba(31, 19, 12, 0.82)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', borderRadius: 28, paddingHorizontal: 24, paddingTop: 30, paddingBottom: 30 },
   formTitle: { fontSize: 27, color: COLORS.white, fontWeight: '800' },
+  loginError: { color: '#FFE1D7', backgroundColor: '#702B22', padding: 12, borderRadius: 10, marginBottom: 16, fontSize: 14 },
   formSubtitle: { fontSize: 14, color: 'rgba(255,255,255,0.82)', marginTop: 5, marginBottom: 24, lineHeight: 21 },
   inputLabel: { fontSize: 13, fontWeight: '700', color: COLORS.white, marginBottom: 8 },
   inputWrapper: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.32)', borderRadius: 14, paddingHorizontal: 14, marginBottom: 17, backgroundColor: 'rgba(255,255,255,0.13)' },
