@@ -72,9 +72,8 @@ const OrderItem = ({ item }) => {
 
         {canShowPickupCode(item) && (
           <View style={styles.pickupCodeContainer}>
-            <Ionicons name="key-outline" size={14} color={COLORS.primary} />
-            <Text style={styles.pickupCodeLabel}>Código de recogida:</Text>
-            <Text style={styles.pickupCode}>{item.codigo_recogida}</Text>
+            <Ionicons name="qr-code-outline" size={14} color={COLORS.primary} />
+            <Text style={styles.pickupCodeLabel}>Abre el pedido para mostrar tu QR.</Text>
           </View>
         )}
       </View>

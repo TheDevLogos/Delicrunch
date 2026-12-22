@@ -9,4 +9,5 @@ test('refunded Stripe orders hide collection codes while paid and cash orders ke
  for(const state of ['refunded','partially_refunded','refund_pending','refund_required']){assert.equal(m.canShowPickupCode({...order,dc_payment_state:state}),false);assert(m.stripeRefundMessage({dc_payment_state:state}));}
  assert.equal(m.canShowPickupCode({...order,metodo_pago:'efectivo',dc_payment_state:'cash_due'}),true);
  assert.equal(m.canShowPickupCode({...order,estado:'cancelado'}),false);
+ assert.equal(m.canShowPickupCode({...order,estado:'recogido'}),false);
 });

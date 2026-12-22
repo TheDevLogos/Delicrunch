@@ -4,6 +4,7 @@ import {createAppStyles,withAppTheme,isAppDark,AppText as Text,AppTextInput as T
 import OrderConversation from '../components/OrderConversation';
 import {subscribeNewOrders,emitNewOrder} from '../services/orderEvents';
 import CheckoutActions from '../components/CheckoutActions';
+import PickupQr from '../components/PickupQr';
 import React, { useState, useEffect, useCallback } from 'react';
 import { ActivityIndicator, Image, Alert, Platform, StatusBar, Linking } from 'react-native';
 import SafeAreaView from '../components/ScreenSafeArea';
@@ -295,10 +296,7 @@ const OrderDetailScreen = () => {
             {order.flash_deal&&<View style={{backgroundColor:'#fff0dc',padding:16,borderRadius:16,marginBottom:14}}><Text style={{fontWeight:'900',color:COLORS.primary}}>⚡ Flash Deal · +75% XP</Text><Text>Bonificación válida al recoger y verificar la entrega{order.xp_preview?.totalXP?` · ${order.xp_preview.totalXP} XP estimados`:''}.</Text></View>}
         {!merchant&&<CheckoutActions order={order} onRefresh={() => fetchOrderDetails(false)}/>}
             {canShowPickupCode(order) && (
-              <View style={styles.pickupCodeRow}>
-                <Text style={styles.pickupCodeLabel}>Código:</Text>
-                <Text style={styles.pickupCode}>{order.codigo_recogida}</Text>
-              </View>
+              <PickupQr order={order} />
             )}
           </View>
         </View>
