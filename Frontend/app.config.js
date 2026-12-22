@@ -27,7 +27,8 @@ module.exports = ({ config }) => {
     package: "com.delicrunch.app",
     permissions: [
       "ACCESS_FINE_LOCATION",
-      "ACCESS_COARSE_LOCATION"
+      "ACCESS_COARSE_LOCATION",
+      "CAMERA"
     ],
     // La app no usa alarmas ni notificaciones programadas. Estas pueden
     // reaparecer por dependencias nativas, así que se excluyen del manifiesto.
@@ -35,7 +36,6 @@ module.exports = ({ config }) => {
       "android.permission.SCHEDULE_EXACT_ALARM",
       "android.permission.USE_EXACT_ALARM",
       "android.permission.RECEIVE_BOOT_COMPLETED",
-      "android.permission.CAMERA",
       "android.permission.RECORD_AUDIO",
       "android.permission.READ_EXTERNAL_STORAGE",
       "android.permission.WRITE_EXTERNAL_STORAGE"

@@ -6,6 +6,7 @@ import React,{useState,useEffect} from 'react';
 import {AppState} from 'react-native';
 import api from '../services/api';
 import CheckoutActions from '../components/CheckoutActions';
+import PickupQr from '../components/PickupQr';
 
 import SafeAreaView from '../components/ScreenSafeArea';
 import { Ionicons } from '@expo/vector-icons';
@@ -41,9 +42,7 @@ const OrderConfirmationScreen = ({ route, navigation }) => {
         {order.flash_deal&&<View style={{backgroundColor:'#fff0dc',padding:16,borderRadius:16,marginBottom:14}}><Text style={{fontWeight:'900',color:COLORS.primary}}>⚡ Flash Deal · +75% XP</Text><Text>Bonificación válida al recoger y verificar la entrega{order.xp_preview?.totalXP?` · ${order.xp_preview.totalXP} XP estimados`:''}.</Text></View>}
         <CheckoutActions order={order} onRefresh={refresh} preferredMode={route.params?.preferredMethod}/>
         {canShowPickupCode(order)&&<View style={styles.card}>
-          <Text style={styles.label}>Código para recoger</Text>
-          <Text style={styles.code} selectable>{order.codigo_recogida}</Text>
-          <Text style={styles.help}>Muéstralo al comercio al momento de la entrega.</Text>
+          <PickupQr order={order} />
         </View>}
 
         <View style={styles.card}>

@@ -1,5 +1,5 @@
 export function canShowPickupCode(order) {
-  return !!order?.codigo_recogida && !order.dispute_review_required && !['pendiente', 'cancelado'].includes(order.estado)
+  return !!order?.codigo_recogida && !order.dispute_review_required && !['pendiente', 'cancelado', 'recogido', 'entregado'].includes(order.estado)
     && (order.metodo_pago === 'efectivo' || order.dc_payment_state === 'paid');
 }
 export function stripeRefundMessage(order) {

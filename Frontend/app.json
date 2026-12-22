@@ -72,6 +72,13 @@
           "microphonePermission": false
         }
       ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Permite escanear el QR de recogida del cliente.",
+          "recordAudioAndroid": false
+        }
+      ],
       "expo-font",
       "expo-video",
       [
