@@ -46,7 +46,7 @@ function BrandedLoading() {
     <SafeAreaView style={styles.stateRoot}>
       <StatusBar barStyle="dark-content" backgroundColor={BRAND.cream} />
       <View style={styles.loadingMascotWrap}>
-        <Image source={require('../assets/brand/mascot.png')} style={styles.loadingMascot} resizeMode="contain" />
+        <Image source={require('../assets/payment-brand/logo.png')} style={styles.loadingMascot} resizeMode="contain" />
       </View>
       <BrandLogo width={166} height={43} />
       <ActivityIndicator color={BRAND.orange} size="large" style={{ marginTop: 22 }} />
@@ -82,7 +82,7 @@ export function StripeConnectContent({
         <StatusBar barStyle="dark-content" backgroundColor={BRAND.cream} />
         <ScrollView contentContainerStyle={styles.errorContent}>
           <View style={styles.errorMascotWrap}>
-            <Image source={require('../assets/brand/mascot.png')} style={styles.errorMascot} resizeMode="contain" />
+            <Image source={require('../assets/payment-brand/logo.png')} style={styles.errorMascot} resizeMode="contain" />
           </View>
           <Text accessibilityRole="alert" style={styles.errorTitle}>No pudimos abrir tu cuenta de cobro</Text>
           <Text style={styles.errorCopy}>{error}</Text>
@@ -123,7 +123,7 @@ export function StripeConnectContent({
               <Text style={styles.heroSubtitle}>Recibe pagos con tarjeta de forma segura y consulta tus depósitos desde un solo lugar.</Text>
             </View>
             <View style={styles.mascotBubble}>
-              <Image source={require('../assets/brand/mascot.png')} style={styles.heroMascot} resizeMode="contain" />
+              <Image source={require('../assets/payment-brand/logo.png')} style={styles.heroMascot} resizeMode="contain" />
             </View>
           </View>
         </LinearGradient>

@@ -1,3 +1,4 @@
+import { Image } from 'react-native';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Text, TouchableOpacity, View } from 'react-native';
 import { initStripe, useStripe } from '@stripe/stripe-react-native';
@@ -46,5 +47,5 @@ export default function SecureCardScreen({ route, navigation }) {
     return () => { active = false; };
   }, [route.params?.storeId]);
 
-  return <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: '#FFF8F0' }}>{busy ? <><ActivityIndicator color={COLORS.primary} /><Text style={{ marginTop: 12, color: COLORS.textSecondary }}>Abriendo el formulario seguro de Stripe…</Text></> : error ? <><Text accessibilityRole="alert" style={{ color: COLORS.error, textAlign: 'center', lineHeight: 22 }}>{error}</Text><TouchableOpacity onPress={() => navigation.goBack()} style={{ minHeight: 48, justifyContent: 'center' }}><Text style={{ color: COLORS.primary, fontWeight: '800' }}>Volver</Text></TouchableOpacity></> : null}</View>;
+  return <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: '#FFF8F0' }}><View style={{ backgroundColor: '#FFF0DD', borderRadius: 20, padding: 20, alignItems: 'center', marginBottom: 16 }}><Image source={require('../assets/payment-brand/logo.png')} accessibilityLabel="Delicrunch" resizeMode="contain" style={{ width: 140, height: 140 }} /><Text style={{ color: '#703B1A', fontSize: 24, fontWeight: '800', marginTop: 12 }}>Tus pagos, más ágiles</Text></View>{busy ? <><ActivityIndicator color={COLORS.primary} /><Text style={{ marginTop: 12, color: COLORS.textSecondary }}>Abriendo el formulario seguro de Stripe…</Text></> : error ? <><Text accessibilityRole="alert" style={{ color: COLORS.error, textAlign: 'center', lineHeight: 22 }}>{error}</Text><TouchableOpacity onPress={() => navigation.goBack()} style={{ minHeight: 48, justifyContent: 'center' }}><Text style={{ color: COLORS.primary, fontWeight: '800' }}>Volver</Text></TouchableOpacity></> : null}</View>;
 }

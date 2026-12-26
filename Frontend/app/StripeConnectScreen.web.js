@@ -1,3 +1,4 @@
+import { Image } from 'react-native';
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import AuthContext from '../contexts/AuthContext';
@@ -59,6 +60,7 @@ export default function StripeConnectScreen({ navigation }) {
     catch { setError('No se pudo actualizar la cuenta. Intenta de nuevo.'); }
   }, [refresh]);
   return <ScrollView style={{ flex: 1, backgroundColor: '#FFF8F0' }} contentContainerStyle={{ padding: 20, width: '100%', maxWidth: 1000, alignSelf: 'center', gap: 16 }}>
+    <View style={{ backgroundColor: '#FFF0DD', borderRadius: 20, padding: 20, alignItems: 'center', marginBottom: 16 }}><Image source={require('../assets/payment-brand/logo.png')} accessibilityLabel="Delicrunch" resizeMode="contain" style={{ width: 140, height: 140 }} /><Text style={{ color: '#703B1A', fontSize: 24, fontWeight: '800', marginTop: 12 }}>Activa los cobros de tu comercio</Text></View>
     <Text style={{ fontSize: 26, fontWeight: '900', color: COLORS.text }}>{status?.storeName || 'Cuenta de cobro'}</Text>
     <Text style={{ color: COLORS.textSecondary, lineHeight: 22 }}>Administra tu cuenta de Stripe, pagos y depósitos. La comisión de DeliCrunch es 20%; el comercio recibe 80% del precio del pack.</Text>
     {status && <View style={{ padding: 16, borderRadius: 16, backgroundColor: '#FFF0E5' }}><Text style={{ fontWeight: '900', color: COLORS.text }}>{status.canPublish ? 'Cuenta verificada' : 'Completa la configuración'}</Text><Text style={{ color: COLORS.textSecondary, lineHeight: 21, marginTop: 6 }}>{status.ready ? 'La cuenta está habilitada para recibir pagos con tarjeta.' : status.canPublish ? 'Tu cuenta ya está verificada. Los pagos con tarjeta están pendientes de activación en la plataforma.' : 'Completa la verificación de Stripe antes de publicar alimentos y recibir pagos.'}</Text></View>}
